@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.ui
@@ -53,7 +54,7 @@ class UnpackingRedirectActivity : AppCompatActivity() {
                     IntentSenderRequest.Builder(target).setFillInIntent(fillInIntent).build()
                 )
             } catch (e: Exception) {
-                Log.w(TAG, "Unable to start unpacked pending intent", e)
+                Log.w(TAG, "Unable to start unpacked pending intent")
                 setResult(RESULT_CANCELED)
                 finish()
             }

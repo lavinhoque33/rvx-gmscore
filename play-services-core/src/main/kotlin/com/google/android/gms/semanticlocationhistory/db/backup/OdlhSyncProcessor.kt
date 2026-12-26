@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.db.backup
@@ -43,7 +44,7 @@ object OdlhSyncProcessor {
     ): List<SemanticSegment> {
         val typedValue = mutation.payload
         if (typedValue == null) {
-            Log.w(TAG, "DataEntry has no value: key=${mutation.elementId}, timestamp=${mutation.timestamp}")
+            Log.w(TAG, "DataEntry has no value")
             return emptyList()
         }
         val typeUrl = typedValue.typeUrl
@@ -69,8 +70,8 @@ object OdlhSyncProcessor {
                     } else {
                         emptyList()
                     }
-                }.getOrElse { e ->
-                    Log.e(TAG, "Failed to parse ExternalDbSync: ${e.message}", e)
+                }.getOrElse {
+                    Log.e(TAG, "Failed to parse ExternalDbSync")
                     emptyList()
                 }
             }
@@ -80,7 +81,7 @@ object OdlhSyncProcessor {
             }
 
             else -> {
-                Log.w(TAG, "Unknown type_url: $typeUrl")
+                Log.w(TAG, "Unknown type_url")
                 emptyList()
             }
         }
@@ -101,8 +102,8 @@ object OdlhSyncProcessor {
                         emptyList()
                     }
             }
-        }.getOrElse { e ->
-            Log.e(TAG, "Failed to parse decrypted data", e)
+        }.getOrElse {
+            Log.e(TAG, "Failed to parse decrypted data")
             parseLocationHistorySegment(decryptedBytes, key, databaseId)?.let { listOf(it) } ?: emptyList()
         }
     }
@@ -111,7 +112,7 @@ object OdlhSyncProcessor {
         val columns = snapshot.columnNames
         val segmentColumnIndex = columns.indexOf("semantic_segment")
         if (segmentColumnIndex < 0) {
-            Log.w(TAG, "No semantic_segment column found in columns: $columns")
+            Log.w(TAG, "No semantic_segment column found")
             return emptyList()
         }
         val segmentIdColumnIndex = columns.indexOf("segment_id")
@@ -131,8 +132,8 @@ object OdlhSyncProcessor {
                 } else {
                     null
                 }
-            }.getOrElse { e ->
-                Log.w(TAG, "Failed to parse snapshot row: ${e.message}")
+            }.getOrElse {
+                Log.w(TAG, "Failed to parse snapshot row")
                 null
             }
         }
@@ -186,8 +187,8 @@ object OdlhSyncProcessor {
                 databaseId = databaseId,
                 isFinalized = isFinalized
             )
-        }.getOrElse { e ->
-            Log.e(TAG, "Failed to parse LocationHistorySegmentProto: ${e.message}", e)
+        }.getOrElse {
+            Log.e(TAG, "Failed to parse LocationHistorySegmentProto")
             null
         }
     }

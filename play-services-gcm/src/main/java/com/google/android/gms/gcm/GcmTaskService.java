@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.gcm;
@@ -126,11 +128,10 @@ public abstract class GcmTaskService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         intent.setExtrasClassLoader(PendingCallback.class.getClassLoader());
         if (SERVICE_ACTION_EXECUTE_TASK.equals(intent.getAction())) {
-            String tag = intent.getStringExtra("tag");
             Parcelable callback = intent.getParcelableExtra("callback");
             Bundle extras = intent.getBundleExtra("extras");
             if (callback == null || !(callback instanceof PendingCallback)) {
-                Log.w(TAG, tag + ": Invalid callback!");
+                Log.w(TAG, "Invalid task callback");
                 return START_NOT_STICKY;
             }
 

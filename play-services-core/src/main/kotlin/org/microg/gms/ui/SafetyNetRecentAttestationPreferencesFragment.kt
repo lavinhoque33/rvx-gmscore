@@ -1,3 +1,4 @@
+// Modified by lavin33, 2026-12-04
 package org.microg.gms.ui
 
 import android.annotation.SuppressLint
@@ -66,8 +67,7 @@ class SafetyNetRecentAttestationPreferencesFragment : PreferenceFragmentCompat()
                     basicIntegrity -> getString(R.string.pref_safetynet_test_cts_failed)
                     else -> getString(R.string.pref_safetynet_test_integrity_failed)
                 }
-            } catch (e: JSONException) {
-                e.printStackTrace()
+            } catch (_: JSONException) {
                 status.summary = getString(R.string.pref_safetynet_test_invalid_json)
             }
         } else {

@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui.bridge
@@ -20,37 +21,37 @@ class OcTrustAgentBridge(val webView: WebView) {
 
     @JavascriptInterface
     fun isScreenLockSet(agentId: Int?) {
-        Log.d(TAG, "isScreenLockSet: agentId: $agentId")
+        Log.d(TAG, "isScreenLockSet")
         ocTrustAgentCallback(agentId, false)
     }
 
     @JavascriptInterface
     fun isSmartLockSet(agentId: Int?) {
-        Log.d(TAG, "isSmartLockSet: agentId: $agentId")
+        Log.d(TAG, "isSmartLockSet")
         ocTrustAgentCallback(agentId)
     }
 
     @JavascriptInterface
     fun isSmartLockSupported(agentId: Int?) {
-        Log.d(TAG, "isSmartLockSupported: agentId: $agentId")
+        Log.d(TAG, "isSmartLockSupported")
         ocTrustAgentCallback(agentId, false)
     }
 
     @JavascriptInterface
     fun isTrustletSet(config: String?, agentId: Int?) {
-        Log.d(TAG, "isTrustletSet: agentId: $agentId")
+        Log.d(TAG, "isTrustletSet")
         ocTrustAgentCallback(agentId)
     }
 
     @JavascriptInterface
     fun isTrustletSupported(agentId: Int?) {
-        Log.d(TAG, "isTrustletSupported: agentId: $agentId")
+        Log.d(TAG, "isTrustletSupported")
         ocTrustAgentCallback(agentId)
     }
 
     @JavascriptInterface
     fun startScreenLockSmartLockFlow(agentId: Int?) {
-        Log.d(TAG, "startScreenLockSmartLockFlow: agentId: $agentId")
+        Log.d(TAG, "startScreenLockSmartLockFlow")
         ocTrustAgentCallbackV2(agentId)
     }
 

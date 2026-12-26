@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.recaptcha.modac
@@ -68,7 +69,7 @@ internal object RecaptchaQrVerifier {
             Log.w(TAG, "Verification failed: kind=${e.kindCode}, subKind=${e.subKindCode}, label=${e.label}")
             VerificationOutcome.Failed(e)
         } catch (e: Exception) {
-            Log.w(TAG, "Verification failed with an unexpected error", e)
+            Log.w(TAG, "Verification failed with an unexpected error")
             VerificationOutcome.Failed(
                 RecaptchaError(
                     RecaptchaErrorKind.INTERNAL,

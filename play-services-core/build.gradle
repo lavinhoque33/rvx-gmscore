@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2013 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 apply plugin: 'com.android.application'
@@ -115,6 +116,11 @@ dependencies {
     implementation "io.coil-kt:coil-compose:2.4.0"
 }
 
+// Only build the side-by-side target. The system and Huawei targets are not RVX products.
+androidComponents.beforeVariants(androidComponents.selector().all()) { variant ->
+    variant.enable = variant.productFlavors.any { it.first == 'target' && it.second == 'user' }
+}
+
 android {
     namespace "com.google.android.gms"
 
@@ -128,6 +134,8 @@ android {
     }
 
     defaultConfig {
+        applicationId = "${vendorGroupId}.android.gms"
+
         versionName version
         versionCode appVersionCode
 
@@ -137,9 +145,12 @@ android {
         multiDexEnabled true
         multiDexKeepProguard file('multidex-keep.pro')
 
-        manifestPlaceholders = [appLabel:"@string/gms_app_name"]
-        resValue "string", "package_id", "com.google.android.gms"
+        manifestPlaceholders = [appLabel: "@string/rvx_companion_name", vendorGroupId: vendorGroupId]
+        resValue "string", "rvx_companion_name", "RVX GmsCore"
+        resValue "string", "package_id", "${vendorGroupId}.android.gms"
+        resValue "string", "account_type", vendorGroupId
 
+        buildConfigField "String", "UPDATE_INDEX_URL", "\"${localProperties.getProperty('update.indexUrl', '')}\""
         buildConfigField "String", "SAFETYNET_KEY", "\"${localProperties.get("safetynet.key", "")}\""
         buildConfigField "String", "RECAPTCHA_SITE_KEY", "\"${localProperties.get("recaptcha.siteKey", "")}\""
         buildConfigField "String", "RECAPTCHA_SECRET", "\"${localProperties.get("recaptcha.secret", "")}\""
@@ -178,15 +189,11 @@ android {
         }
         "huawei" {
             dimension 'target'
-            versionNameSuffix "-hw"
         }
         "user" {
             dimension 'target'
-            applicationId = "org.microg.gms"
-            versionNameSuffix "-user"
-            manifestPlaceholders = [appLabel:"@string/limited_services_app_name"]
+            versionNameSuffix "-rvx.1"
             matchingFallbacks = ['default']
-            resValue "string", "package_id", "org.microg.gms"
         }
         "hms" {
             dimension 'maps'

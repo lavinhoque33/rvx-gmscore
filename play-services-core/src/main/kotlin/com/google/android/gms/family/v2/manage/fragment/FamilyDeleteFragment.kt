@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.family.v2.manage.fragment
@@ -90,7 +91,7 @@ class FamilyDeleteFragment : Fragment() {
     }
 
     private fun onMemberChanged(consistencyToken: String) {
-        Log.d(TAG, "onMemberChanged: consistencyToken: $consistencyToken")
+        Log.d(TAG, "onMemberChanged")
         requireActivity().onResult(accountName, consistencyToken)
     }
 

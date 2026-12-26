@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui.bridge
@@ -45,12 +46,12 @@ class OcAppBarBridge(val toolBar: Toolbar, val webView: WebView) {
 
     @JavascriptInterface
     fun show(id: Double?) {
-        Log.d(TAG, "show: id: $id")
+        Log.d(TAG, "show")
     }
 
     @JavascriptInterface
     fun hide(id: Double?) {
-        Log.d(TAG, "hide: id: $id")
+        Log.d(TAG, "hide")
     }
 
     @JavascriptInterface
@@ -61,42 +62,42 @@ class OcAppBarBridge(val toolBar: Toolbar, val webView: WebView) {
 
     @JavascriptInterface
     fun setAccountDisplay(displayId: Int?) {
-        Log.d(TAG, "setAccountDisplay: displayId: $displayId")
+        Log.d(TAG, "setAccountDisplay")
     }
 
     @JavascriptInterface
     fun setActionMenu(base64Str: String?) {
-        Log.d(TAG, "setActionMenu: base64Str: $base64Str")
+        Log.d(TAG, "setActionMenu")
     }
 
     @JavascriptInterface
     fun setHelpContext(url: String?) {
-        Log.d(TAG, "setHelpContext: url: $url")
+        Log.d(TAG, "setHelpContext")
     }
 
     @JavascriptInterface
     fun setPullToRefreshEnabled(enable: Boolean?) {
-        Log.d(TAG, "setPullToRefreshEnabled: enable: $enable")
+        Log.d(TAG, "setPullToRefreshEnabled")
     }
 
     @JavascriptInterface
     fun setShadowVisible(visible: Boolean?) {
-        Log.d(TAG, "setShadowVisible: visible: $visible")
+        Log.d(TAG, "setShadowVisible")
     }
 
     @JavascriptInterface
     fun setStyle(style: Int?) {
-        Log.d(TAG, "setStyle: style: $style")
+        Log.d(TAG, "setStyle")
     }
 
     @JavascriptInterface
     fun setTitleFontFamily(family: Int?) {
-        Log.d(TAG, "setTitleFontFamily: family: $family")
+        Log.d(TAG, "setTitleFontFamily")
     }
 
     @JavascriptInterface
     fun setTitleText(title: String?) {
-        Log.d(TAG, "setTitleText: title: $title")
+        Log.d(TAG, "setTitleText")
         runOnMainLooper {
             val text = if (TextUtils.isEmpty(title)) {
                 ContextCompat.getString(toolBar.context, R.string.pref_accounts_title)
@@ -107,17 +108,17 @@ class OcAppBarBridge(val toolBar: Toolbar, val webView: WebView) {
 
     @JavascriptInterface
     fun setTitleType(type: Int?) {
-        Log.d(TAG, "setTitleType: type: $type")
+        Log.d(TAG, "setTitleType")
     }
 
     @JavascriptInterface
     fun setUpButtonAction(action: Int?) {
-        Log.d(TAG, "setUpButtonAction: action: $action")
+        Log.d(TAG, "setUpButtonAction")
     }
 
     @JavascriptInterface
     fun setUpButtonVisible(visible: Boolean?) {
-        Log.d(TAG, "setUpButtonVisible: visible: $visible")
+        Log.d(TAG, "setUpButtonVisible")
     }
 
     private fun Toolbar.setCustomTitleText(text: String?) {

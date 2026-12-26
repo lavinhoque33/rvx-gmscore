@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui
@@ -12,8 +13,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build.VERSION.SDK_INT
 import android.provider.Settings
+import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.View
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -24,6 +27,7 @@ import android.webkit.WebView
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebResourceErrorCompat
 import androidx.webkit.WebViewClientCompat
+import com.google.android.gms.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,7 +37,6 @@ import org.microg.gms.auth.AuthManager
 import org.microg.gms.auth.login.LoginActivity
 import org.microg.gms.common.Constants.GMS_PACKAGE_NAME
 import org.microg.gms.common.PackageUtils
-import android.telephony.TelephonyManager
 import java.net.URLEncoder
 import java.util.Locale
 import androidx.core.net.toUri
@@ -66,10 +69,15 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
             ): Boolean {
                 return activity.showFileChooser(fileChooserParams, filePathCallback)
             }
+
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                // Page console output may contain account data; mark it handled so WebView does not log it.
+                return true
+            }
         }
         webView.webViewClient = object : WebViewClientCompat() {
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceErrorCompat) {
-                Log.w(TAG, "Error loading: $error")
+                Log.w(TAG, "Error loading web resource")
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -102,14 +110,14 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
                             saveUserAvatar = true
                         }
                     } catch (e: Exception) {
-                        Log.d(TAG, "shouldInterceptRequest: error", e)
+                        Log.d(TAG, "shouldInterceptRequest: error")
                     }
                 }
                 return super.shouldInterceptRequest(view, request)
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                Log.d(TAG, "Navigating to $url")
+                Log.d(TAG, "Handling navigation")
                 if (url.startsWith("intent:")) {
                     try {
                         val intent = Intent.parseUri(url, URI_INTENT_SCHEME)
@@ -121,7 +129,7 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
                             Log.w(TAG, "Ignoring request to start non-Google app")
                         }
                     } catch (e: Exception) {
-                        Log.w(TAG, "Error invoking intent", e)
+                        Log.w(TAG, "Error invoking intent")
                     }
                     return false
                 }
@@ -132,7 +140,7 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
                         activity.startActivity(intent)
                         return true
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed to open SMS", e)
+                        Log.w(TAG, "Failed to open SMS")
                     }
                     return false
                 }
@@ -152,22 +160,24 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
                     activity.finishActivity()
                     return true
                 }
-                if (allowedPrefixes.isNotEmpty() && allowedPrefixes.none { url.startsWith(it) } && !signupDesktopMode.isVerificationLinkAllowed(url)) {
+                if (allowedPrefixes.isNotEmpty() && allowedPrefixes.none { url.startsWith(it) } &&
+                    !signupDesktopMode.isVerificationLinkAllowed(url)
+                ) {
                     try {
                         // noinspection UnsafeImplicitIntentLaunch
                         val intent = Intent(Intent.ACTION_VIEW, overrideUri).apply { addCategory(Intent.CATEGORY_BROWSABLE) }
                         if (callingPackage?.let { PackageUtils.isGooglePackage(activity, it) } == true) {
                             try {
-                                intent.`package` = GMS_PACKAGE_NAME
+                                intent.`package` = BuildConfig.APPLICATION_ID
                                 activity.startActivity(intent)
                             } catch (e: Exception) {
-                                Log.w(TAG, "Error forwarding to GMS ", e)
+                                Log.w(TAG, "Error forwarding to GMS")
                                 intent.`package` = null
                                 activity.startActivity(intent)
                             }
                         } else activity.startActivity(intent)
                     } catch (e: Exception) {
-                        Log.w(TAG, "Error forwarding to browser", e)
+                        Log.w(TAG, "Error forwarding to browser")
                     }
                     activity.finishActivity()
                     return true
@@ -217,7 +227,6 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
     }
 
     private fun updateSignupUserAgent(url: String?): Boolean {
-        Log.w(TAG, "updateSignupUserAgent: $url")
         if (url != webView.url) return false
 
         if (signupDesktopMode.disableForPage(url)) {
@@ -252,7 +261,7 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
             if (authUrl?.contains("WILL_NOT_SIGN_IN") == true) {
                 throw RuntimeException("Would not sign in")
             }
-            Log.d(TAG, "Opening $authUrl")
+            Log.d(TAG, "Opening authenticated page")
             webView.post {
                 if (SDK_INT >= 21) {
                     CookieManager.getInstance().removeAllCookies {
@@ -264,7 +273,7 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to get weblogin auth.", e)
+            Log.w(TAG, "Failed to get weblogin auth")
             activity.finishActivity()
         }
     }

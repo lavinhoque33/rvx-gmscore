@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.signin
@@ -43,7 +44,7 @@ class SignInServiceImpl(val context: Context, override val lifecycle: Lifecycle,
     LifecycleOwner {
 
     override fun clearAccountFromSessionStore(sessionId: Int) {
-        Log.d(TAG, "Not yet implemented: clearAccountFromSessionStore $sessionId")
+        Log.d(TAG, "Not yet implemented: clearAccountFromSessionStore")
     }
 
     override fun putAccount(sessionId: Int, account: Account?, callbacks: ISignInCallbacks?) {
@@ -51,7 +52,7 @@ class SignInServiceImpl(val context: Context, override val lifecycle: Lifecycle,
     }
 
     override fun saveDefaultAccount(accountAccessor: IAccountAccessor?, sessionId: Int, crossClient: Boolean) {
-        Log.d(TAG, "Not yet implemented: saveDefaultAccount $sessionId $crossClient")
+        Log.d(TAG, "Not yet implemented: saveDefaultAccount")
     }
 
     override fun saveConsent(request: RecordConsentRequest?, callbacks: ISignInCallbacks?) {
@@ -63,7 +64,7 @@ class SignInServiceImpl(val context: Context, override val lifecycle: Lifecycle,
     }
 
     override fun signIn(request: SignInRequest?, callbacks: ISignInCallbacks?) {
-        Log.d(TAG, "signIn($request)")
+        Log.d(TAG, "signIn")
         runCatching {
             lifecycleScope.launchWhenStarted {
                 val defaultAccount = if (scopes.any { it.scopeUri.contains(Scopes.GAMES) }) {
@@ -78,7 +79,7 @@ class SignInServiceImpl(val context: Context, override val lifecycle: Lifecycle,
                 } else if (defaultAccount != null && account.name != defaultAccount.name) {
                     ConnectionResult(ConnectionResult.INVALID_ACCOUNT)
                 } else ConnectionResult(ConnectionResult.SUCCESS)
-                Log.d(TAG, "signIn: account -> ${account?.name} result: ${result.errorMessage}")
+                Log.d(TAG, "signIn: result code ${result.errorCode}")
                 callbacks?.onSignIn(SignInResponse().apply {
                     connectionResult = result
                     response = ResolveAccountResponse().apply {
@@ -104,7 +105,7 @@ class SignInServiceImpl(val context: Context, override val lifecycle: Lifecycle,
 //                })
 //            }
 //        }
-//        Log.d(TAG, "Not yet implemented: signIn $request with $scopes")
+//        Log.d(TAG, "Not yet implemented: signIn")
 //        val account = request?.request?.account ?: return sendError()
 //        val authManager = AuthManager(context, account.name, packageName, "oauth2:${scopes.joinToString(" ") { it.scopeUri }}")
 //        authManager.setItCaveatTypes("2")

@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,6 +40,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.microg.gms.utils.ExtendedPackageInfo;
+import org.microg.gms.common.Constants;
 
 /**
  * Originally found in Google Services Framework (com.google.android.gsf), this provides a generic
@@ -48,7 +50,7 @@ import org.microg.gms.utils.ExtendedPackageInfo;
  * if certain "experiments" are enabled on the device.
  */
 public class GServicesProvider extends ContentProvider {
-    public static final Uri CONTENT_URI = Uri.parse("content://com.google.android.gsf.gservices/");
+    public static final Uri CONTENT_URI = Uri.parse("content://" + Constants.VENDOR_GROUP_ID + ".android.gsf.gservices/");
     public static final Uri MAIN_URI = Uri.withAppendedPath(CONTENT_URI, "main");
     public static final Uri OVERRIDE_URI = Uri.withAppendedPath(CONTENT_URI, "override");
     public static final Uri PREFIX_URI = Uri.withAppendedPath(CONTENT_URI, "prefix");
@@ -108,7 +110,7 @@ public class GServicesProvider extends ContentProvider {
         if (packageName == null) return false;
         try {
             String[] requestedPermissions = getContext().getPackageManager().getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions;
-            return requestedPermissions != null && Arrays.asList(requestedPermissions).contains("com.google.android.providers.gsf.permission.READ_GSERVICES");
+            return requestedPermissions != null && Arrays.asList(requestedPermissions).contains(Constants.VENDOR_GROUP_ID + ".android.providers.gsf.permission.READ_GSERVICES");
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
@@ -117,7 +119,7 @@ public class GServicesProvider extends ContentProvider {
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
         if (Binder.getCallingUid() != Process.myUid() && !callerIsGoogle() && !callerHasReadPermissionRequested()) {
-            Log.w(TAG, "Rejected read access for package " + getCallingPackage());
+            Log.w(TAG, "Rejected read access");
             return null;
         }
         MatrixCursor cursor = new MatrixCursor(new String[]{"name", "value"});
@@ -149,10 +151,8 @@ public class GServicesProvider extends ContentProvider {
                 if ("android_id".equals(name)) {
                     // Only Google and device/profile owner can access android_id
                     if (Binder.getCallingUid() != Process.myUid() && !callerIsGoogle() && !callerIsOwner()) {
-                        Log.w(TAG, "Rejected access to android_id for package " + getCallingPackage());
+                        Log.w(TAG, "Rejected Android ID access");
                         value = null;
-                    } else {
-                        Log.d(TAG, "Granted access to android_id for package " + getCallingPackage());
                     }
                 }
                 if (value != null) {
@@ -182,11 +182,9 @@ public class GServicesProvider extends ContentProvider {
     @Override
     public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
         if (Binder.getCallingUid() != Process.myUid() && !callerIsGoogle()) {
-            Log.w(TAG, "Rejected write access for package " + getCallingPackage());
+            Log.w(TAG, "Rejected write access");
             return 0;
         }
-        Log.d(TAG, "update caller=" + getCallingPackage() + " table=" + uri.getLastPathSegment()
-                + " name=" + values.getAsString("name") + " value=" + values.getAsString("value"));
         if (uri.equals(MAIN_URI)) {
             databaseHelper.put("main", values);
         } else if (uri.equals(OVERRIDE_URI)) {

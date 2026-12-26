@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth;
@@ -34,8 +36,6 @@ import androidx.annotation.Nullable;
 
 import org.microg.gms.common.GooglePackagePermission;
 import org.microg.gms.common.PackageUtils;
-
-import java.util.Arrays;
 
 import static android.os.Build.VERSION.SDK_INT;
 import static org.microg.gms.auth.AuthConstants.DEFAULT_ACCOUNT_TYPE;
@@ -62,10 +62,7 @@ public class AccountContentProvider extends ContentProvider {
         String packageName = PackageUtils.getAndCheckCallingPackage(getContext(), suggestedPackageName);
         boolean hasGooglePackagePermission = PackageUtils.callerHasGooglePackagePermission(getContext(), GooglePackagePermission.ACCOUNT);
         if (!hasGooglePackagePermission) {
-            String[] packagesForUid = getContext().getPackageManager().getPackagesForUid(Binder.getCallingUid());
-            if (packagesForUid != null && packagesForUid.length != 0)
-                Log.w(TAG, "Not granting extended access to " + Arrays.toString(packagesForUid)
-                        + ", signature: " + PackageUtils.firstSignatureDigest(getContext(), packagesForUid[0]));
+            Log.w(TAG, "Not granting extended access");
             if (getContext().checkCallingPermission(Manifest.permission.GET_ACCOUNTS) != PackageManager.PERMISSION_GRANTED)
                 throw new SecurityException("Access denied, missing google package permission or GET_ACCOUNTS");
         }
@@ -81,7 +78,7 @@ public class AccountContentProvider extends ContentProvider {
                         for (Account account : accounts) {
                             if (am.getAccountVisibility(account, packageName) == AccountManager.VISIBILITY_UNDEFINED &&
                                     (hasGooglePackagePermission || AuthPrefs.isAuthVisible(getContext()))) {
-                                Log.d(TAG, "Make account " + account + " visible to " + packageName);
+                                Log.d(TAG, "Making account visible to caller");
                                 am.setAccountVisibility(account, packageName, VISIBILITY_VISIBLE);
                             }
                         }

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.transport.screenlock
@@ -149,13 +150,13 @@ class ScreenLockTransportHandler(private val activity: FragmentActivity, callbac
             useAndroidKey -> try {
                 createAndroidKeyAttestation(signature, authenticatorData, clientDataHash, options.rpId, keyId)
             } catch (e: Exception) {
-                Log.w("FidoScreenLockTransport", e)
+                Log.w("FidoScreenLockTransport", "Android key attestation failed")
                 NoneAttestationObject(authenticatorData)
             }
             useSafetyNet -> try {
                 createSafetyNetAttestation(authenticatorData, clientDataHash)
             } catch (e: Exception) {
-                Log.w("FidoScreenLockTransport", e)
+                Log.w("FidoScreenLockTransport", "SafetyNet attestation failed")
                 NoneAttestationObject(authenticatorData)
             }
             else -> NoneAttestationObject(authenticatorData)

@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.checkin;
@@ -81,7 +83,7 @@ public class CheckinService extends IntentService {
             if (CheckinPreferences.isEnabled(this)) {
                 LastCheckinInfo info = CheckinManager.checkin(this, intent.getBooleanExtra(EXTRA_FORCE_CHECKIN, false));
                 if (info != null) {
-                    Log.d(TAG, "Checked in as " + Long.toHexString(info.getAndroidId()));
+                    Log.d(TAG, "Check-in completed");
                     String accountType = AuthConstants.DEFAULT_ACCOUNT_TYPE;
                     for (Account account : AccountManager.get(this).getAccountsByType(accountType)) {
                         PeopleManager.loadUserInfo(this, account);
@@ -98,7 +100,7 @@ public class CheckinService extends IntentService {
                 }
             }
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Check-in failed");
         } finally {
             if (intent != null) {
                 WakefulBroadcastReceiver.completeWakefulIntent(intent);

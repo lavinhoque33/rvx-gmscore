@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials.identity
@@ -72,18 +73,18 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
             when {
                 getReq != null -> {
                     isCreatePath = false
-                    Log.d(TAG, "onCreate get pkg=$callingPackage options=${getReq.credentialOptions.size}")
+                    Log.d(TAG, "onCreate get options=${getReq.credentialOptions.size}")
                     routeGet(getReq)
                 }
                 createReq != null -> {
                     isCreatePath = true
-                    Log.d(TAG, "onCreate create pkg=$callingPackage type=${createReq.type} origin=${createReq.origin}")
+                    Log.d(TAG, "onCreate create")
                     routeCreate(createReq)
                 }
                 else -> finishWithGetException(GetCredentialUnknownException("Missing request payload"))
             }
         }.onFailure { e ->
-            Log.e(TAG, "onCreate parse failed", e)
+            Log.e(TAG, "onCreate parse failed")
             if (isCreatePath) finishWithCreateException(CreateCredentialUnknownException(e.message ?: "Internal error"))
             else finishWithGetException(GetCredentialUnknownException(e.message ?: "Internal error"))
         }
@@ -95,7 +96,6 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
             ?: options.firstOrNull { it.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL }
             ?: options.firstOrNull()
             ?: return finishWithGetException(NoCredentialException("No credential options requested"))
-        Log.d(TAG, "routeGet types=${options.map { it.type }} selected=${option.type}")
         when (option.type) {
             PublicKeyCredential.TYPE_PUBLIC_KEY_CREDENTIAL -> startPasskeyGet(option)
             TYPE_GOOGLE_ID_TOKEN_CREDENTIAL -> startGoogleSignIn(option)
@@ -106,7 +106,6 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
     }
 
     private fun routeCreate(req: CreateCredentialRequest) {
-        Log.d(TAG, "routeCreate type=${req.type} pkg=$callingPackage")
         when (req.type) {
             PublicKeyCredential.TYPE_PUBLIC_KEY_CREDENTIAL -> startPasskeyCreate(req)
             else -> finishWithCreateException(CreateCredentialNoCreateOptionException("Unsupported create type: ${req.type}"))
@@ -126,7 +125,7 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
         val pkOptions = runCatching {
             JSONObject(requestJson).parsePublicKeyCredentialRequestOptions()
         }.getOrElse {
-            Log.e(TAG, "Passkey JSON parse failed", it)
+            Log.e(TAG, "Passkey JSON parse failed")
             return finishWithGetException(GetCredentialUnknownException("Invalid passkey requestJson"))
         }
         val fidoIntent = buildFidoAuthenticateIntent(SOURCE_APP, pkOptions.serializeToBytes(), callingPackage, TYPE_SIGN)
@@ -141,7 +140,7 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
         val pkOptions = runCatching {
             JSONObject(requestJson).parsePublicKeyCredentialCreationOptions()
         }.getOrElse {
-            Log.e(TAG, "Passkey create JSON parse failed", it)
+            Log.e(TAG, "Passkey create JSON parse failed")
             return finishWithCreateException(CreateCredentialUnknownException("Invalid passkey requestJson"))
         }
         val fidoIntent = buildFidoAuthenticateIntent(SOURCE_APP, pkOptions.serializeToBytes(), callingPackage, TYPE_REGISTER)
@@ -195,7 +194,7 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
     }
 
     private fun handleFidoResult(resultCode: Int, data: Intent?) {
-        Log.d(TAG, "handleFidoResult: data: $data")
+        Log.d(TAG, "handleFidoResult")
         if (resultCode != RESULT_OK || data == null) {
             return if (isCreatePath) finishWithCreateException(CreateCredentialUnknownException("Passkey flow canceled"))
             else finishWithGetException(GetCredentialCancellationException("Passkey flow canceled"))
@@ -212,10 +211,9 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
             val credData = Bundle().apply {
                 putString(if (isCreatePath) PUBKEY_RES_REG_JSON_KEY else PUBKEY_RES_AUTH_JSON_KEY, json)
             }
-            Log.d(TAG, "handleFidoResult: $credData")
             finishWithCredential(PublicKeyCredential.TYPE_PUBLIC_KEY_CREDENTIAL, credData)
         }.onFailure { e ->
-            Log.e(TAG, "handleFidoResult failed", e)
+            Log.e(TAG, "handleFidoResult failed")
             val msg = e.message ?: "FIDO result error"
             if (isCreatePath) finishWithCreateException(CreateCredentialUnknownException(msg))
             else finishWithGetException(GetCredentialUnknownException(msg))
@@ -240,7 +238,7 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
             }
             finishWithCredential(TYPE_GOOGLE_ID_TOKEN_CREDENTIAL, credData)
         }.onFailure { e ->
-            Log.e(TAG, "handleSignInResult failed", e)
+            Log.e(TAG, "handleSignInResult failed")
             finishWithGetException(GetCredentialUnknownException(e.message ?: "Sign-in result error"))
         }
     }
@@ -256,7 +254,7 @@ class IdentityCredentialChooserActivity : AppCompatActivity() {
             }
         }
         val extraKey = if (isCreatePath) EXTRA_CREATE_RESPONSE_BUNDLE else EXTRA_GET_RESPONSE_BUNDLE
-        Log.d(TAG, "finishWithCredential: extraKey: $extraKey responseBundle: $responseBundle")
+        Log.d(TAG, "finishWithCredential")
         setResult(RESULT_OK, Intent().putExtra(extraKey, responseBundle))
         finish()
     }

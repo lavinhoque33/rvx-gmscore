@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.fitness.service.sessions;
@@ -41,32 +42,32 @@ class FitSessionsBroker : BaseService(TAG, GmsService.FIT_SESSIONS) {
 
 class FitSessionsBrokerImpl : IGoogleFitSessionsApi.Stub() {
     override fun startRequest(request: SessionStartRequest?) {
-        Log.d(TAG, "Not implemented startRequest: $request")
+        Log.d(TAG, "Not implemented startRequest")
         runCatching { request?.callback?.onResult(Status(FitnessStatusCodes.TRANSIENT_ERROR)) }
     }
 
     override fun stopRequest(request: SessionStopRequest?) {
-        Log.d(TAG, "Not implemented stopRequest: $request")
+        Log.d(TAG, "Not implemented stopRequest")
         runCatching { request?.callback?.onResult(SessionStopResult(Status(FitnessStatusCodes.TRANSIENT_ERROR), emptyList())) }
     }
 
     override fun insertRequest(request: SessionInsertRequest?) {
-        Log.d(TAG, "Not implemented insertRequest: $request")
+        Log.d(TAG, "Not implemented insertRequest")
         runCatching { request?.callback?.onResult(Status(FitnessStatusCodes.TRANSIENT_ERROR)) }
     }
 
     override fun readRequest(request: SessionReadRequest?) {
-        Log.d(TAG, "Not implemented readRequest: $request")
+        Log.d(TAG, "Not implemented readRequest")
         runCatching { request?.callback?.onResult(SessionReadResult(emptyList(), emptyList(), Status.SUCCESS)) }
     }
 
     override fun registrationRequest(request: SessionRegistrationRequest?) {
-        Log.d(TAG, "Not implemented registrationRequest: $request")
+        Log.d(TAG, "Not implemented registrationRequest")
         runCatching { request?.callback?.onResult(Status(FitnessStatusCodes.TRANSIENT_ERROR)) }
     }
 
     override fun unRegistrationRequest(request: SessionUnregistrationRequest?) {
-        Log.d(TAG, "Not implemented unRegistrationRequest: $request")
+        Log.d(TAG, "Not implemented unRegistrationRequest")
         runCatching { request?.callback?.onResult(Status(FitnessStatusCodes.TRANSIENT_ERROR)) }
     }
 

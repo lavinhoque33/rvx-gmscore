@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.db
@@ -84,7 +85,7 @@ class OdlhStorageManager(context: Context) : Closeable {
     fun getDatabaseSize(): Long = runCatching {
         File(dbHelper.readableDatabase.path).length()
     }.getOrElse {
-        Log.e(TAG, "Failed to get database size", it)
+        Log.e(TAG, "Failed to get database size")
         -1L
     }
 
@@ -169,7 +170,7 @@ class OdlhStorageManager(context: Context) : Closeable {
             )
 
             cachedDatabaseId = newId
-            Log.d(TAG, "Generated new database_id: $newId")
+            Log.d(TAG, "Generated new database_id")
             return newId
         }
     }
@@ -179,7 +180,7 @@ class OdlhStorageManager(context: Context) : Closeable {
         getMetadata(key)?.toIntOrNull()?.let { return it }
         val tag = Random().nextInt(Int.MAX_VALUE)
         setMetadata(key, tag.toString())
-        Log.d(TAG, "getDeviceTag: generated new deviceTag=$tag for account=$accountName")
+        Log.d(TAG, "getDeviceTag: generated new deviceTag")
         return tag
     }
 
@@ -194,7 +195,7 @@ class OdlhStorageManager(context: Context) : Closeable {
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
     }.getOrElse {
-        Log.e(TAG, "Failed to get metadata for key=$key", it)
+        Log.e(TAG, "Failed to get metadata")
         null
     }
 
@@ -209,7 +210,7 @@ class OdlhStorageManager(context: Context) : Closeable {
             SQLiteDatabase.CONFLICT_REPLACE
         ) >= 0
     }.getOrElse {
-        Log.e(TAG, "Failed to set metadata for key=$key", it)
+        Log.e(TAG, "Failed to set metadata")
         false
     }
 
@@ -224,7 +225,7 @@ class OdlhStorageManager(context: Context) : Closeable {
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
     }.getOrElse {
-        Log.e(TAG, "Failed to get sync token for dataType=$dataType", it)
+        Log.e(TAG, "Failed to get sync token for dataType=$dataType")
         null
     }
 
@@ -240,7 +241,7 @@ class OdlhStorageManager(context: Context) : Closeable {
             SQLiteDatabase.CONFLICT_REPLACE
         ) >= 0
     }.getOrElse {
-        Log.e(TAG, "Failed to save sync status for dataType=$dataType", it)
+        Log.e(TAG, "Failed to save sync status for dataType=$dataType")
         false
     }
 
@@ -251,7 +252,7 @@ class OdlhStorageManager(context: Context) : Closeable {
             arrayOf(dataType.toString())
         ) >= 0
     }.getOrElse {
-        Log.e(TAG, "Failed to clear sync token for dataType=$dataType", it)
+        Log.e(TAG, "Failed to clear sync token for dataType=$dataType")
         false
     }
 
@@ -260,7 +261,7 @@ class OdlhStorageManager(context: Context) : Closeable {
         return runCatching {
             openDatabase().insertOrThrow(TABLE_SEMANTIC_SEGMENT, null, segment.toContentValues(gaiaId))
         }.getOrElse {
-            Log.e(TAG, "Failed to insert segment", it)
+            Log.e(TAG, "Failed to insert segment")
             -1
         }
     }
@@ -275,7 +276,7 @@ class OdlhStorageManager(context: Context) : Closeable {
                 SQLiteDatabase.CONFLICT_REPLACE
             )
         }.getOrElse {
-            Log.e(TAG, "Failed to insert or update segment", it)
+            Log.e(TAG, "Failed to insert or update segment")
             -1
         }
     }
@@ -285,7 +286,7 @@ class OdlhStorageManager(context: Context) : Closeable {
         return runCatching {
             openDatabase().insertOrThrow(TABLE_EDITED_SEGMENT, null, segment.toEditedContentValues(gaiaId))
         }.getOrElse {
-            Log.e(TAG, "Failed to insert edited segment", it)
+            Log.e(TAG, "Failed to insert edited segment")
             -1
         }
     }
@@ -368,7 +369,7 @@ class OdlhStorageManager(context: Context) : Closeable {
                 .thenBy { if (it.segmentType == SEGMENT_TYPE_VISIT) it.hierarchyLevel else 10 })
             results
         }.getOrElse {
-            Log.e(TAG, "Failed to query segments", it)
+            Log.e(TAG, "Failed to query segments")
             emptyList()
         }
     }
@@ -539,7 +540,7 @@ class OdlhStorageManager(context: Context) : Closeable {
                 cursor.toSegmentList()
             }
         }.getOrElse {
-            Log.e(TAG, "Failed to query edited segments", it)
+            Log.e(TAG, "Failed to query edited segments")
             emptyList()
         }
     }
@@ -563,7 +564,7 @@ class OdlhStorageManager(context: Context) : Closeable {
                 results
             }
         }.getOrElse {
-            Log.e(TAG, "Failed to query edited block ranges", it)
+            Log.e(TAG, "Failed to query edited block ranges")
             emptyList()
         }
     }
@@ -579,7 +580,7 @@ class OdlhStorageManager(context: Context) : Closeable {
                 flushSingleEditBlock(gaiaId, blockStart, blockEnd, databaseId)
                 flushedCount++
             }.onFailure {
-                Log.e(TAG, "Failed to flush edit block [$blockStart, $blockEnd]", it)
+                Log.e(TAG, "Failed to flush edit block")
             }
         }
         return flushedCount
@@ -648,7 +649,7 @@ class OdlhStorageManager(context: Context) : Closeable {
             if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
         }
     }.getOrElse {
-        Log.e(TAG, "Failed to get last sync time for dataType=$dataType", it)
+        Log.e(TAG, "Failed to get last sync time for dataType=$dataType")
         null
     }
 
@@ -662,7 +663,7 @@ class OdlhStorageManager(context: Context) : Closeable {
             if (it.moveToFirst()) it.getInt(0) else 0
         }
     }.getOrElse {
-        Log.e(TAG, "Failed to get count for $table", it)
+        Log.e(TAG, "Failed to get count for $table")
         -1
     }
 
@@ -692,7 +693,7 @@ class OdlhStorageManager(context: Context) : Closeable {
         do {
             runCatching { cursorToSegment(this, cols) }
                 .onSuccess { if (filter(it)) results.add(it) }
-                .onFailure { Log.w(TAG, "Failed to parse segment", it) }
+                .onFailure { Log.w(TAG, "Failed to parse segment") }
         } while (moveToNext())
         return results
     }
@@ -751,7 +752,7 @@ class OdlhStorageManager(context: Context) : Closeable {
     private fun deleteSafe(table: String, whereClause: String, whereArgs: Array<String>): Int = runCatching {
         openDatabase().delete(table, whereClause, whereArgs)
     }.getOrElse {
-        Log.e(TAG, "Failed to delete from $table", it)
+        Log.e(TAG, "Failed to delete from $table")
         -1
     }
 
@@ -781,7 +782,7 @@ class OdlhStorageManager(context: Context) : Closeable {
                 result
             }
         }.getOrElse {
-            Log.e(TAG, "Failed to query shard states", it)
+            Log.e(TAG, "Failed to query shard states")
             emptyMap()
         }
     }
@@ -820,12 +821,12 @@ class OdlhStorageManager(context: Context) : Closeable {
                             isFinalized = (cursor.getIntOrNull(COLUMN_IS_FINALIZED) ?: 0) == 1
                         )
                     }.onSuccess { results.add(it) }
-                        .onFailure { Log.w(TAG, "Failed to parse raw segment row", it) }
+                        .onFailure { Log.w(TAG, "Failed to parse raw segment row") }
                 }
                 results
             }
         }.getOrElse {
-            Log.e(TAG, "Failed to query raw segment rows for shard [$minId, $maxId]", it)
+            Log.e(TAG, "Failed to query raw segment rows for shard")
             emptyList()
         }
     }
@@ -860,7 +861,7 @@ class OdlhStorageManager(context: Context) : Closeable {
             }
             result
         }.getOrElse {
-            Log.e(TAG, "Failed to parse shard sync snapshot", it)
+            Log.e(TAG, "Failed to parse shard sync snapshot")
             emptyMap()
         }
     }
@@ -899,12 +900,12 @@ class OdlhStorageManager(context: Context) : Closeable {
                             isFinalized = (cursor.getIntOrNull(COLUMN_IS_FINALIZED) ?: 0) == 1
                         )
                     }.onSuccess { results.add(it) }
-                        .onFailure { Log.w(TAG, "Failed to parse raw segment row", it) }
+                        .onFailure { Log.w(TAG, "Failed to parse raw segment row") }
                 }
                 results
             }
         }.getOrElse {
-            Log.e(TAG, "Failed to query raw segment rows", it)
+            Log.e(TAG, "Failed to query raw segment rows")
             emptyList()
         }
     }
@@ -930,7 +931,7 @@ class OdlhStorageManager(context: Context) : Closeable {
                 )
             }
         }.getOrElse {
-            Log.e(TAG, "Failed to parse tombstones", it)
+            Log.e(TAG, "Failed to parse tombstones")
             emptyList()
         }
     }
@@ -950,7 +951,7 @@ class OdlhStorageManager(context: Context) : Closeable {
         val removed = existing.size - remaining.size
         if (removed > 0) {
             saveTombstones(gaiaId, remaining)
-            Log.d(TAG, "Removed $removed overlapping tombstones in [$startSec, $endSec), kept ${remaining.size}")
+            Log.d(TAG, "Removed $removed overlapping tombstones, kept ${remaining.size}")
         }
     }
 

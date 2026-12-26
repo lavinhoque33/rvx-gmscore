@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.utils
@@ -30,7 +31,7 @@ object SegmentUtils {
         return try {
             SegmentConverter.buildProto(segment, FinalizationStatus.USER_EDITED).encode()
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to build USER_EDITED proto, falling back", e)
+            Log.w(TAG, "Failed to build USER_EDITED proto, falling back")
             SegmentConverter.toProtoBytes(segment)
         }
     }

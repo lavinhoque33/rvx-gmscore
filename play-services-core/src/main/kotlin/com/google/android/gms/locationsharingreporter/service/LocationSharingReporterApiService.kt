@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package com.google.android.gms.locationsharingreporter.service
 
@@ -69,7 +70,7 @@ val FEATURES = arrayOf(
 class LocationSharingReporterApiService : BaseService(TAG, GmsService.LOCATION_SHARING_REPORTER) {
 
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService?) {
-        Log.d(TAG, "handleServiceRequest: $request")
+        Log.d(TAG, "handleServiceRequest")
         val callingPackageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
                 ?: throw IllegalArgumentException("Missing package name")
         PackageUtils.assertGooglePackagePermission(this, GooglePackagePermission.REPORTING)
@@ -94,23 +95,23 @@ class LocationSharingReporterApiServiceImpl(
     private val activePermissionRequestLock = Mutex()
 
     override fun uploadLocation(callback: ILocationUploadCallbacks, account: Account, request: LocationUploadRequest, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: uploadLocation called with account: ${account.name}")
+        Log.d(TAG, "Not yet implemented: uploadLocation")
     }
 
     override fun getReportingStatus(callback: ILocationReportingStatusCallbacks, account: Account, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: getReportingStatus called with account: ${account.name}")
+        Log.d(TAG, "Not yet implemented: getReportingStatus")
     }
 
     override fun syncReportingStatus(callback: IStatusCallback, account: Account, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: syncReportingStatus called with account: ${account.name}")
+        Log.d(TAG, "Not yet implemented: syncReportingStatus")
     }
 
     override fun periodicLocationUpload(callback: IStatusCallback, account: Account, request: PeriodicLocationUploadRequest, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: periodicLocationUpload called with account: ${account.name}, request: $request")
+        Log.d(TAG, "Not yet implemented: periodicLocationUpload")
     }
 
     override fun startLocationReporting(callback: IStatusCallback, account: Account, request: StartLocationReportingRequest, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "startLocationReporting called with account: ${account.name}, request: $request")
+        Log.d(TAG, "startLocationReporting called")
         try {
             validateGoogleAccount(account)
             validateMakePrimaryOption(request.makePrimary)
@@ -165,10 +166,10 @@ class LocationSharingReporterApiServiceImpl(
                 callback.onResult(Status.SUCCESS)
             }
         } catch (e: NullPointerException) {
-            Log.w(TAG, "Internal error while handling new start location reporting request.", e)
+            Log.w(TAG, "Internal error while handling new start location reporting request.")
             callback.onResult(Status.INTERNAL_ERROR)
         } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "Error while handling new start location reporting request.", e)
+            Log.w(TAG, "Error while handling new start location reporting request.")
             callback.onResult(Status(CommonStatusCodes.ERROR, "Error while handling new start location reporting request."))
         }
     }
@@ -189,7 +190,7 @@ class LocationSharingReporterApiServiceImpl(
     }
 
     override fun stopLocationReporting(callback: IStatusCallback?, account: Account, request: StopLocationReportingRequest, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "stopLocationReporting called with account: ${account.name}, request: $request")
+        Log.d(TAG, "stopLocationReporting called")
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -201,17 +202,17 @@ class LocationSharingReporterApiServiceImpl(
                 }
                 callback?.onResult(Status.SUCCESS)
             } catch (e: NullPointerException) {
-                Log.w(TAG, "Internal error while handling stop location reporting request.", e)
+                Log.w(TAG, "Internal error while handling stop location reporting request.")
                 callback?.onResult(Status.INTERNAL_ERROR)
             } catch (e: IllegalArgumentException) {
-                Log.w(TAG, "Error while handling stop location reporting request.", e)
+                Log.w(TAG, "Error while handling stop location reporting request.")
                 callback?.onResult(Status.INTERNAL_ERROR)
             }
         }
     }
 
     override fun updateNoticeState(callback: IStatusCallback?, account: Account, request: NoticeAckedUpdateRequest, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "updateNoticeState called with account: ${account.name}, request: $request")
+        Log.d(TAG, "updateNoticeState called")
         try {
             callback?.onResult(Status.SUCCESS)
         } catch (e: NullPointerException) {
@@ -219,12 +220,12 @@ class LocationSharingReporterApiServiceImpl(
         } catch (e: IllegalArgumentException) {
             Log.w(TAG, "Error while handling update notice state request.")
         } catch (e: Exception) {
-            Log.w(TAG, "Error while updateNoticeState $e")
+            Log.w(TAG, "Error while updateNoticeState")
         }
     }
 
     override fun getReportingIssues(callback: ILocationReportingIssuesCallback, account: Account, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "getReportingIssues called with account: ${account.name}")
+        Log.d(TAG, "getReportingIssues called")
         try {
             updateDeviceLocationSettingState(context)
             updateDeviceBatterySaverState(context)
@@ -263,16 +264,16 @@ class LocationSharingReporterApiServiceImpl(
                     generalIssues.toIntArray(),
                     issuesByAccount,
                     true)
-            Log.d(TAG, "getReportingIssues called with account: ${account.name}, issues: $issues")
+            Log.d(TAG, "getReportingIssues completed")
             callback.onPeriodicLocationReportingIssues(Status.SUCCESS, issues, ApiMetadata.DEFAULT)
         } catch (e: NullPointerException) {
-            Log.w(TAG, "Internal error while handling getReportingIssues request.", e)
+            Log.w(TAG, "Internal error while handling getReportingIssues request.")
             callback.onPeriodicLocationReportingIssues(Status.INTERNAL_ERROR, null, ApiMetadata.SKIP)
         } catch (e: ExecutionException) {
-            Log.w(TAG, "Error while handling getReportingIssues request.", e)
+            Log.w(TAG, "Error while handling getReportingIssues request.")
             callback.onPeriodicLocationReportingIssues(Status(CommonStatusCodes.ERROR), null, ApiMetadata.SKIP)
         } catch (e: Exception) {
-            Log.w(TAG, "Error while handling getReportingIssues request.1", e)
+            Log.w(TAG, "Error while handling getReportingIssues request.1")
             callback.onPeriodicLocationReportingIssues(Status.INTERNAL_ERROR, null, ApiMetadata.SKIP)
         }
     }

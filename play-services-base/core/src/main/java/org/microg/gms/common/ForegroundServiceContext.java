@@ -1,3 +1,4 @@
+// Modified by lavin33, 2026-12-04
 package org.microg.gms.common;
 
 import android.app.Notification;
@@ -71,13 +72,11 @@ public class ForegroundServiceContext extends ContextWrapper {
     public static void completeForegroundService(Service service, Intent intent, String tag) {
         if (intent != null && intent.getBooleanExtra(EXTRA_FOREGROUND, false) && SDK_INT >= 26) {
             String serviceName = getServiceName(service);
-            Log.d(tag, "Started " + serviceName + " in foreground mode.");
             try {
                 Notification notification = buildForegroundNotification(service, serviceName);
                 service.startForeground(serviceName.hashCode(), notification);
-                Log.d(tag, "Notification: " + notification.toString());
             } catch (Exception e) {
-                Log.w(tag, e);
+                Log.w(tag, "Foreground notification failed");
             }
         }
     }
@@ -93,7 +92,6 @@ public class ForegroundServiceContext extends ContextWrapper {
         String notifyTitle = context.getString(R.string.foreground_service_notification_title);
         String firstLine = context.getString(R.string.foreground_service_notification_text, serviceName);
         String secondLine = context.getString(R.string.foreground_service_notification_big_text, appTitle);
-        Log.d(TAG, notifyTitle + " // " + firstLine + " // " + secondLine);
         return new Notification.Builder(context, channel.getId())
                 .setOngoing(true)
                 .setSmallIcon(R.drawable.ic_background_notify)

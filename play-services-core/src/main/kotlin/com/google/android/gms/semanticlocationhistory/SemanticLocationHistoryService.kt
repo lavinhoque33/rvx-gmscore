@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory
@@ -57,8 +58,8 @@ private val FEATURES = arrayOf(
 
 class SemanticLocationHistoryService : BaseService(TAG, GmsService.SEMANTIC_LOCATION_HISTORY) {
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
-        val packageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
-        Log.d(TAG, "handleServiceRequest: packageName: $packageName")
+        PackageUtils.getAndCheckCallingPackage(this, request.packageName)
+        Log.d(TAG, "handleServiceRequest")
         OdlhBackupService.scheduleBackup(this)
         callback.onPostInitCompleteWithConnectionInfo(
             ConnectionResult.SUCCESS, SemanticLocationHistoryServiceImpl(this, lifecycle).asBinder(), ConnectionInfo().apply {
@@ -89,13 +90,13 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
                 }
                 action()
             } catch (e: RemoteException) {
-                Log.w(TAG, "Callback delivery failed", e)
+                Log.w(TAG, "Callback delivery failed")
             }
         }
     }
 
     override fun getSegments(callback: ISemanticLocationHistoryCallbacks?, requestCredentials: RequestCredentials?, request: LocationHistorySegmentRequest?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "getSegments: requestCredentials=$requestCredentials, request=$request")
+        Log.d(TAG, "getSegments")
         withTimelineAccess(requestCredentials?.account, {
             callback?.onGetSegmentsResponse(DataHolder.empty(CommonStatusCodes.SUCCESS), ApiMetadata.SKIP)
         }) {
@@ -107,19 +108,17 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
             }
             try {
                 val gaiaId = context.getObfuscatedGaiaId(accountName)
-                Log.d(TAG, "getSegments: gaiaId=${gaiaId.take(8)}...")
                 val holder = SegmentQueryHandler.queryAndFilterSegments(storageManager, gaiaId, request)
-                Log.d(TAG, "getSegments holder: $holder")
                 callback?.onGetSegmentsResponse(holder, ApiMetadata.DEFAULT)
             } catch (e: Exception) {
-                Log.e(TAG, "getSegments: failed", e)
+                Log.e(TAG, "getSegments: failed")
                 callback?.onGetSegmentsResponse(DataHolder.empty(CommonStatusCodes.ERROR), ApiMetadata.DEFAULT)
             }
         }
     }
 
     override fun onDemandBackup(callback: IStatusCallback?, requestCredentials: RequestCredentials?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "onDemandBackup: requestCredentials=$requestCredentials")
+        Log.d(TAG, "onDemandBackup")
         val account = requestCredentials?.account
         withTimelineAccess(requestCredentials?.account, {
             callback?.onResult(Status.SUCCESS)
@@ -131,17 +130,17 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
             }
             try {
                 val result = OdlhBackupProcessor.performBackup(context, account)
-                Log.d(TAG, "onDemandBackup: result=$result")
+                Log.d(TAG, "onDemandBackup: success=${result.success}, uploadedShards=${result.uploadedShards}")
                 callback?.onResult(if (result.success) Status.SUCCESS else Status(CommonStatusCodes.ERROR, result.message))
             } catch (e: Exception) {
-                Log.e(TAG, "onDemandBackup: failed", e)
+                Log.e(TAG, "onDemandBackup: failed")
                 callback?.onResult(Status(CommonStatusCodes.ERROR, e.message))
             }
         }
     }
 
     override fun onDemandRestore(callback: IStatusCallback?, requestCredentials: RequestCredentials?, list: List<*>?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "onDemandRestore: requestCredentials=$requestCredentials")
+        Log.d(TAG, "onDemandRestore")
         withTimelineAccess(requestCredentials?.account, {
             callback?.onResult(Status.SUCCESS)
         }) {
@@ -166,14 +165,14 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
                 Log.d(TAG, "onDemandRestore: restored ${result.restoredCount} segments")
                 callback?.onResult(Status.SUCCESS)
             } catch (e: Exception) {
-                Log.e(TAG, "onDemandRestore: failed", e)
+                Log.e(TAG, "onDemandRestore: failed")
                 callback?.onResult(Status(CommonStatusCodes.ERROR, e.message))
             }
         }
     }
 
     override fun getInferredHome(callback: ISemanticLocationHistoryCallbacks?, requestCredentials: RequestCredentials?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "getInferredHome: requestCredentials=$requestCredentials")
+        Log.d(TAG, "getInferredHome")
         withTimelineAccess(requestCredentials?.account, {
             callback?.onGetInferredHomeResponse(Status.SUCCESS, null, ApiMetadata.SKIP)
         }) {
@@ -193,7 +192,7 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
     }
 
     override fun getInferredWork(callback: ISemanticLocationHistoryCallbacks?, requestCredentials: RequestCredentials?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "getInferredWork: requestCredentials=$requestCredentials")
+        Log.d(TAG, "getInferredWork")
         withTimelineAccess(requestCredentials?.account, {
             callback?.onGetInferredWorkResponse(Status.SUCCESS, null, ApiMetadata.SKIP)
         }) {
@@ -213,7 +212,7 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
     }
 
     override fun editSegments(callback: ISemanticLocationHistoryCallbacks?, requestCredentials: RequestCredentials?, list: List<LocationHistorySegment>?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "editSegments: requestCredentials=$requestCredentials")
+        Log.d(TAG, "editSegments")
         withTimelineAccess(requestCredentials?.account, {
             callback?.onEditSegmentsResponse(Status.SUCCESS, ApiMetadata.SKIP)
         }) {
@@ -228,17 +227,17 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
                 SegmentEditHandler.editSegments(storageManager, gaiaId, list)
                 callback?.onEditSegmentsResponse(Status.SUCCESS, ApiMetadata.DEFAULT)
             } catch (e: IllegalArgumentException) {
-                Log.w(TAG, "editSegments: ${e.message}")
+                Log.w(TAG, "editSegments: rejected invalid segments")
                 callback?.onEditSegmentsResponse(Status(CommonStatusCodes.ERROR, "Invalid segment time range"), ApiMetadata.DEFAULT)
             } catch (e: Exception) {
-                Log.e(TAG, "editSegments: failed", e)
+                Log.e(TAG, "editSegments: failed")
                 callback?.onEditSegmentsResponse(Status(CommonStatusCodes.ERROR, "Edit failed: ${e.message}"), ApiMetadata.DEFAULT)
             }
         }
     }
 
     override fun deleteHistory(callback: ISemanticLocationHistoryCallbacks?, requestCredentials: RequestCredentials, startTime: Long, endTime: Long, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "deleteHistory: requestCredentials=$requestCredentials startTime:$startTime endTime:$endTime")
+        Log.d(TAG, "deleteHistory")
         withTimelineAccess(requestCredentials.account, {
             callback?.onDeleteHistoryResponse(Status.SUCCESS, ApiMetadata.SKIP)
         }) {
@@ -255,17 +254,17 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
                     createdMillis = System.currentTimeMillis(), startTimeSec = startTime, endTimeSec = endTime
                 )
                 storageManager.addTombstone(gaiaId, tombstone)
-                Log.d(TAG, "deleteHistory: added tombstone [$startTime, $endTime)")
+                Log.d(TAG, "deleteHistory: added tombstone")
                 callback?.onDeleteHistoryResponse(Status.SUCCESS, ApiMetadata.DEFAULT)
             } catch (e: Exception) {
-                Log.e(TAG, "deleteHistory: failed", e)
+                Log.e(TAG, "deleteHistory: failed")
                 callback?.onDeleteHistoryResponse(Status(CommonStatusCodes.ERROR, "Delete failed: ${e.message}"), ApiMetadata.DEFAULT)
             }
         }
     }
 
     override fun getBackupSummary(callback: ISemanticLocationHistoryCallbacks?, requestCredentials: RequestCredentials?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "getBackupSummary: requestCredentials=$requestCredentials")
+        Log.d(TAG, "getBackupSummary")
         withTimelineAccess(requestCredentials?.account, {
             callback?.onGetBackupSummaryResponse(Status.SUCCESS, emptyList<OdlhBackupSummary>(), ApiMetadata.SKIP)
         }) {
@@ -279,7 +278,7 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
                 Log.d(TAG, "getBackupSummary: returning ${summaries.size} summaries")
                 callback?.onGetBackupSummaryResponse(Status.SUCCESS, summaries, ApiMetadata.DEFAULT)
             } catch (e: Exception) {
-                Log.e(TAG, "getBackupSummary: failed", e)
+                Log.e(TAG, "getBackupSummary: failed")
                 callback?.onGetBackupSummaryResponse(
                     Status(CommonStatusCodes.ERROR, "Backup summary failed: ${e.message}"), emptyList<OdlhBackupSummary>(), ApiMetadata.DEFAULT
                 )
@@ -288,7 +287,7 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
     }
 
     override fun deleteBackups(callback: IStatusCallback?, requestCredentials: RequestCredentials?, list: List<*>?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "deleteBackups: requestCredentials=$requestCredentials")
+        Log.d(TAG, "deleteBackups")
         withTimelineAccess(requestCredentials?.account, {
             callback?.onResult(Status.SUCCESS)
         }) {
@@ -309,14 +308,14 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
                 Log.d(TAG, "deleteBackups: completed successfully")
                 callback?.onResult(Status.SUCCESS)
             } catch (e: Exception) {
-                Log.e(TAG, "deleteBackups: failed", e)
+                Log.e(TAG, "deleteBackups: failed")
                 callback?.onResult(Status(CommonStatusCodes.ERROR, e.message))
             }
         }
     }
 
     override fun getUserLocationProfile(callback: ISemanticLocationHistoryCallbacks?, requestCredentials: RequestCredentials?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "getUserLocationProfile: requestCredentials=$requestCredentials")
+        Log.d(TAG, "getUserLocationProfile")
         withTimelineAccess(requestCredentials?.account, {
             callback?.onGetUserLocationProfileResponse(Status.SUCCESS, null, ApiMetadata.SKIP)
         }) {
@@ -325,7 +324,7 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
     }
 
     override fun getLocationHistorySettings(callback: ISemanticLocationHistoryCallbacks?, requestCredentials: RequestCredentials?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "getLocationHistorySettings: requestCredentials=$requestCredentials")
+        Log.d(TAG, "getLocationHistorySettings")
         val account = requestCredentials?.account
         val canAccessSettings = PackageUtils.callerHasGooglePackagePermission(
             context,
@@ -359,20 +358,20 @@ class SemanticLocationHistoryServiceImpl(val context: Context, override val life
             try {
                 callback?.onLocationHistorySettings(Status.SUCCESS, settings, ApiMetadata.DEFAULT)
             } catch (e: RemoteException) {
-                Log.w(TAG, "Callback delivery failed", e)
+                Log.w(TAG, "Callback delivery failed")
             }
         }
     }
 
     override fun getExperimentVisits(callback: ISemanticLocationHistoryCallbacks?, requestCredentials: RequestCredentials?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: getExperimentVisits requestCredentials:$requestCredentials")
+        Log.d(TAG, "Not yet implemented: getExperimentVisits")
         val deviceMetadata = DeviceMetadata(listOf("0"), false, false, emptyList<DeletionRange>(), 0)
         val response = ExperimentVisitsResponse(emptyList<LocationHistorySegment>(), 0, deviceMetadata)
         callback?.onGetExperimentVisitsResponse(Status.SUCCESS, response, ApiMetadata.SKIP)
     }
 
     override fun editCsl(callback: IStatusCallback?, requestCredentials: RequestCredentials?, editInputs: SemanticLocationEditInputs?, state: SemanticLocationState?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: editCsl editInputs:$editInputs state:$state")
+        Log.d(TAG, "Not yet implemented: editCsl")
         callback?.onResult(Status.SUCCESS)
     }
 

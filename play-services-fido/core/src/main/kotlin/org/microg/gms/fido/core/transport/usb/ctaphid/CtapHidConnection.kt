@@ -1,3 +1,7 @@
+/*
+ * Modified by lavin33, 2026-12-04
+ */
+
 package org.microg.gms.fido.core.transport.usb.ctaphid
 
 import android.content.Context
@@ -7,7 +11,6 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbRequest
-import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,7 +20,6 @@ import org.microg.gms.fido.core.transport.*
 import org.microg.gms.fido.core.transport.usb.endpoints
 import org.microg.gms.fido.core.transport.usb.initialize
 import org.microg.gms.fido.core.transport.usb.usbManager
-import org.microg.gms.utils.toBase64
 import java.nio.ByteBuffer
 import kotlin.experimental.and
 
@@ -59,7 +61,7 @@ class CtapHidConnection(
             try {
                 fetchCapabilities()
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "Failed fetching authenticator info")
             }
         }
         return true
@@ -74,7 +76,7 @@ class CtapHidConnection(
 
     private suspend fun fetchCapabilities() {
         val response = runCommand(AuthenticatorGetInfoCommand())
-        Log.d(TAG, "Got info: $response")
+        Log.d(TAG, "Got authenticator info")
         capabilities = capabilities or CAPABILITY_CTAP_2 or
                 (if (response.versions?.contains("FIDO_2_1") == true) CAPABILITY_CTAP_2_1 else 0) or
                 (if (response.options?.clientPin == true) CAPABILITY_CLIENT_PIN else 0) or
@@ -86,12 +88,11 @@ class CtapHidConnection(
     suspend fun sendRequest(request: CtapHidRequest) {
         val connection = connection ?: throw IllegalStateException("Not opened")
         val packets = request.encodePackets(channelIdentifier, outEndpoint.maxPacketSize)
-        Log.d(TAG, "Sending $request in ${packets.size} packets")
+        Log.d(TAG, "Sending request in ${packets.size} packets")
         UsbRequest().initialize(connection, outEndpoint) { outRequest ->
             for (packet in packets) {
                 if (outRequest.queue(ByteBuffer.wrap(packet.bytes), packet.bytes.size)) {
                     withContext(Dispatchers.IO) { connection.requestWait() }
-                    Log.d(TAG, "Sent packet ${packet.bytes.toBase64(Base64.NO_WRAP)}")
                 } else {
                     throw RuntimeException("Failed queuing packet")
                 }
@@ -110,7 +111,6 @@ class CtapHidConnection(
                 if (inRequest.queue(buffer, inEndpoint.maxPacketSize)) {
                     Log.d(TAG, "Reading ${inEndpoint.maxPacketSize} bytes from usb")
                     withContext(Dispatchers.IO) { connection.requestWait() }
-                    Log.d(TAG, "Received packet ${buffer.array().toBase64(Base64.NO_WRAP)}")
                     if (initializationPacket == null) {
                         initializationPacket = CtapHidInitializationPacket.decode(buffer.array())
                         packets.add(initializationPacket)
@@ -119,7 +119,7 @@ class CtapHidConnection(
                         if (continuationPacket.channelIdentifier == initializationPacket.channelIdentifier) {
                             packets.add(continuationPacket)
                         } else {
-                            Log.w(TAG, "Dropping unexpected packet: $continuationPacket")
+                            Log.w(TAG, "Dropping unexpected packet")
                         }
                     }
                     if (packets.sumOf { it.data.size } >= initializationPacket.payloadLength) {
@@ -129,12 +129,12 @@ class CtapHidConnection(
                         } else {
                             val message = CtapHidMessage.decode(packets)
                             if (message.commandId == CtapHidKeepAliveMessage.COMMAND_ID) {
-                                Log.w(TAG, "Keep alive: $message")
+                                Log.w(TAG, "Keep alive received")
                                 packets.clear()
                                 initializationPacket = null
                             } else {
                                 val response = CtapHidResponse.parse(message)
-                                Log.d(TAG, "Received $response in ${packets.size} packets")
+                                Log.d(TAG, "Received response in ${packets.size} packets")
                                 return@withTimeout response
                             }
                         }

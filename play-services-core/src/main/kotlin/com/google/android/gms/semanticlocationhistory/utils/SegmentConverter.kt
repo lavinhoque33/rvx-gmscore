@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.utils
@@ -114,7 +115,7 @@ object SegmentConverter {
                 }
 
                 else -> {
-                    Log.d(TAG, "Segment has no segment_data (type unknown), segmentId=$segmentId")
+                    Log.d(TAG, "Segment has no segment_data (type unknown)")
                     LocationHistorySegment(
                         startTimeSec, endTimeSec, hierarchyLevel, finalizationState, segmentId,
                         SEGMENT_TYPE_UNKNOWN, null, null, null,
@@ -123,7 +124,7 @@ object SegmentConverter {
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to convert segment", e)
+            Log.e(TAG, "Failed to convert segment")
             null
         }
     }
@@ -478,7 +479,7 @@ object SegmentConverter {
             )
             updatedProto.encode()
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to update segment timestamps in proto, using original data", e)
+            Log.w(TAG, "Failed to update segment timestamps in proto, using original data")
             segment.data
         }
 

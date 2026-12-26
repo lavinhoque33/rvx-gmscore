@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.maps.auth
@@ -54,7 +55,10 @@ class ApiTokenService : LifecycleService() {
 
 class ApiTokenServiceImpl(private val context: Context, override val lifecycle: Lifecycle) : IApiTokenService.Stub(), LifecycleOwner {
 
-    private fun errorBundle(code: Short) = bundleOf("ERROR_CODE" to code)
+    private fun errorBundle(error: ApiError): Bundle {
+        Log.w(TAG, "API token request failed: $error")
+        return bundleOf("ERROR_CODE" to error.code)
+    }
     private fun resultBundle(token: String?, expiryTime: Long?, validityDuration: Long?) = bundleOf(
         "EXPIRY_TIME" to (expiryTime ?: (System.currentTimeMillis() + DEFAULT_VALIDITY_DURATION)),
         "VALIDITY_DURATION" to (validityDuration ?: DEFAULT_VALIDITY_DURATION),
@@ -62,23 +66,18 @@ class ApiTokenServiceImpl(private val context: Context, override val lifecycle: 
     )
 
     override fun requestApiToken(params: Bundle?): Bundle {
-        params?.keySet()
-        Log.d(TAG, "Method requestApiToken is called. Thread:${Thread.currentThread().name} Params: $params")
-        var callerPackageName = params?.getString(KEY_PACKAGE_NAME)
+        val callerPackageName = params?.getString(KEY_PACKAGE_NAME)
         val packagesForUid = context.applicationContext.packageManager.getPackagesForUid(getCallingUid())
         if (callerPackageName == null || packagesForUid.isNullOrEmpty() || (!packagesForUid.contains(callerPackageName) && !packagesForUid.contains(Constants.GMS_PACKAGE_NAME))) {
-            Log.d(TAG, "error: ${String.format(ApiError.ERROR_INVALID_PACKAGE.value, callerPackageName)}")
-            return errorBundle(ApiError.ERROR_INVALID_PACKAGE.code)
+            return errorBundle(ApiError.ERROR_INVALID_PACKAGE)
         }
         val signatureDigest = PackageUtils.firstSignatureDigest(context, callerPackageName)
         if (TextUtils.isEmpty(signatureDigest)) {
-            Log.d(TAG, "error: ${String.format(ApiError.ERROR_CERT_NOT_FOUND.value, callerPackageName)}")
-            return errorBundle(ApiError.ERROR_CERT_NOT_FOUND.code)
+            return errorBundle(ApiError.ERROR_CERT_NOT_FOUND)
         }
         val requestApiKey = params?.getString(KEY_API_KEY)
         if (TextUtils.isEmpty(requestApiKey)) {
-            Log.d(TAG, "error: ${ApiError.ERROR_API_KEY_NOT_FOUND.value}")
-            return errorBundle(ApiError.ERROR_API_KEY_NOT_FOUND.code)
+            return errorBundle(ApiError.ERROR_API_KEY_NOT_FOUND)
         }
         return runBlocking {
             try {
@@ -94,15 +93,13 @@ class ApiTokenServiceImpl(private val context: Context, override val lifecycle: 
                     }
                 }
                 if (TextUtils.isEmpty(response.apiToken)) {
-                    Log.d(TAG, "error: ${ApiError.ERROR_API_TOKEN_EMPTY.value}")
-                    errorBundle(ApiError.ERROR_API_TOKEN_EMPTY.code)
+                    errorBundle(ApiError.ERROR_API_TOKEN_EMPTY)
                 } else {
-                    Log.d(TAG, "requestApiToken success. response: $response")
+                    Log.d(TAG, "API token received")
                     resultBundle(response.apiToken, response.expiryTime, response.durationTime)
                 }
             } catch (e: Exception) {
-                Log.d(TAG, "error: ${String.format(ApiError.ERROR_API_REQUEST.value, e.message)}")
-                errorBundle(ApiError.ERROR_API_REQUEST.code)
+                errorBundle(ApiError.ERROR_API_REQUEST)
             }
         }
     }
@@ -120,10 +117,10 @@ class ApiTokenServiceImpl(private val context: Context, override val lifecycle: 
 
 }
 
-private enum class ApiError(val code: Short, val value: String) {
-    ERROR_INVALID_PACKAGE(1, "Package name %s doesn't match any process executed with the caller's UID."),
-    ERROR_CERT_NOT_FOUND(2, "Certificate footprint was not found for the package: %s."),
-    ERROR_API_KEY_NOT_FOUND(3, "API key was not found in the request."),
-    ERROR_API_TOKEN_EMPTY(4, "Received empty API token response."),
-    ERROR_API_REQUEST(5, "Error requesting API token. message: %s.")
+private enum class ApiError(val code: Short) {
+    ERROR_INVALID_PACKAGE(1),
+    ERROR_CERT_NOT_FOUND(2),
+    ERROR_API_KEY_NOT_FOUND(3),
+    ERROR_API_TOKEN_EMPTY(4),
+    ERROR_API_REQUEST(5)
 }

@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -45,6 +47,7 @@ import androidx.annotation.RequiresApi;
 import androidx.core.app.PendingIntentCompat;
 import androidx.legacy.content.WakefulBroadcastReceiver;
 
+import com.google.android.gms.BuildConfig;
 import com.squareup.wire.Message;
 
 import org.microg.gms.checkin.LastCheckinInfo;
@@ -163,7 +166,7 @@ public class McsService extends Service implements Handler.Callback {
             synchronized (McsService.class) {
                 rootHandler = new Handler(Looper.myLooper(), McsService.this);
                 if (connectIntent != null) {
-                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_CONNECT, connectIntent));
+                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_CONNECT));
                     WakefulBroadcastReceiver.completeWakefulIntent(connectIntent);
                 }
             }
@@ -209,7 +212,7 @@ public class McsService extends Service implements Handler.Callback {
                     }
                 }
             } catch (Exception e) {
-                Log.w(TAG, e);
+                Log.w(TAG, "Power allowlist API is unavailable");
             }
         }
         synchronized (McsService.class) {
@@ -321,15 +324,14 @@ public class McsService extends Service implements Handler.Callback {
             if (rootHandler != null) {
                 if (intent == null) return START_REDELIVER_INTENT;
                 wakeLock.acquire(WAKELOCK_TIMEOUT);
-                Object reason = intent.hasExtra(EXTRA_REASON) ? intent.getExtras().get(EXTRA_REASON) : intent;
                 if (ACTION_CONNECT.equals(intent.getAction())) {
-                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_CONNECT, reason));
+                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_CONNECT));
                 } else if (ACTION_HEARTBEAT.equals(intent.getAction())) {
-                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_HEARTBEAT, reason));
+                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_HEARTBEAT));
                 } else if (ACTION_SEND.equals(intent.getAction())) {
                     handleSendMessage(intent);
                 } else if (ACTION_ACK.equals(intent.getAction())) {
-                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_ACK, reason));
+                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_ACK));
                 }
                 WakefulBroadcastReceiver.completeWakefulIntent(intent);
             } else if (connectIntent == null) {
@@ -374,7 +376,7 @@ public class McsService extends Service implements Handler.Callback {
                 ttl = maxTtl;
             }
         } catch (NumberFormatException e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Invalid message TTL, using maximum");
             ttl = maxTtl;
         }
 
@@ -437,7 +439,7 @@ public class McsService extends Service implements Handler.Callback {
             }
             database.noteAppMessage(packageName, DataMessageStanza.ADAPTER.encodedSize(msg));
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Failed to send upstream message");
         }
     }
 
@@ -460,10 +462,10 @@ public class McsService extends Service implements Handler.Callback {
 
         logd(this, "Starting MCS connection to port " + port + "...");
         Socket socket = new Socket(SERVICE_HOST, port);
-        logd(this, "Connected to " + SERVICE_HOST + ":" + port);
+        logd(this, "Connected to MCS port " + port);
         sslSocket = SSLContext.getDefault().getSocketFactory().createSocket(socket, SERVICE_HOST, port, true);
         startHandshake((SSLSocket) sslSocket);
-        logd(this, "Activated SSL with " + SERVICE_HOST + ":" + port);
+        logd(this, "Activated SSL with MCS port " + port);
         inputStream = new McsInputStream(sslSocket.getInputStream(), rootHandler);
         outputStream = new McsOutputStream(sslSocket.getOutputStream(), rootHandler);
         inputStream.start();
@@ -484,7 +486,7 @@ public class McsService extends Service implements Handler.Callback {
         activeNetworkPref = GcmPrefs.get(this).getNetworkPrefForInfo(activeNetworkInfo);
         if (!GcmPrefs.get(this).isEnabledFor(activeNetworkInfo)) {
             if (activeNetworkInfo != null) {
-                logd(this, "Don't connect, because disabled for " + activeNetworkInfo.getTypeName());
+                logd(this, "Don't connect, because disabled for active network type");
             } else {
                 logd(this, "Don't connect, no active network");
             }
@@ -492,23 +494,22 @@ public class McsService extends Service implements Handler.Callback {
             return;
         }
 
-        Exception exception = null;
         for (int port : SERVICE_PORTS) {
             try {
                 connect(port);
                 return;
             } catch (Exception e) {
-                exception = e;
-                Log.w(TAG, "Exception while connecting to " + SERVICE_HOST + ":" + port, e);
+                Log.w(TAG, "Failed to connect to MCS port " + port);
                 closeAll();
             }
         }
 
         logd(this, "Unable to connect to all different ports, retrying later");
-        rootHandler.sendMessage(rootHandler.obtainMessage(MSG_TEARDOWN, exception));
+        rootHandler.sendMessage(rootHandler.obtainMessage(MSG_TEARDOWN));
     }
 
     private void handleClose(Close close) {
+        Log.w(TAG, "MCS server requested close");
         throw new RuntimeException("Server requested close!");
     }
 
@@ -519,13 +520,14 @@ public class McsService extends Service implements Handler.Callback {
             notifyGcmConnected();
             wakeLock.release();
         } else {
-            throw new RuntimeException("Could not login: " + loginResponse.error);
+            Log.w(TAG, "MCS login rejected");
+            throw new RuntimeException("Could not login");
         }
     }
 
     private void notifyGcmConnected() {
         Intent intent = new Intent(ACTION_GCM_CONNECTED);
-        intent.setPackage(Constants.GMS_PACKAGE_NAME);
+        intent.setPackage(BuildConfig.APPLICATION_ID);
         sendBroadcast(intent);
     }
 
@@ -616,7 +618,7 @@ public class McsService extends Service implements Handler.Callback {
         if (receiverPermission == null) {
             // Without receiver permission, we only restrict by package name
             if (app.wakeForDelivery) addPowerSaveTempWhitelistApp(packageName);
-            logd(this, "Deliver message to all receivers in package " + packageName);
+            logd(this, "Deliver message to all receivers in target package");
             intent.setPackage(packageName);
             sendOrderedBroadcast(intent, null);
         } else {
@@ -630,11 +632,11 @@ public class McsService extends Service implements Handler.Callback {
                     if (resolveInfo.activityInfo.packageName.equals(packageName)) {
                         if (app.wakeForDelivery) addPowerSaveTempWhitelistApp(packageName);
                         // We don't need receiver permission for our own package
-                        logd(this, "Deliver message to own receiver " + resolveInfo);
+                        logd(this, "Deliver message to own receiver");
                         sendOrderedBroadcast(targetIntent, null);
                     } else if (resolveInfo.filter.hasCategory(packageName)) {
                         // Permission required
-                        logd(this, "Deliver message to third-party receiver (with permission check)" + resolveInfo);
+                        logd(this, "Deliver message to third-party receiver (with permission check)");
                         sendOrderedBroadcast(targetIntent, receiverPermission);
                     }
                 }
@@ -646,21 +648,21 @@ public class McsService extends Service implements Handler.Callback {
         if (SDK_INT >= 31) {
             try {
                 if (addToTemporaryAllowListMethod != null && powerExemptionManager != null) {
-                    logd(this, "Adding app " + packageName + " to the temp allowlist");
+                    logd(this, "Adding app to the temp allowlist");
                     addToTemporaryAllowListMethod.invoke(powerExemptionManager, packageName, 0, "GCM Push", 10000);
                 }
             } catch (Exception e) {
-                Log.e(TAG, "Error adding app" + packageName + " to the temp allowlist.", e);
+                Log.e(TAG, "Error adding app to the temp allowlist");
             }
         } else if (SDK_INT >= 23) {
             try {
                 if (getUserIdMethod != null && addPowerSaveTempWhitelistAppMethod != null && deviceIdleController != null) {
                     int userId = (int) getUserIdMethod.invoke(null, getPackageManager().getApplicationInfo(packageName, 0).uid);
-                    logd(this, "Adding app " + packageName + " for userId " + userId + " to the temp whitelist");
+                    logd(this, "Adding app to the temp whitelist");
                     addPowerSaveTempWhitelistAppMethod.invoke(deviceIdleController, packageName, 10000, userId, "GCM Push");
                 }
             } catch (Exception e) {
-                Log.w(TAG, e);
+                Log.w(TAG, "Error adding app to the temp whitelist");
             }
         }
     }
@@ -707,27 +709,27 @@ public class McsService extends Service implements Handler.Callback {
                 return true;
             case MSG_INPUT_ERROR:
             case MSG_OUTPUT_ERROR:
-                logd(this, "I/O error: " + msg.obj);
+                logd(this, "MCS I/O error");
                 if (msg.obj instanceof SocketException) {
                     SocketException e = (SocketException) msg.obj;
                     if ("Connection reset".equals(e.getMessage())) {
                         GcmPrefs.get(this).learnTimeout(this, activeNetworkPref);
                     }
                 }
-                rootHandler.sendMessage(rootHandler.obtainMessage(MSG_TEARDOWN, msg.obj));
+                rootHandler.sendMessage(rootHandler.obtainMessage(MSG_TEARDOWN));
                 return true;
             case MSG_TEARDOWN:
-                logd(this, "Teardown initiated, reason: " + msg.obj);
+                logd(this, "Teardown initiated");
                 handleTeardown(msg);
                 return true;
             case MSG_CONNECT:
-                logd(this, "Connect initiated, reason: " + msg.obj);
+                logd(this, "Connect initiated");
                 if (!isConnected(this)) {
                     connect();
                 }
                 return true;
             case MSG_HEARTBEAT:
-                logd(this, "Heartbeat initiated, reason: " + msg.obj);
+                logd(this, "Heartbeat initiated");
                 if (isConnected(this)) {
                     HeartbeatPing.Builder ping = new HeartbeatPing.Builder();
                     if (inputStream.newStreamIdAvailable()) {
@@ -742,7 +744,7 @@ public class McsService extends Service implements Handler.Callback {
                 }
                 return true;
             case MSG_ACK:
-                logd(this, "Ack initiated, reason: " + msg.obj);
+                logd(this, "Ack initiated");
                 if (isConnected(this)) {
                     IqStanza.Builder iq = new IqStanza.Builder()
                             .type(IqStanza.IqType.SET)
@@ -765,7 +767,7 @@ public class McsService extends Service implements Handler.Callback {
                 handleOutputDone(msg);
                 return true;
         }
-        Log.w(TAG, "Unknown message (" + msg.what + "): " + msg);
+        Log.w(TAG, "Unknown handler message");
         return false;
     }
 
@@ -797,13 +799,13 @@ public class McsService extends Service implements Handler.Callback {
                     handleLoginResponse((LoginResponse) message);
                     break;
                 default:
-                    Log.w(TAG, "Unknown message: " + message);
+                    Log.w(TAG, "Unknown MCS message type");
             }
             resetCurrentDelay();
             lastIncomingNetworkRealtime = SystemClock.elapsedRealtime();
         } catch (Exception e) {
-            Log.w(TAG, "Exception when handling input: " + message, e);
-            rootHandler.sendMessage(rootHandler.obtainMessage(MSG_TEARDOWN, e));
+            Log.w(TAG, "Exception when handling MCS input");
+            rootHandler.sendMessage(rootHandler.obtainMessage(MSG_TEARDOWN));
         }
     }
 

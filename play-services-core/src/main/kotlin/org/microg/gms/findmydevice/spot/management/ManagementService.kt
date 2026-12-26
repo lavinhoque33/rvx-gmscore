@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.findmydevice.spot.management
@@ -51,36 +52,36 @@ class ManagementService : BaseService(TAG, GmsService.FIND_MY_DEVICE_SPOT) {
 class SpotManagementServiceImpl(val packageName: String, val context: Context, override val lifecycle: Lifecycle) : ISpotManagementService.Stub(), LifecycleOwner {
 
     override fun getOwnerKey(callbacks: ISpotManagementCallbacks?, request: GetOwnerKeyRequest?) {
-        Log.d(TAG, "Unimplement getOwnerKey: $request")
+        Log.d(TAG, "Unimplement getOwnerKey")
     }
 
     override fun setOwnerKey(callbacks: ISpotManagementCallbacks?, request: SetOwnerKeyRequest?) {
-        Log.d(TAG, "Unimplement setOwnerKey: $request")
+        Log.d(TAG, "Unimplement setOwnerKey")
     }
 
     override fun importRequiredOwnerKeys(
         callbacks: ISpotManagementCallbacks?,
         request: ImportRequiredOwnerKeysRequest?
     ) {
-        Log.d(TAG, "Unimplement importRequiredOwnerKeys: $request")
+        Log.d(TAG, "Unimplement importRequiredOwnerKeys")
     }
 
     override fun syncOwnerKey(callbacks: ISpotManagementCallbacks?, request: SyncOwnerKeyRequest?) {
-        Log.d(TAG, "Unimplement syncOwnerKey: $request")
+        Log.d(TAG, "Unimplement syncOwnerKey")
     }
 
     override fun importGivenOwnerKey(
         callbacks: ISpotManagementCallbacks?,
         request: ImportGivenOwnerKeyRequest?
     ) {
-        Log.d(TAG, "Unimplement importGivenOwnerKey: $request")
+        Log.d(TAG, "Unimplement importGivenOwnerKey")
     }
 
     override fun getFindMyDeviceSettings(
         callbacks: ISpotManagementCallbacks?,
         request: GetFindMyDeviceSettingsRequest?
     ) {
-        Log.d(TAG, "Unimplement getFindMyDeviceSettings: $request")
+        Log.d(TAG, "Unimplement getFindMyDeviceSettings")
         callbacks?.onGetFindMyDeviceSettings(Status.SUCCESS, GetFindMyDeviceSettingsResponse().apply {
             isFmdEnable = AuthPrefs.allowedFindDevices(context)
             deviceStatus = 1
@@ -91,18 +92,18 @@ class SpotManagementServiceImpl(val packageName: String, val context: Context, o
         callbacks: ISpotManagementCallbacks?,
         request: ChangeFindMyDeviceSettingsRequest?
     ) {
-        Log.d(TAG, "Unimplement changeFindMyDeviceSettings: $request")
+        Log.d(TAG, "Unimplement changeFindMyDeviceSettings")
     }
 
     override fun getKeychainLockScreenKnowledgeFactorSupport(
         callbacks: ISpotManagementCallbacks?,
         request: GetKeychainLockScreenKnowledgeFactorSupportRequest?
     ) {
-        Log.d(TAG, "Unimplement getKeychainLockScreenKnowledgeFactorSupport: $request")
+        Log.d(TAG, "Unimplement getKeychainLockScreenKnowledgeFactorSupport")
     }
 
     override fun getCachedDevices(callbacks: ISpotManagementCallbacks?, request: GetCachedDevicesRequest?) {
-        Log.d(TAG, "Unimplement getCachedDevices: $request")
+        Log.d(TAG, "Unimplement getCachedDevices")
         callbacks?.onGetCachedDevices(Status.SUCCESS, GetCachedDevicesResponse(emptyArray<CachedSpotDevice>()))
     }
 

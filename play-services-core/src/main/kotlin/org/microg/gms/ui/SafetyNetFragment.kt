@@ -1,12 +1,12 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.ui
 
 import android.os.Bundle
-import android.util.Log
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
@@ -19,7 +19,6 @@ import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import com.android.volley.Request
 import com.android.volley.toolbox.JsonObjectRequest
-import com.android.volley.toolbox.Volley
 import com.google.android.gms.BuildConfig
 import com.google.android.gms.R
 import com.google.android.gms.recaptcha.Recaptcha
@@ -35,7 +34,7 @@ import org.microg.gms.droidguard.core.DroidGuardPreferences
 import org.microg.gms.safetynet.SafetyNetDatabase
 import org.microg.gms.safetynet.SafetyNetPreferences
 import org.microg.gms.safetynet.SafetyNetRequestType.*
-import org.microg.gms.utils.singleInstanceOf
+import org.microg.gms.common.PrivateVolley
 import org.microg.gms.vending.PlayIntegrityData
 import org.microg.gms.vending.VendingPreferences
 import java.net.URLEncoder
@@ -87,13 +86,13 @@ class SafetyNetFragment : PreferenceFragmentCompat() {
                 val response = SafetyNet.getClient(requireActivity())
                     .verifyWithRecaptcha(RECAPTCHA_SITE_KEY).await()
                 val result = if (response.tokenResult != null) {
-                    val queue = singleInstanceOf { Volley.newRequestQueue(context.applicationContext) }
                     val json =
                         if (RECAPTCHA_SECRET != null) {
                             suspendCoroutine { continuation ->
-                                queue.add(object : JsonObjectRequest(
+                                val url = "https://www.google.com/recaptcha/api/siteverify"
+                                PrivateVolley.add(url, object : JsonObjectRequest(
                                     Method.POST,
-                                    "https://www.google.com/recaptcha/api/siteverify",
+                                    PrivateVolley.REDACTED_URL,
                                     null,
                                     { continuation.resume(it) },
                                     { continuation.resumeWithException(it) }
@@ -107,7 +106,6 @@ class SafetyNetFragment : PreferenceFragmentCompat() {
                             // Can't properly verify, everything becomes a success
                             JSONObject(mapOf("success" to true))
                         }
-                    Log.d(TAG, "Result: $json")
                     json.toString()
                 } else {
                     null
@@ -135,15 +133,15 @@ class SafetyNetFragment : PreferenceFragmentCompat() {
                 val handle = client.init(RECAPTCHA_ENTERPRISE_SITE_KEY).await()
                 val actionType = RecaptchaActionType.SIGNUP
                 val response = client.execute(handle, RecaptchaAction(RecaptchaActionType(actionType))).await()
-                Log.d(TAG, "Recaptcha Token: " + response.tokenResult)
                 client.close(handle).await()
                 val result = if (response.tokenResult != null) {
-                    val queue = singleInstanceOf { Volley.newRequestQueue(context.applicationContext) }
                     val json = if (RECAPTCHA_ENTERPRISE_API_KEY != null) {
                         suspendCoroutine { continuation ->
-                            queue.add(JsonObjectRequest(
+                            val url = "https://recaptchaenterprise.googleapis.com/v1/projects/" +
+                                "$RECAPTCHA_ENTERPRISE_PROJECT_ID/assessments?key=$RECAPTCHA_ENTERPRISE_API_KEY"
+                            PrivateVolley.add(url, JsonObjectRequest(
                                 Request.Method.POST,
-                                "https://recaptchaenterprise.googleapis.com/v1/projects/$RECAPTCHA_ENTERPRISE_PROJECT_ID/assessments?key=$RECAPTCHA_ENTERPRISE_API_KEY",
+                                PrivateVolley.REDACTED_URL,
                                 JSONObject(
                                     mapOf(
                                         "event" to JSONObject(
@@ -163,7 +161,6 @@ class SafetyNetFragment : PreferenceFragmentCompat() {
                         // Can't properly verify, everything becomes a success
                         JSONObject(mapOf("tokenProperties" to JSONObject(mapOf("valid" to true)), "riskAnalysis" to JSONObject(mapOf("score" to "unknown"))))
                     }
-                    Log.d(TAG, "Result: $json")
                     json.toString()
                 } else {
                     null

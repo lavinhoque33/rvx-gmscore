@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.potokens
@@ -16,7 +17,6 @@ import com.android.volley.Response
 import com.android.volley.TimeoutError
 import com.android.volley.VolleyError
 import com.android.volley.toolbox.RequestFuture
-import com.android.volley.toolbox.Volley
 import com.google.android.gms.droidguard.DroidGuard
 import com.google.android.gms.droidguard.internal.DroidGuardResultsRequest
 import com.google.android.gms.potokens.CipherKey
@@ -42,6 +42,7 @@ import okio.ByteString.Companion.toByteString
 import org.microg.gms.common.Constants
 import org.microg.gms.profile.Build
 import org.microg.gms.utils.getFirstSignatureDigest
+import org.microg.gms.common.PrivateVolley
 import org.microg.gms.utils.singleInstanceOf
 import java.nio.ByteBuffer
 import java.security.SecureRandom
@@ -65,7 +66,6 @@ class PoTokenHelper(val context: Context) {
     private var accessTokenLimitIntervalCount = 0
     private var lastIntervalTriggerTime: Long? = null
     private val poTokenMutex = Mutex()
-    private val volleyQueue = singleInstanceOf { Volley.newRequestQueue(context.applicationContext) }
     private val poTokenStore = singleInstanceOf { PoTokenStore(context.applicationContext) }
 
     private fun buildKeySet(): KeySet {
@@ -107,7 +107,7 @@ class PoTokenHelper(val context: Context) {
             cipher.doFinal(data, 0, data.size, output, 12)
             return output
         } catch (e: Throwable) {
-            Log.w(TAG, "PoTokenHelper aesEncrypt exception: $e")
+            Log.w(TAG, "PoTokenHelper aesEncrypt failed")
         }
         return ByteArray(0)
     }
@@ -121,7 +121,7 @@ class PoTokenHelper(val context: Context) {
             val resultTask = DroidGuard.getClient(context).getResults(KEY_TOKEN, map, request)
             return Tasks.await(resultTask, 15, TimeUnit.SECONDS)
         } catch (e: Throwable) {
-            Log.w(TAG, "PoTokenHelper getDroidGuardResult exception: $e")
+            Log.w(TAG, "PoTokenHelper getDroidGuardResult failed")
         }
         return null
     }
@@ -147,19 +147,17 @@ class PoTokenHelper(val context: Context) {
                 GetPoIntegrityTokenRequest(dgResult = dgResult, dgRandKey = randKeyBuf.toByteString(), mode = 1)
             return postPoTokenForGms(tokenRequest)
         } catch (e: Throwable) {
-            Log.w(TAG, "PoTokenHelper getPoIntegrityToken exception: $e")
+            Log.w(TAG, "PoTokenHelper getPoIntegrityToken failed")
             throw e
         }
     }
 
     private fun postPoTokenForGms(request: GetPoIntegrityTokenRequest): GetPoIntegrityTokenResponse? {
         val future = RequestFuture.newFuture<GetPoIntegrityTokenResponse>()
-        val networkRequest = volleyQueue.add(object : Request<GetPoIntegrityTokenResponse>(
-            Method.POST, PO_INTEGRITY_TOKEN_SERVER_URL, future
-        ) {
+        val post = object : Request<GetPoIntegrityTokenResponse>(Method.POST, PrivateVolley.REDACTED_URL, future) {
 
             override fun deliverResponse(response: GetPoIntegrityTokenResponse?) {
-                Log.d(TAG, "PoTokenHelper postPoTokenForGms response: $response")
+                Log.d(TAG, "PoTokenHelper postPoTokenForGms response received")
                 future.onResponse(response)
             }
 
@@ -180,7 +178,8 @@ class PoTokenHelper(val context: Context) {
                     Response.error(VolleyError(e))
                 }
             }
-        })
+        }
+        val networkRequest = PrivateVolley.add(PO_INTEGRITY_TOKEN_SERVER_URL, post)
         return try {
             future.get(PO_TOKEN_REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } catch (e: TimeoutException) {
@@ -209,7 +208,7 @@ class PoTokenHelper(val context: Context) {
         var nextLastIntervalTriggerTime = lastIntervalTriggerTime
         var nextIntervalFlag: Boolean? = null
         var updateAccessTime = false
-        Log.d(TAG, "callPoToken start lastUpdateTime: $lastUpdateTime")
+        Log.d(TAG, "callPoToken start")
         if (!flag && lastIntervalTriggerTime != null &&
             nowElapsed - lastIntervalTriggerTime!! >= PO_TOKEN_ACCESS_INTERVAL_COUNT_RESET_TIME
         ) {
@@ -293,12 +292,12 @@ class PoTokenHelper(val context: Context) {
     } catch (e: Exception) {
         val recordAccess = e !is CancellationException && e !is InvalidDroidGuardResultException &&
                 !isNetworkOrTimeoutFailure(e)
-        Log.w(TAG, "buildPoToken: error: ", e)
+        Log.w(TAG, "buildPoToken: failed")
         val cachedResult = try {
             val cachedTokenInfo = loadUsedIntegrityTokenInfo() ?: tokenInfo
             cachedTokenInfo?.let { buildPoTokenFromInfo(it, packageName, inputData) }
         } catch (cacheError: Exception) {
-            Log.w(TAG, "buildPoToken: cached integrity token could not be used", cacheError)
+            Log.w(TAG, "buildPoToken: cached integrity token could not be used")
             null
         }
         if (cachedResult != null) {
@@ -315,7 +314,6 @@ class PoTokenHelper(val context: Context) {
             "buildPoToken -> token data is missing or empty"
         }
         val keySet = KeySet.ADAPTER.decode(Base64.decode(keySetStr, Base64.DEFAULT))
-        Log.d(TAG, "buildPoToken: keySetStr: $keySetStr tokenDesc: $tokenDesc tokenBackup: $tokenBackup")
 
         val poTokenInfoData: ByteArray = PoTokenInfo(
             inputData = inputData.toByteString(),

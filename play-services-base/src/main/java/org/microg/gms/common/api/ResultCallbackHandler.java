@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,13 +20,11 @@ package org.microg.gms.common.api;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
-import android.util.Log;
 
 import com.google.android.gms.common.api.Result;
 import com.google.android.gms.common.api.ResultCallback;
 
 class ResultCallbackHandler<R extends Result> extends Handler {
-    private static final String TAG = "GmsResultCbackHandler";
     public static final int CALLBACK_ON_COMPLETE = 1;
     public static final int CALLBACK_ON_TIMEOUT = 2;
 
@@ -38,7 +37,6 @@ class ResultCallbackHandler<R extends Result> extends Handler {
         switch (msg.what) {
             case CALLBACK_ON_COMPLETE:
                 OnCompleteObject<R> o = (OnCompleteObject<R>) msg.obj;
-                Log.d(TAG, "handleMessage() : onResult(" + o.result + ")");
                 o.callback.onResult(o.result);
                 break;
             case CALLBACK_ON_TIMEOUT:

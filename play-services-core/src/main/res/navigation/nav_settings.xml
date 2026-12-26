@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by lavin33, 2026-12-04 -->
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -10,7 +11,7 @@
     <fragment
         android:id="@+id/settingsFragment"
         android:name="org.microg.gms.ui.SettingsFragment"
-        android:label="@string/gms_settings_name">
+        android:label="@string/rvx_companion_name">
         <action
             android:id="@+id/openSelfcheck"
             app:destination="@id/selfcheckFragment" />
@@ -210,7 +211,7 @@
     <fragment
         android:id="@+id/googleMoreFragment"
         android:name="org.microg.gms.ui.GoogleMoreFragment"
-        android:label="@string/gms_settings_name" />
+        android:label="@string/rvx_companion_name" />
 
     <!-- About -->
 

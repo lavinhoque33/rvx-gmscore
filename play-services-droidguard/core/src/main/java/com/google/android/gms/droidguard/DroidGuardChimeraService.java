@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.droidguard;
@@ -8,7 +9,6 @@ package com.google.android.gms.droidguard;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.IBinder;
-import android.util.Base64;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -67,28 +67,27 @@ public class DroidGuardChimeraService extends TracingIntentService {
     private final void c(byte[] data) {
         PingData ping = null;
         if (data != null) {
-            Log.d("GmsGuardChimera", "c(" + Base64.encodeToString(data, Base64.NO_WRAP) + ")", new RuntimeException().fillInStackTrace());
+            Log.d("GmsGuardChimera", "Handling ping with data");
             try {
                 ping = PingData.ADAPTER.decode(data);
             } catch (Exception e) {
-                Log.w("GmsGuardChimera", e);
+                Log.w("GmsGuardChimera", "Failed decoding ping data");
             }
         } else {
-            Log.d("GmsGuardChimera", "c(null)", new RuntimeException().fillInStackTrace());
+            Log.d("GmsGuardChimera", "Handling ping without data");
         }
         try {
             byte[] bytes = b.createPingHandle(getPackageName(), "full", b(""), ping).run(Collections.emptyMap());
-            Log.d("GmsGuardChimera", "c.bytes = " + Base64.encodeToString(bytes, Base64.NO_WRAP));
             Request fastRequest = b.createRequest("fast", getPackageName(), null, bytes);
             b.fetchFromServer("fast", fastRequest);
         } catch (Exception e) {
-            Log.w("GmsGuardChimera", e);
+            Log.w("GmsGuardChimera", "Failed handling ping");
         }
     }
 
     // handle intent
     public final void a(@Nullable Intent intent) {
-        Log.d("GmsGuardChimera", "a(" + intent + ")");
+        Log.d("GmsGuardChimera", "a[handleIntent]");
         if (intent != null && intent.getAction() != null && intent.getAction().equals("com.google.android.gms.droidguard.service.PING")) {
             byte[] byteData = intent.getByteArrayExtra("data");
             if (byteData == null) {
@@ -108,7 +107,7 @@ public class DroidGuardChimeraService extends TracingIntentService {
 
     // getCallback
     public final GuardCallback b(String packageName) {
-        Log.d("GmsGuardChimera", "b[getCallback](" + packageName + ")");
+        Log.d("GmsGuardChimera", "b[getCallback]");
         return new GuardCallback(this, packageName);
     }
 

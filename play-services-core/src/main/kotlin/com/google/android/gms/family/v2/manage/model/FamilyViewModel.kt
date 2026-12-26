@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.family.v2.manage.model
@@ -98,14 +99,13 @@ class FamilyViewModel : ViewModel() {
                     }
                     val familyResponse = familyResponseDeferred.await()
                     val configResponse = configResponseDeferred.await()
-                    Log.d(TAG, "loadFamilyMembers: familyResponse: $familyResponse")
-                    Log.d(TAG, "loadFamilyMembers: configResponse: $configResponse")
+                    Log.d(TAG, "loadFamilyMembers: responses received")
                     familyResponse?.parseToMemberDataModels(context, accountName, configResponse)
                         ?: throw RuntimeException("familyResponse is null")
-                }.onFailure { throwable ->
-                    _familyChangedStateState.value = FamilyChangedState.Error(throwable.message ?: "", 4)
+                }.onFailure {
+                    _familyChangedStateState.value = FamilyChangedState.Error("loadFamilyMembers failed", 4)
                     _uiState.update { it.copy(isLoading = false, isError = true) }
-                    Log.d(TAG, "loadFamilyMembers error", throwable)
+                    Log.d(TAG, "loadFamilyMembers error")
                 }.onSuccess { list ->
                     _uiState.update {
                         it.copy(
@@ -133,10 +133,10 @@ class FamilyViewModel : ViewModel() {
                 val currentMember = getCurrentMember(context, accountName, appId, oauthToken)
                 val pageContent = FamilyApiClient.loadFamilyManagementPageContent(context, oauthToken, appId, memberId, currentMember, leaveFamily)
                 pageContent?.body?.parseToPageData() ?: throw RuntimeException("pageContent is null")
-            }.onFailure { throwable ->
+            }.onFailure {
                 _uiState.update { it.copy(isLoading = false, isError = true) }
-                _familyChangedStateState.value = FamilyChangedState.Error(throwable.message ?: "", 4)
-                Log.d(TAG, "loadFamilyManagementPageContent error", throwable)
+                _familyChangedStateState.value = FamilyChangedState.Error("loadFamilyManagementPageContent failed", 4)
+                Log.d(TAG, "loadFamilyManagementPageContent error")
             }.onSuccess { pageData ->
                 _uiState.update {
                     it.copy(
@@ -163,8 +163,8 @@ class FamilyViewModel : ViewModel() {
             }.onFailure {
                 _passwordCheckState.value =
                     PasswordCheckState.Error(context.getString(R.string.family_management_pwd_error))
-                _familyChangedStateState.value = FamilyChangedState.Error(it.message ?: "", 4)
-                Log.d(TAG, "validatePassword error", it)
+                _familyChangedStateState.value = FamilyChangedState.Error("validatePassword failed", 4)
+                Log.d(TAG, "validatePassword error")
             }.onSuccess { success ->
                 if (success) {
                     _passwordCheckState.value = PasswordCheckState.Success(currentMember)
@@ -190,11 +190,11 @@ class FamilyViewModel : ViewModel() {
             consistencyToken?.takeIf { it.isNotEmpty() }?.let {
                 _familyChangedStateState.value = FamilyChangedState.Changed(it, false)
             }
-            Log.d(TAG, "deleteInvitationMember: operationResponse: $operationResponse")
+            Log.d(TAG, "deleteInvitationMember: success=${!consistencyToken.isNullOrEmpty()}")
             !consistencyToken.isNullOrEmpty()
         }.onFailure {
-            _familyChangedStateState.value = FamilyChangedState.Error(it.message ?: "", 4)
-            Log.d(TAG, "deleteInvitationMember error", it)
+            _familyChangedStateState.value = FamilyChangedState.Error("deleteInvitationMember failed", 4)
+            Log.d(TAG, "deleteInvitationMember error")
         }.getOrDefault(false)
     }
 
@@ -212,11 +212,11 @@ class FamilyViewModel : ViewModel() {
             consistencyToken?.takeIf { it.isNotEmpty() }?.let {
                 _familyChangedStateState.value = FamilyChangedState.Changed(it, false)
             }
-            Log.d(TAG, "deleteMember: operationResponse: $operationResponse")
+            Log.d(TAG, "deleteMember: success=${!consistencyToken.isNullOrEmpty()}")
             !consistencyToken.isNullOrEmpty()
         }.onFailure {
-            _familyChangedStateState.value = FamilyChangedState.Error(it.message ?: "", 4)
-            Log.d(TAG, "deleteMember error", it)
+            _familyChangedStateState.value = FamilyChangedState.Error("deleteMember failed", 4)
+            Log.d(TAG, "deleteMember error")
         }.getOrDefault(false)
     }
 
@@ -232,11 +232,11 @@ class FamilyViewModel : ViewModel() {
             consistencyToken?.takeIf { it.isNotEmpty() }?.let {
                 _familyChangedStateState.value = FamilyChangedState.Changed(it, true)
             }
-            Log.d(TAG, "deleteFamily: operationResponse: $operationResponse")
+            Log.d(TAG, "deleteFamily: success=${!consistencyToken.isNullOrEmpty()}")
             !consistencyToken.isNullOrEmpty()
         }.onFailure {
-            _familyChangedStateState.value = FamilyChangedState.Error(it.message ?: "", 4)
-            Log.d(TAG, "deleteFamily error", it)
+            _familyChangedStateState.value = FamilyChangedState.Error("deleteFamily failed", 4)
+            Log.d(TAG, "deleteFamily error")
         }.getOrDefault(false)
     }
 

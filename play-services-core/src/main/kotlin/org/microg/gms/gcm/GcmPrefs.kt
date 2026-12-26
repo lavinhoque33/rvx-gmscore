@@ -1,3 +1,7 @@
+/*
+ * Modified by lavin33, 2026-12-04
+ */
+
 package org.microg.gms.gcm
 
 import android.content.Context
@@ -130,7 +134,7 @@ data class GcmPrefs(
     }
 
     fun learnTimeout(context: Context, pref: String) {
-        Log.d("GmsGcmPrefs", "learnTimeout: $pref")
+        Log.d("GmsGcmPrefs", "learnTimeout")
         when (pref) {
             PREF_NETWORK_MOBILE, PREF_NETWORK_ROAMING -> setSettings(context, Gcm.getContentUri(context)) {
                 val newInterval = (learntMobileInterval * 0.95).toInt()
@@ -148,7 +152,7 @@ data class GcmPrefs(
     }
 
     fun learnReached(context: Context, pref: String, time: Long) {
-        Log.d("GmsGcmPrefs", "learnReached: $pref / $time")
+        Log.d("GmsGcmPrefs", "learnReached")
         when (pref) {
             PREF_NETWORK_MOBILE, PREF_NETWORK_ROAMING -> {
                 if (time > learntMobileInterval / 4 * 3) {

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.googlehelp
@@ -40,7 +41,7 @@ class GoogleHelpService : BaseService(TAG, GmsService.GOOGLE_HELP) {
 
 class GoogleHelpServiceImpl(val packageName: String) : IGoogleHelpService.Stub() {
     override fun processGoogleHelpAndPip(googleHelp: GoogleHelp?, callbacks: IGoogleHelpCallbacks?) {
-        Log.d(TAG, "Not yet implemented: processGoogleHelpAndPip($googleHelp)")
+        Log.d(TAG, "Not yet implemented: processGoogleHelpAndPip")
         // Strip error report, can be too big
         googleHelp?.errorReport = null
         callbacks?.onProcessGoogleHelpFinished(googleHelp)

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.phone
@@ -62,13 +63,13 @@ class SmsRetrieverServiceImpl(private val smsRetriever: SmsRetrieverCore, privat
             try {
                 callback.onResult(status)
             } catch (e: Exception) {
-                Log.w(TAG, "Failed delivering $status for startSmsRetriever()", e)
+                Log.w(TAG, "Failed delivering result for startSmsRetriever()")
             }
         }
     }
 
     override fun startWithConsentPrompt(senderPhoneNumber: String?, callback: ISmsRetrieverResultCallback) {
-        Log.d(TAG, "startWithConsentPrompt($senderPhoneNumber)")
+        Log.d(TAG, "startWithConsentPrompt()")
         lifecycleScope.launchWhenStarted {
             val status = try {
                 smsRetriever.startWithConsentPrompt(packageName, senderPhoneNumber)
@@ -79,7 +80,7 @@ class SmsRetrieverServiceImpl(private val smsRetriever: SmsRetrieverCore, privat
             try {
                 callback.onResult(status)
             } catch (e: Exception) {
-                Log.w(TAG, "Failed delivering $status for startWithConsentPrompt()", e)
+                Log.w(TAG, "Failed delivering result for startWithConsentPrompt()")
             }
         }
     }
@@ -89,7 +90,7 @@ class SmsRetrieverServiceImpl(private val smsRetriever: SmsRetrieverCore, privat
         try {
             callback.onResult(Status(SmsRetrieverStatusCodes.API_NOT_AVAILABLE))
         } catch (e: Exception) {
-            Log.w(TAG, "Failed delivering result for startSmsCodeAutofill()", e)
+            Log.w(TAG, "Failed delivering result for startSmsCodeAutofill()")
         }
     }
 
@@ -98,12 +99,12 @@ class SmsRetrieverServiceImpl(private val smsRetriever: SmsRetrieverCore, privat
         try {
             callback.onCheckPermissionStateResult(Status.SUCCESS, 1)
         } catch (e: Exception) {
-            Log.w(TAG, "Failed delivering result for checkAutofillPermissionState()", e)
+            Log.w(TAG, "Failed delivering result for checkAutofillPermissionState()")
         }
     }
 
     override fun checkOngoingSmsRequest(packageName: String?, callback: IOngoingSmsRequestCallback) {
-        Log.d(TAG, "checkOngoingSmsRequest($packageName)")
+        Log.d(TAG, "checkOngoingSmsRequest()")
         lifecycleScope.launchWhenStarted {
             val result = try {
                 smsRetriever.hasOngoingUserConsentRequest()
@@ -114,7 +115,7 @@ class SmsRetrieverServiceImpl(private val smsRetriever: SmsRetrieverCore, privat
             try {
                 callback.onHasOngoingSmsRequestResult(Status.SUCCESS, result)
             } catch (e: Exception) {
-                Log.w(TAG, "Failed delivering $result for checkOngoingSmsRequest()", e)
+                Log.w(TAG, "Failed delivering result for checkOngoingSmsRequest()")
             }
         }
     }
@@ -125,7 +126,7 @@ class SmsRetrieverServiceImpl(private val smsRetriever: SmsRetrieverCore, privat
         try {
             callback.onResult(Status(SmsRetrieverStatusCodes.API_NOT_AVAILABLE))
         } catch (e: Exception) {
-            Log.w(TAG, "Failed delivering result for startSmsCodeBrowser()", e)
+            Log.w(TAG, "Failed delivering result for startSmsCodeBrowser()")
         }
     }
 }

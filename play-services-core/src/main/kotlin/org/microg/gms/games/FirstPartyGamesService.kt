@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games
@@ -52,7 +53,7 @@ class PlayGamesServiceImpl(val context: Context, val lifecycle: Lifecycle, val p
     }
 
     override fun loadGames(callbacks: IPlayGamesCallbacks?, playerId: String?, maxResults: Int, z: Boolean, forceReload: Boolean) {
-        Log.d(TAG, "Not yet implemented: loadGames($playerId, $maxResults, $z, $forceReload)")
+        Log.d(TAG, "Not yet implemented: loadGames")
         callbacks?.onData(DataHolder.empty(CommonStatusCodes.SUCCESS))
     }
 
@@ -62,7 +63,7 @@ class PlayGamesServiceImpl(val context: Context, val lifecycle: Lifecycle, val p
     }
 
     override fun updateConsistencyTokens(tokens: PlayGamesConsistencyTokens?) {
-        Log.d(TAG, "Not yet implemented: updateConsistencyTokens($tokens)")
+        Log.d(TAG, "Not yet implemented: updateConsistencyTokens")
     }
 
     override fun fun5041(callbacks: IPlayGamesCallbacks?) {

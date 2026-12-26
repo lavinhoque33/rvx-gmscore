@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.signature.fake
@@ -34,7 +35,7 @@ class FakeSignatureProvider : ContentProvider() {
         val callingPackages = packageManager.getPackagesForUid(callingUid)
         if (callingPackages.isNullOrEmpty() || callingPackages.any { it !in FakeSignatureManager.hostPackages } ||
             packageManager.checkSignatures(hostContext.applicationInfo.uid, callingUid) != PackageManager.SIGNATURE_MATCH) {
-            throw SecurityException("Caller UID $callingUid is not allowed to access fake signature policies")
+            throw SecurityException("Caller is not allowed to access fake signature policies")
         }
         return hostContext
     }
@@ -42,7 +43,7 @@ class FakeSignatureProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri {
         val hostContext = enforceTrustedCaller()
         require(FakeSignatureManager.getContentUri(hostContext.packageName) == uri) {
-            "Unsupported fake signature URI: $uri"
+            "Unsupported fake signature URI"
         }
         val packageName = values?.getAsString(AppListDatabaseOpenHelper.COLUMN_NAME)
         require(!packageName.isNullOrBlank()) { "Missing installed package name" }
@@ -53,7 +54,7 @@ class FakeSignatureProvider : ContentProvider() {
         val rowId = openHelper.writableDatabase.insertWithOnConflict(
             AppListDatabaseOpenHelper.TABLE_APPLIST, null, policy, SQLiteDatabase.CONFLICT_REPLACE
         )
-        check(rowId != -1L) { "Failed to enable fake signature for $packageName" }
+        check(rowId != -1L) { "Failed to enable fake signature" }
         return Uri.withAppendedPath(uri, packageName)
     }
 

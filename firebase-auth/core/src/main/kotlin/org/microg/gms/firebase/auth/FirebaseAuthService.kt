@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.firebase.auth
@@ -86,7 +87,10 @@ class FirebaseAuthService : BaseService(TAG, GmsService.FIREBASE_AUTH) {
 }
 
 class FirebaseAuthServiceImpl(private val context: Context, override val lifecycle: Lifecycle, private val packageName: String, private val libraryVersion: String?, private val apiKey: String) : IFirebaseAuthService.Stub(), LifecycleOwner {
-    private val client by lazy { IdentityToolkitClient(context, apiKey, packageName, context.packageManager.getCertificates(packageName).firstOrNull()?.digest("SHA1")) }
+    private val client by lazy {
+        IdentityToolkitClient(apiKey, packageName, context.packageManager.getCertificates(packageName)
+            .firstOrNull()?.digest("SHA1"))
+    }
     private var authorizedDomain: String? = null
 
     private suspend fun getAuthorizedDomain(): String {
@@ -94,7 +98,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
         val authorizedDomain = try {
             client.getProjectConfig().getJSONArray("authorizedDomains").getString(0)
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Failed fetching project config, using default domain")
             "localhost"
         }
         this.authorizedDomain = authorizedDomain
@@ -216,7 +220,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 Log.d(TAG, "callback: onGetTokenResponseAndUser")
                 callbacks.onGetTokenResponseAndUser(getTokenResponse, accountInfoResult)
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -252,7 +256,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
             try {
                 callbacks.onGetTokenResponse(client.getTokenByRefreshToken(request.refreshToken).toGetTokenResponse())
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -268,7 +272,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
             try {
                 callbacks.onCreateAuthUriResponse(client.createAuthUri(identifier = request.email, tenantId = request.tenantId).toCreateAuthUriResponse())
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -290,7 +294,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 accountInfoResult.providerInfoList = setAccountInfo.providerInfoList
                 callbacks.onGetTokenResponseAndUser(getTokenResponse, accountInfoResult)
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -329,7 +333,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 Log.d(TAG, "callback: onGetTokenResponseAndUser")
                 callbacks.onGetTokenResponseAndUser(getTokenResponse, accountInfoResult)
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -356,7 +360,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 )
                 callbacks.onEmailVerificationResponse()
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -386,7 +390,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                         val body = intent.getSmsMessages().joinToString("") { it.messageBody.orEmpty() }
                         if (!body.contains(appHash)) return
                         val smsCode = Regex("(?<!\\d)\\d{6}(?!\\d)").find(body.replace(appHash, " "))?.value ?: return
-                        Log.d(TAG, "Received SMS verification code for $packageName")
+                        Log.d(TAG, "Received SMS verification code")
                         registered = false
                         context.unregisterReceiver(this)
                         try {
@@ -398,7 +402,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                             completed = true
                             Log.d(TAG, "callback: onVerificationCompletedResponse")
                         } catch (e: Exception) {
-                            Log.w(TAG, e)
+                            Log.w(TAG, "callback: onVerificationCompletedResponse failed")
                         }
                     }
                 }
@@ -418,7 +422,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 Handler().postDelayed({
                     if (completed) return@postDelayed
                     if (registered) {
-                        Log.d(TAG, "Waited ${timeout}ms for verification code SMS, timeout.")
+                        Log.d(TAG, "Timed out waiting for verification code SMS")
                         context.unregisterReceiver(receiver)
                     }
                     callbacks.onVerificationAutoTimeOut(sessionInfo)
@@ -427,7 +431,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 callbacks.onSendVerificationCodeResponse(sessionInfo)
                 Log.d(TAG, "callback: onSendVerificationCodeResponse")
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -455,7 +459,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 Log.d(TAG, "callback: onResetPasswordResponse")
                 callbacks.onResetPasswordResponse(null)
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -487,7 +491,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 Log.d(TAG, "callback: onGetTokenResponseAndUser")
                 callbacks.onGetTokenResponseAndUser(getTokenResponse, accountInfoResult)
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -499,10 +503,9 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
 
     override fun signInWithCredential(request: SignInWithCredentialAidlRequest, callbacks: IFirebaseAuthCallbacks) {
         lifecycleScope.launchWhenStarted {
-            Log.d(TAG, "signInWithCredential request: ${request.request}")
+            Log.d(TAG, "signInWithCredential")
             try {
                 val tokenResult = client.verifyAssertion(request.request.requestUri, request.request.postBody, request.request.returnSecureToken, request.request.returnIdpCredential)
-                Log.d(TAG, "signInWithCredential callback: $tokenResult ")
                 val idToken = tokenResult.getString("idToken")
                 val refreshToken = tokenResult.getString("refreshToken")
                 val getTokenResponse = client.getTokenByRefreshToken(refreshToken).toGetTokenResponse()
@@ -510,14 +513,14 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 Log.d(TAG, "signInWithCredential callback: onGetTokenResponseAndUser")
                 callbacks.onGetTokenResponseAndUser(getTokenResponse, accountInfoResult)
             } catch (e: Exception) {
-                Log.w(TAG, "signInWithCredential callback: onFailure", e)
+                Log.w(TAG, "signInWithCredential callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
     }
 
     override fun signInWithCredentialCompat(verifyAssertionRequest: VerifyAssertionRequest, callbacks: IFirebaseAuthCallbacks) {
-        Log.d(TAG, "signInWithCredentialCompat verifyAssertionRequest: $verifyAssertionRequest")
+        Log.d(TAG, "signInWithCredentialCompat")
         signInWithCredential(SignInWithCredentialAidlRequest(verifyAssertionRequest), callbacks)
     }
 
@@ -534,7 +537,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 Log.d(TAG, "callback: onGetTokenResponseAndUser")
                 callbacks.onGetTokenResponseAndUser(getTokenResponse, accountInfoResult)
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -556,7 +559,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 Log.d(TAG, "callback: onGetTokenResponseAndUser")
                 callbacks.onGetTokenResponseAndUser(getTokenResponse, accountInfoResult)
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -594,7 +597,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 Log.d(TAG, "callback: onGetTokenResponseAndUser")
                 callbacks.onGetTokenResponseAndUser(getTokenResponse, accountInfoResult)
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -650,7 +653,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
                 accountInfoResult.displayName = setAccountInfo.displayName
                 callbacks.onGetTokenResponseAndUser(getTokenResponse, accountInfoResult)
             } catch (e: Exception) {
-                Log.w(TAG, "callback: onFailure", e)
+                Log.w(TAG, "callback: onFailure")
                 callbacks.onFailure(Status(CommonStatusCodes.INTERNAL_ERROR, e.message))
             }
         }
@@ -668,7 +671,7 @@ class FirebaseAuthServiceImpl(private val context: Context, override val lifecyc
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
         if (super.onTransact(code, data, reply, flags)) return true
-        Log.d(TAG, "onTransact: $code, $data, $flags")
+        Log.d(TAG, "onTransact: unhandled transaction")
         return false
     }
 }

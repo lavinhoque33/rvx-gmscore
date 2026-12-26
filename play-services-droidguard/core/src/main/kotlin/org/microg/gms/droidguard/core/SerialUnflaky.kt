@@ -1,3 +1,7 @@
+/*
+ * Modified by lavin33, 2026-12-04
+ */
+
 package org.microg.gms.droidguard.core
 
 import android.annotation.SuppressLint
@@ -20,7 +24,7 @@ object SerialUnflaky {
             val res1 = runCatching { android.os.Build.getSerial() }.fold({ it }, { it.javaClass.name })
             val res2 = runCatching { android.os.Build.getSerial() }.fold({ it }, { it.javaClass.name })
             if (res1 != res2) {
-                Log.w("SerialUnflaky", "Build.getSerial() was flaky. res1=$res1, res2=$res2")
+                Log.w("SerialUnflaky", "Build.getSerial() was flaky")
             }
         }
     }

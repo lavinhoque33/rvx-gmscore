@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -22,6 +24,7 @@ import android.util.Log;
 
 import org.microg.gms.checkin.LastCheckinInfo;
 import org.microg.gms.common.HttpFormClient;
+import org.microg.gms.common.NotOkayException;
 import org.microg.gms.utils.ExtendedPackageInfo;
 
 import java.io.IOException;
@@ -48,7 +51,7 @@ public class PushRegisterManager {
                     .delete(true)
                     .getResponse();
         } catch (IOException e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Unregister request failed");
         }
         if (!packageName.equals(response.deleted)) {
             database.noteAppRegistrationError(packageName, response.responseText);
@@ -111,7 +114,7 @@ public class PushRegisterManager {
 
             @Override
             public void onException(Exception e) {
-                Log.w(TAG, e);
+                Log.w(TAG, "Registration request failed");
                 callback.onResult(handleResponse(database, request, e, requestId));
             }
         });
@@ -132,8 +135,12 @@ public class PushRegisterManager {
         if (response == null && e == null) {
             resultBundle.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
         } else if (e != null) {
-            if (e.getMessage() != null && e.getMessage().startsWith("Error=")) {
-                String errorMessage = e.getMessage().substring(6);
+            String error = e instanceof NotOkayException
+                    ? ((NotOkayException) e).getResponseBody()
+                    : e.getMessage();
+
+            if (error != null && error.startsWith("Error=")) {
+                String errorMessage = error.substring(6);
                 database.noteAppRegistrationError(request.app, errorMessage);
                 resultBundle.putString(EXTRA_ERROR, attachRequestId(errorMessage, requestId));
             } else {

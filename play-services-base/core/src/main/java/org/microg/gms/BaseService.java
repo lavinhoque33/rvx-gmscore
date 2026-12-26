@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +20,6 @@ package org.microg.gms;
 import android.content.Intent;
 import android.os.IBinder;
 import android.os.RemoteException;
-import android.util.Log;
 
 import androidx.lifecycle.LifecycleService;
 
@@ -51,7 +51,6 @@ public abstract class BaseService extends LifecycleService {
                 } catch (Exception e) {
                     // Sometimes we need to define the correct ClassLoader before unparcel(). Ignore those.
                 }
-                Log.d(TAG, "bound by: " + request);
                 BaseService.this.handleServiceRequest(callback, request, service);
             }
         };
@@ -60,7 +59,6 @@ public abstract class BaseService extends LifecycleService {
     @Override
     public IBinder onBind(Intent intent) {
         super.onBind(intent);
-        Log.d(TAG, "onBind: " + intent);
         return broker.asBinder();
     }
 

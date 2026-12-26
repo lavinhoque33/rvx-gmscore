@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -30,7 +32,7 @@ public class SendReceiver extends WakefulBroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (intent.getExtras() == null) return;
         Bundle extras = intent.getExtras();
-        Log.d("GmsMcsSendRcvr", "original extras: " + extras);
+        Log.d("GmsMcsSendRcvr", "Upstream message received");
         for (String key : extras.keySet()) {
             if (key.startsWith("GOOG.") || key.startsWith("GOOGLE.")) {
                 extras.remove(key);

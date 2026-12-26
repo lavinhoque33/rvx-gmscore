@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.transport.usb
@@ -12,7 +13,6 @@ import android.content.IntentFilter
 import android.util.Log
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
-import android.os.Build
 import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
@@ -83,15 +83,11 @@ class UsbDevicePermissionManager(private val context: Context) {
         if (context.usbManager?.hasPermission(device) == true) return true
         val res = CompletableDeferred<Boolean>()
         if (UsbDevicePermissionReceiver.addDeferred(device, res)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                Log.d(TAG, "PermissionReceiver added for ${device.productName} (${context.packageName})")
-            }
+            Log.d(TAG, "PermissionReceiver added")
             UsbDevicePermissionReceiver.register(context)
             schedulePermissionRequest(device, 5)
         } else {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                Log.d(TAG, "PermissionReceiver already added for ${device.productName}")
-            }
+            Log.d(TAG, "PermissionReceiver already added")
         }
         requestPermission(device)
         return res.await()

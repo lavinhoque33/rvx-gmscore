@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  * Notice: This is heavily inspired by "Universal SafetyNet Fix", used under the terms of MIT License,
  *         Copyright (c) 2021 Danny Lin <danny@kdrag0n.dev>
  */
@@ -53,7 +54,7 @@ class HardwareAttestationBlockingProvider(
                     currentlyEnabled = false
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed replacing the security provider", e)
+                Log.w(TAG, "Failed replacing the security provider")
             }
         }
     }

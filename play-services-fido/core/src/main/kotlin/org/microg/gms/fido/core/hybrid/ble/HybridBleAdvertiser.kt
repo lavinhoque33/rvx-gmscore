@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.hybrid.ble
@@ -79,7 +80,7 @@ class HybridBleAdvertiser(
 
     override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
         super.onStartSuccess(settingsInEffect)
-        Log.d(TAG, String.format("BLE advertising onStartSuccess: %s", settingsInEffect))
+        Log.d(TAG, "BLE advertising onStartSuccess")
     }
 
     override fun onStartFailure(errorCode: Int) {

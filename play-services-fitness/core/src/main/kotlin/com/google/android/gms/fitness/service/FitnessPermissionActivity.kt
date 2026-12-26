@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.fitness.service
@@ -31,7 +32,7 @@ internal fun Context.ensureActivityRecognitionPermission(): Boolean {
             startActivity(Intent(this, FitnessPermissionActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             })
-        }.onFailure { Log.w(TAG, "Unable to request activity recognition permission", it) }
+        }.onFailure { Log.w(TAG, "Unable to request activity recognition permission") }
     }
     return false
 }

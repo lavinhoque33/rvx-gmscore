@@ -1,6 +1,7 @@
 ﻿/*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games
@@ -22,6 +23,7 @@ import androidx.core.os.bundleOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.google.android.gms.BuildConfig
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.Scopes
@@ -53,7 +55,6 @@ import org.microg.gms.auth.AuthManager
 import org.microg.gms.auth.AuthPrefs
 import org.microg.gms.auth.signin.checkAccountAuthStatus
 import org.microg.gms.auth.signin.getServerAuthTokenManager
-import org.microg.gms.common.Constants
 import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
 import org.microg.gms.games.achievements.AchievementsApiClient
@@ -72,7 +73,7 @@ class GamesService : BaseService(TAG, GmsService.GAMES) {
             ?: throw IllegalArgumentException("Missing package name")
 
         fun sendSignInRequired(account: Account? = null) {
-            Log.d(TAG, "Sending SIGN_IN_REQUIRED to $packageName")
+            Log.d(TAG, "Sending SIGN_IN_REQUIRED")
             callback.onPostInitCompleteWithConnectionInfo(ConnectionResult.SIGN_IN_REQUIRED, null, ConnectionInfo().apply {
                 params = bundleOf(
                     "pendingIntent" to PendingIntentCompat.getActivity(
@@ -93,27 +94,23 @@ class GamesService : BaseService(TAG, GmsService.GAMES) {
         lifecycleScope.launchWhenStarted {
             try {
                 val scopes = request.scopes.toList().realScopes
-                Log.d(TAG, "handleServiceRequest scopes to ${scopes.joinToString(" ")}")
 
-                Log.d(TAG, "handleServiceRequest request.account ${request.account?.name}")
                 var currentAccount = if (request.account?.name == AuthConstants.DEFAULT_ACCOUNT) {
                     GamesConfigurationService.getDefaultAccount(this@GamesService, packageName)
                 } else {
                     request.account
                 }
 
-                Log.d(TAG, "handleServiceRequest currentAccount to ${currentAccount?.name}")
+                Log.d(TAG, "handleServiceRequest: requested account available=${currentAccount != null}")
                 val account = currentAccount
                     ?: GamesConfigurationService.getDefaultAccount(this@GamesService, GAMES_PACKAGE_NAME)
                     ?: AccountManager.get(this@GamesService).getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE).find { targetAccount ->
                         checkAccountAuthStatus(this@GamesService, packageName, arrayListOf(Scope(Scopes.GAMES_LITE)), targetAccount) }
                     ?: return@launchWhenStarted sendSignInRequired()
 
-                Log.d(TAG, "handleServiceRequest account to ${account.name}")
-
                 val authManager = AuthManager(this@GamesService, account.name, packageName, "oauth2:${scopes.joinToString(" ")}")
                 if (!authManager.isPermitted && !AuthPrefs.isTrustGooglePermitted(this@GamesService)) {
-                    Log.d(TAG, "Not permitted to use $account for ${scopes.toList()}, sign in required")
+                    Log.d(TAG, "Not permitted to use account, sign in required")
                     return@launchWhenStarted sendSignInRequired(account)
                 }
 
@@ -123,7 +120,7 @@ class GamesService : BaseService(TAG, GmsService.GAMES) {
                         return@launchWhenStarted sendSignInRequired(account)
                     }
                 } catch (e: Exception) {
-                    Log.w(TAG, "performGamesSignIn exception, sign in required", e)
+                    Log.w(TAG, "performGamesSignIn exception, sign in required")
                     return@launchWhenStarted sendSignInRequired(account)
                 }
 
@@ -143,7 +140,7 @@ class GamesService : BaseService(TAG, GmsService.GAMES) {
                     ConnectionInfo()
                 )
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "handleServiceRequest failed")
                 runCatching { callback.onPostInitCompleteWithConnectionInfo(ConnectionResult.INTERNAL_ERROR, null, null) }
             }
         }
@@ -157,7 +154,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     private var saveName: String? = null
 
     override fun clientDisconnecting(clientId: Long) {
-        Log.d(TAG, "Not yet implemented: clientDisconnecting($clientId)")
+        Log.d(TAG, "Not yet implemented: clientDisconnecting")
     }
 
     override fun signOut(callbacks: IGamesCallbacks?) {
@@ -178,8 +175,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun showWelcomePopup(windowToken: IBinder?, extraArgs: Bundle?) {
-        runCatching { extraArgs?.keySet() }
-        Log.d(TAG, "Not yet implemented: showWelcomePopup($windowToken, $extraArgs)")
+        Log.d(TAG, "Not yet implemented: showWelcomePopup")
     }
 
     override fun cancelPopups() {
@@ -187,28 +183,28 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun getCurrentAccountName(): String? {
-        Log.d(TAG, "getCurrentAccountName called: ${account.name}")
+        Log.d(TAG, "getCurrentAccountName called")
         return account.name
     }
 
     override fun loadGameplayAclInternal(callbacks: IGamesCallbacks?, gameId: String?) {
-        Log.d(TAG, "Not yet implemented: loadGameplayAclInternal($gameId)")
+        Log.d(TAG, "Not yet implemented: loadGameplayAclInternal")
     }
 
     override fun updateGameplayAclInternal(callbacks: IGamesCallbacks?, gameId: String?, aclData: String?) {
-        Log.d(TAG, "Not yet implemented: updateGameplayAclInternal($gameId, $aclData)")
+        Log.d(TAG, "Not yet implemented: updateGameplayAclInternal")
     }
 
     override fun loadFAclInternal(callbacks: IGamesCallbacks?, gameId: String?) {
-        Log.d(TAG, "Not yet implemented: loadFAclInternal($gameId)")
+        Log.d(TAG, "Not yet implemented: loadFAclInternal")
     }
 
     override fun updateFAclInternal(callbacks: IGamesCallbacks?, gameId: String?, allCirclesVisible: Boolean, circleIds: LongArray?) {
-        Log.d(TAG, "Not yet implemented: updateFAclInternal($gameId, $allCirclesVisible, $circleIds)")
+        Log.d(TAG, "Not yet implemented: updateFAclInternal")
     }
 
     override fun getCurrentPlayerId(): String? {
-        Log.d(TAG, "getCurrentPlayerId called: ${player.playerId}")
+        Log.d(TAG, "getCurrentPlayerId called")
         return player.playerId
     }
 
@@ -221,7 +217,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun loadPlayer(callbacks: IGamesCallbacks?, playerId: String?) {
-        Log.d(TAG, "Not yet implemented: loadPlayer($playerId)")
+        Log.d(TAG, "Not yet implemented: loadPlayer")
     }
 
     override fun loadInvitablePlayers(callbacks: IGamesCallbacks?, pageSize: Int, expandCachedData: Boolean, forceReload: Boolean) {
@@ -229,7 +225,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun submitScore(callbacks: IGamesCallbacks?, leaderboardId: String?, score: Long) {
-        Log.d(TAG, "Not yet implemented: submitScore($leaderboardId, $score)")
+        Log.d(TAG, "Not yet implemented: submitScore")
     }
 
     override fun loadLeaderboards(callbacks: IGamesCallbacks?) {
@@ -237,7 +233,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun loadLeaderboard(callbacks: IGamesCallbacks?, leaderboardId: String?) {
-        Log.d(TAG, "Not yet implemented: loadLeaderboard($leaderboardId)")
+        Log.d(TAG, "Not yet implemented: loadLeaderboard")
     }
 
     override fun loadTopScores(
@@ -248,7 +244,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
         maxResults: Int,
         forceReload: Boolean
     ) {
-        Log.d(TAG, "Not yet implemented: loadTopScores($leaderboardId, $span, $leaderboardCollection, $maxResults, $forceReload)")
+        Log.d(TAG, "Not yet implemented: loadTopScores")
     }
 
     override fun loadPlayerCenteredScores(
@@ -259,12 +255,11 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
         maxResults: Int,
         forceReload: Boolean
     ) {
-        Log.d(TAG, "Not yet implemented: loadPlayerCenteredScores($leaderboardId, $span, $leaderboardCollection, $maxResults, $forceReload)")
+        Log.d(TAG, "Not yet implemented: loadPlayerCenteredScores")
     }
 
     override fun loadMoreScores(callbacks: IGamesCallbacks?, previousheader: Bundle?, maxResults: Int, pageDirection: Int) {
-        runCatching { previousheader?.keySet() }
-        Log.d(TAG, "Not yet implemented: loadMoreScores($previousheader, $maxResults, $pageDirection)")
+        Log.d(TAG, "Not yet implemented: loadMoreScores")
     }
 
     override fun loadAchievements(callbacks: IGamesCallbacks?) {
@@ -272,7 +267,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun revealAchievement(callbacks: IGamesCallbacks?, achievementId: String, windowToken: IBinder?, extraArgs: Bundle?) {
-        Log.d(TAG, "Method revealAchievement($achievementId, $windowToken, $extraArgs) Called")
+        Log.d(TAG, "Method revealAchievement called")
         lifecycleScope.launchWhenStarted {
             runCatching {
                 val authResponse = withContext(Dispatchers.IO) {
@@ -285,14 +280,14 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
                 AchievementsApiClient.revealAchievement(context, oauthToken!!, achievementId)
                 callbacks?.onAchievementUpdated(Status.SUCCESS.statusCode, achievementId)
             }.onFailure {
-                Log.d(TAG, "revealAchievement: error", it)
+                Log.d(TAG, "revealAchievement: error")
                 callbacks?.onAchievementUpdated(Status.INTERNAL_ERROR.statusCode, achievementId)
             }
         }
     }
 
     override fun unlockAchievement(callbacks: IGamesCallbacks?, achievementId: String, windowToken: IBinder?, extraArgs: Bundle?) {
-        Log.d(TAG, "Method unlockAchievement($achievementId, $windowToken, $extraArgs) Called")
+        Log.d(TAG, "Method unlockAchievement called")
         lifecycleScope.launchWhenStarted {
             runCatching {
                 val authResponse = withContext(Dispatchers.IO) {
@@ -305,14 +300,14 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
                 AchievementsApiClient.unlockAchievement(context, oauthToken!!, achievementId)
                 callbacks?.onAchievementUpdated(Status.SUCCESS.statusCode, achievementId)
             }.onFailure {
-                Log.d(TAG, "unlockAchievement: error", it)
+                Log.d(TAG, "unlockAchievement: error")
                 callbacks?.onAchievementUpdated(Status.INTERNAL_ERROR.statusCode, achievementId)
             }
         }
     }
 
     override fun incrementAchievement(callbacks: IGamesCallbacks?, achievementId: String, numSteps: Int, windowToken: IBinder?, extraArgs: Bundle?) {
-        Log.d(TAG, "Method: incrementAchievement($achievementId, $numSteps, $windowToken, $extraArgs) Called")
+        Log.d(TAG, "Method incrementAchievement called")
         lifecycleScope.launchWhenStarted {
             runCatching {
                 val authResponse = withContext(Dispatchers.IO) {
@@ -325,7 +320,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
                 AchievementsApiClient.incrementAchievement(context, oauthToken!!, achievementId, numSteps)
                 callbacks?.onAchievementUpdated(Status.SUCCESS.statusCode, achievementId)
             }.onFailure {
-                Log.d(TAG, "incrementAchievement: error", it)
+                Log.d(TAG, "incrementAchievement: error")
                 callbacks?.onAchievementUpdated(Status.INTERNAL_ERROR.statusCode, achievementId)
             }
         }
@@ -340,11 +335,11 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun declineInvitation(invitationId: String?, invitationType: Int) {
-        Log.d(TAG, "Not yet implemented: declineInvitation($invitationId, $invitationType)")
+        Log.d(TAG, "Not yet implemented: declineInvitation")
     }
 
     override fun dismissInvitation(invitationId: String?, invitationType: Int) {
-        Log.d(TAG, "Not yet implemented: dismissInvitation($invitationId, $invitationType)")
+        Log.d(TAG, "Not yet implemented: dismissInvitation")
     }
 
     override fun createRoom(
@@ -356,29 +351,29 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
         enableSockets: Boolean,
         clientId: Long
     ) {
-        Log.d(TAG, "Not yet implemented: createRoom($variant, $invitedPlayerIds, $autoMatchCriteria, $enableSockets, $clientId)")
+        Log.d(TAG, "Not yet implemented: createRoom")
     }
 
     override fun joinRoom(callbacks: IGamesCallbacks?, processBinder: IBinder?, matchId: String?, enableSockets: Boolean, clientId: Long) {
-        Log.d(TAG, "Not yet implemented: joinRoom($matchId, $enableSockets, $clientId)")
+        Log.d(TAG, "Not yet implemented: joinRoom")
     }
 
     override fun leaveRoom(callbacks: IGamesCallbacks?, matchId: String?) {
-        Log.d(TAG, "Not yet implemented: leaveRoom($matchId)")
+        Log.d(TAG, "Not yet implemented: leaveRoom")
     }
 
     override fun sendReliableMessage(callbacks: IGamesCallbacks?, messageData: ByteArray?, matchId: String?, recipientParticipantId: String?): Int {
-        Log.d(TAG, "Not yet implemented: sendReliableMessage($messageData, $matchId, $recipientParticipantId)")
+        Log.d(TAG, "Not yet implemented: sendReliableMessage")
         return 0
     }
 
     override fun sendUnreliableMessage(messageData: ByteArray?, matchId: String?, recipientParticipantIds: Array<out String>?): Int {
-        Log.d(TAG, "Not yet implemented: sendUnreliableMessage($messageData, $matchId, $recipientParticipantIds)")
+        Log.d(TAG, "Not yet implemented: sendUnreliableMessage")
         return 0
     }
 
     override fun createSocketConnection(participantId: String?): String? {
-        Log.d(TAG, "Not yet implemented: createSocketConnection($participantId)")
+        Log.d(TAG, "Not yet implemented: createSocketConnection")
         return null
     }
 
@@ -387,11 +382,11 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun loadLeaderboardsFirstParty(callbacks: IGamesCallbacks?, gameId: String?) {
-        Log.d(TAG, "Not yet implemented: loadLeaderboardsFirstParty($gameId)")
+        Log.d(TAG, "Not yet implemented: loadLeaderboardsFirstParty")
     }
 
     override fun loadLeaderboardFirstParty(callbacks: IGamesCallbacks?, gameId: String?, leaderboardId: String?) {
-        Log.d(TAG, "Not yet implemented: loadLeaderboardFirstParty($gameId, $leaderboardId)")
+        Log.d(TAG, "Not yet implemented: loadLeaderboardFirstParty")
     }
 
     override fun loadTopScoresFirstParty(
@@ -403,7 +398,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
         maxResults: Int,
         forceReload: Boolean
     ) {
-        Log.d(TAG, "Not yet implemented: loadTopScoresFirstParty($gameId, $leaderboardId, $span, $leaderboardCollection, $maxResults, $forceReload)")
+        Log.d(TAG, "Not yet implemented: loadTopScoresFirstParty")
     }
 
     override fun loadPlayerCenteredScoresFirstParty(
@@ -415,19 +410,19 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
         maxResults: Int,
         forceReload: Boolean
     ) {
-        Log.d(TAG, "Not yet implemented: loadPlayerCenteredScoresFirstParty($gameId, $leaderboardId, $span, $leaderboardCollection, $maxResults, $forceReload)")
+        Log.d(TAG, "Not yet implemented: loadPlayerCenteredScoresFirstParty")
     }
 
     override fun loadAchievementsFirstParty(callbacks: IGamesCallbacks?, playerId: String?, gameId: String?) {
-        Log.d(TAG, "Not yet implemented: loadAchievementsFirstParty($playerId, $gameId)")
+        Log.d(TAG, "Not yet implemented: loadAchievementsFirstParty")
     }
 
     override fun loadGameFirstParty(callbacks: IGamesCallbacks?, gameId: String?) {
-        Log.d(TAG, "Not yet implemented: loadGameFirstParty($gameId)")
+        Log.d(TAG, "Not yet implemented: loadGameFirstParty")
     }
 
     override fun loadGameInstancesFirstParty(callbacks: IGamesCallbacks?, gameId: String?) {
-        Log.d(TAG, "Not yet implemented: loadGameInstancesFirstParty($gameId)")
+        Log.d(TAG, "Not yet implemented: loadGameInstancesFirstParty")
     }
 
     override fun loadGameCollectionFirstParty(
@@ -447,7 +442,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
         expandCachedData: Boolean,
         forceReload: Boolean
     ) {
-        Log.d(TAG, "Not yet implemented: loadRecentlyPlayedGamesFirstParty($externalPlayerId, $pageSize, $expandCachedData, $forceReload)")
+        Log.d(TAG, "Not yet implemented: loadRecentlyPlayedGamesFirstParty")
     }
 
     override fun loadInvitablePlayersFirstParty(callbacks: IGamesCallbacks?, pageSize: Int, expandCachedData: Boolean, forceReload: Boolean) {
@@ -467,28 +462,28 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun dismissPlayerSuggestionFirstParty(playerIdToDismiss: String?) {
-        Log.d(TAG, "Not yet implemented: dismissPlayerSuggestionFirstParty($playerIdToDismiss)")
+        Log.d(TAG, "Not yet implemented: dismissPlayerSuggestionFirstParty")
     }
 
     override fun declineInvitationFirstParty(gameId: String?, invitationId: String?, invitationType: Int) {
-        Log.d(TAG, "Not yet implemented: declineInvitationFirstParty($gameId, $invitationId, $invitationType)")
+        Log.d(TAG, "Not yet implemented: declineInvitationFirstParty")
     }
 
     override fun loadInvitationsFirstParty(callbacks: IGamesCallbacks?, gameId: String?) {
-        Log.d(TAG, "Not yet implemented: loadInvitationsFirstParty($gameId)")
+        Log.d(TAG, "Not yet implemented: loadInvitationsFirstParty")
     }
 
     override fun registerWaitingRoomListenerRestricted(callbacks: IGamesCallbacks?, roomId: String?): Int {
-        Log.d(TAG, "Not yet implemented: registerWaitingRoomListenerRestricted($roomId)")
+        Log.d(TAG, "Not yet implemented: registerWaitingRoomListenerRestricted")
         return 0
     }
 
     override fun setGameMuteStatusInternal(callbacks: IGamesCallbacks?, gameId: String?, muted: Boolean) {
-        Log.d(TAG, "Not yet implemented: setGameMuteStatusInternal($gameId, $muted)")
+        Log.d(TAG, "Not yet implemented: setGameMuteStatusInternal")
     }
 
     override fun clearNotificationsFirstParty(gameId: String?, notificationTypes: Int) {
-        Log.d(TAG, "Not yet implemented: clearNotificationsFirstParty($gameId, $notificationTypes)")
+        Log.d(TAG, "Not yet implemented: clearNotificationsFirstParty")
     }
 
     override fun loadNotifyAclInternal(callbacks: IGamesCallbacks?) {
@@ -496,24 +491,24 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun updateNotifyAclInternal(callbacks: IGamesCallbacks?, aclData: String?) {
-        Log.d(TAG, "Not yet implemented: updateNotifyAclInternal($aclData)")
+        Log.d(TAG, "Not yet implemented: updateNotifyAclInternal")
     }
 
     override fun registerInvitationListener(callbacks: IGamesCallbacks?, clientId: Long) {
-        Log.d(TAG, "Not yet implemented: registerInvitationListener($clientId)")
+        Log.d(TAG, "Not yet implemented: registerInvitationListener")
     }
 
     override fun unregisterInvitationListener(clientId: Long) {
-        Log.d(TAG, "Not yet implemented: unregisterInvitationListener($clientId)")
+        Log.d(TAG, "Not yet implemented: unregisterInvitationListener")
     }
 
     override fun unregisterWaitingRoomListenerRestricted(roomId: String?): Int {
-        Log.d(TAG, "Not yet implemented: unregisterWaitingRoomListenerRestricted($roomId)")
+        Log.d(TAG, "Not yet implemented: unregisterWaitingRoomListenerRestricted")
         return 0
     }
 
     override fun isGameMutedInternal(callbacks: IGamesCallbacks?, gameId: String?) {
-        Log.d(TAG, "Not yet implemented: isGameMutedInternal($gameId)")
+        Log.d(TAG, "Not yet implemented: isGameMutedInternal")
     }
 
     override fun loadContactSettingsInternal(callbacks: IGamesCallbacks?) {
@@ -521,20 +516,20 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun updateContactSettingsInternal(callbacks: IGamesCallbacks?, enableMobileNotifications: Boolean) {
-        Log.d(TAG, "Not yet implemented: updateContactSettingsInternal($enableMobileNotifications)")
+        Log.d(TAG, "Not yet implemented: updateContactSettingsInternal")
     }
 
     override fun getSelectedAccountForGameFirstParty(gamePackageName: String?): String? {
-        Log.d(TAG, "Not yet implemented: getSelectedAccountForGameFirstParty($gamePackageName)")
+        Log.d(TAG, "Not yet implemented: getSelectedAccountForGameFirstParty")
         return null
     }
 
     override fun updateSelectedAccountForGameFirstParty(gamePackageName: String?, accountName: String?) {
-        Log.d(TAG, "Not yet implemented: updateSelectedAccountForGameFirstParty($gamePackageName, $accountName)")
+        Log.d(TAG, "Not yet implemented: updateSelectedAccountForGameFirstParty")
     }
 
     override fun getGamesContentUriRestricted(gameId: String?): Uri? {
-        Log.d(TAG, "Not yet implemented: getGamesContentUriRestricted($gameId)")
+        Log.d(TAG, "Not yet implemented: getGamesContentUriRestricted")
         return null
     }
 
@@ -548,7 +543,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun searchForPlayersFirstParty(callbacks: IGamesCallbacks?, query: String?, pageSize: Int, expandCachedData: Boolean, forceReload: Boolean) {
-        Log.d(TAG, "Not yet implemented: searchForPlayersFirstParty($query, $pageSize, $expandCachedData, $forceReload)")
+        Log.d(TAG, "Not yet implemented: searchForPlayersFirstParty")
     }
 
     override fun getCurrentGame(): DataHolder? {
@@ -562,11 +557,11 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun submitLeaderboardScore(callbacks: IGamesCallbacks?, leaderboardId: String?, score: Long, scoreTag: String?) {
-        Log.d(TAG, "Not yet implemented: submitLeaderboardScore($leaderboardId, $score, $scoreTag)")
+        Log.d(TAG, "Not yet implemented: submitLeaderboardScore")
     }
 
     override fun setAchievementSteps(callbacks: IGamesCallbacks?, achievementId: String, numSteps: Int, windowToken: IBinder?, extras: Bundle?) {
-        Log.d(TAG, "Method setAchievementSteps($achievementId, $numSteps, $windowToken, $extras) called")
+        Log.d(TAG, "Method setAchievementSteps called")
         lifecycleScope.launchWhenStarted {
             runCatching {
                 val authResponse = withContext(Dispatchers.IO) {
@@ -579,7 +574,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
                 AchievementsApiClient.setStepsAtLeast(context, oauthToken!!, achievementId, numSteps)
                 callbacks?.onAchievementUpdated(Status.SUCCESS.statusCode, achievementId)
             }.onFailure {
-                Log.d(TAG, "setAchievementSteps: error", it)
+                Log.d(TAG, "setAchievementSteps: error")
                 callbacks?.onAchievementUpdated(Status.INTERNAL_ERROR.statusCode, achievementId)
             }
         }
@@ -587,7 +582,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
 
     private fun getGamesIntent(action: String, block: Intent.() -> Unit = {}) = Intent(action).apply {
         // Jump to internal page implementation
-        setPackage(Constants.GMS_PACKAGE_NAME)
+        setPackage(BuildConfig.APPLICATION_ID)
         putExtra(EXTRA_ACCOUNT_KEY, Integer.toHexString(account.name.hashCode()))
         putExtra(EXTRA_GAME_PACKAGE_NAME, packageName)
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -606,7 +601,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
         allowDelete: Boolean,
         maxSnapshots: Int
     ): Intent {
-        Log.d(TAG, "Method getSelectSnapshotIntent($title, $allowAddButton, $allowDelete, $maxSnapshots) called")
+        Log.d(TAG, "Method getSelectSnapshotIntent called")
         return getGamesIntent(ACTION_VIEW_SNAPSHOTS) {
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_ALLOW_CREATE_SNAPSHOT, allowAddButton)
@@ -625,7 +620,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
         change: SnapshotMetadataChangeEntity?,
         contents: Contents?
     ) {
-        Log.d(TAG, "Method commitSnapshot(str:$str, change:$change, dvd:$contents)")
+        Log.d(TAG, "Method commitSnapshot called")
         lifecycleScope.launchWhenStarted {
             if (change != null && contents?.parcelFileDescriptor != null) {
                 runCatching {
@@ -643,7 +638,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
                         callbacks?.commitSnapshotResult(DataHolder.empty(GamesStatusCodes.SNAPSHOT_COMMIT_FAILED.code))
                     }
                 }.onFailure {
-                    Log.w(TAG, "commitSnapshot: error", it)
+                    Log.w(TAG, "commitSnapshot: error")
                     callbacks?.commitSnapshotResult(DataHolder.empty(GamesStatusCodes.SNAPSHOT_COMMIT_FAILED.code))
                 }
             } else {
@@ -657,15 +652,15 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun incrementEvent(eventId: String?, incrementAmount: Int) {
-        Log.d(TAG, "Not yet implemented: incrementEvent($eventId, $incrementAmount)")
+        Log.d(TAG, "Not yet implemented: incrementEvent")
     }
 
     override fun discardAndCloseSnapshot(contents: Contents?) {
-        Log.d(TAG, "discardAndCloseSnapshot: $contents")
+        Log.d(TAG, "discardAndCloseSnapshot")
     }
 
     override fun loadEventsById(callbacks: IGamesCallbacks?, forceReload: Boolean, eventsIds: Array<out String>?) {
-        Log.d(TAG, "Not yet implemented: loadEventsById($forceReload, $eventsIds)")
+        Log.d(TAG, "Not yet implemented: loadEventsById")
     }
 
     override fun getMaxDataSize(): Int {
@@ -679,7 +674,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun resolveSnapshotHead(callbacks: IGamesCallbacks, saveName: String?, i: Int) {
-        Log.d(TAG, "Method resolveSnapshotHead $saveName, $i")
+        Log.d(TAG, "Method resolveSnapshotHead called")
         if (TextUtils.isEmpty(saveName)) {
             Log.w(TAG, "resolveSnapshotHead: Must provide a non empty fileName!")
             return
@@ -729,7 +724,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun registerEventClient(callback: IGamesClient?, clientId: Long) {
-        Log.d(TAG, "Not yet implemented: registerEventClient($clientId)")
+        Log.d(TAG, "Not yet implemented: registerEventClient")
     }
 
     private fun getCompareProfileIntent(playerId: String, block: Intent.() -> Unit = {}): Intent = getGamesIntent(ACTION_VIEW_PROFILE) {
@@ -776,7 +771,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
     }
 
     override fun requestServerSideAccess(callbacks: IGamesCallbacks, serverClientId: String, forceRefreshToken: Boolean) {
-        Log.d(TAG, "requestServerSideAccess: $serverClientId $forceRefreshToken")
+        Log.d(TAG, "requestServerSideAccess")
         requestServerAuthCode(serverClientId, forceRefreshToken, emptyList()) { status, auth, _ ->
             callbacks.onServerAuthCode(status, auth)
         }
@@ -784,7 +779,7 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
 
     override fun requestServerSideAccessForScopes(callbacks: IGamesCallbacks, serverClientId: String, forceRefreshToken: Boolean, scopes: List<String>?) {
         val requestedScopes = scopes.orEmpty()
-        Log.d(TAG, "requestServerSideAccessForScopes: $serverClientId $forceRefreshToken ${requestedScopes.joinToString(" ")}")
+        Log.d(TAG, "requestServerSideAccessForScopes")
         requestServerAuthCode(serverClientId, forceRefreshToken, requestedScopes) { status, auth, grantedScopes ->
             callbacks.onServerAuthCodeWithScopes(status, auth, grantedScopes)
         }
@@ -803,10 +798,10 @@ class GamesServiceImpl(val context: Context, override val lifecycle: Lifecycle, 
                     withContext(Dispatchers.IO) { it.requestAuthWithBackgroundResolution(true) }
                 }
                 val auth = response?.auth
-                Log.d(TAG, "requestServerAuthCode result: auth=${auth != null} grantedScopes=${response?.grantedScopes} issueAdvice=${response?.issueAdvice}")
+                Log.d(TAG, "requestServerAuthCode result: auth available=${auth != null}")
                 onResult(Status(if (auth != null) CommonStatusCodes.SUCCESS else CommonStatusCodes.SIGN_IN_REQUIRED), auth, if (auth != null) scopes else emptyList())
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "requestServerAuthCode failed")
                 runCatching { onResult(Status(CommonStatusCodes.INTERNAL_ERROR), null, emptyList()) }
             }
         }

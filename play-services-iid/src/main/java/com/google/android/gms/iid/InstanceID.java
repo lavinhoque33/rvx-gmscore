@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.iid;
@@ -261,7 +263,7 @@ public class InstanceID {
                     creationTime = System.currentTimeMillis();
                     storeInstance.putKeyPair(subtype, keyPair, creationTime);
                 } catch (NoSuchAlgorithmException e) {
-                    Log.w(TAG, e);
+                    Log.w(TAG, "RSA key generation is unavailable");
                 }
             }
         }
@@ -275,7 +277,7 @@ public class InstanceID {
             digest[0] = (byte) (112 + (0xF & digest[0]) & 0xFF);
             return Base64.encodeToString(digest, 0, 8, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
         } catch (NoSuchAlgorithmException e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "SHA1 digest is unavailable");
             return null;
         }
     }

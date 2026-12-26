@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.folsom
@@ -69,9 +70,9 @@ private val FEATURES = arrayOf(
 class KeyRetrievalService : BaseService(TAG, GmsService.FOLSOM) {
 
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
-        val packageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
+        PackageUtils.getAndCheckCallingPackage(this, request.packageName)
         val bundle = request.extras
-        Log.d(TAG, "handleServiceRequest: packageName=${packageName}, extras=$bundle")
+        Log.d(TAG, "handleServiceRequest")
         val securityDomain = bundle?.getString(KEY_SECURITY_DOMAIN)
         if (securityDomain.isNullOrEmpty()) {
             Log.w(TAG, "Security domain is not set")
@@ -97,22 +98,22 @@ class KeyRetrievalServiceImpl(
 ) : IKeyRetrievalService.Stub(), LifecycleOwner {
 
     override fun setConsent(callback: IKeyRetrievalConsentCallback?, accountName: String?, force: Boolean, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented setConsent accountName:$accountName force:$force")
+        Log.d(TAG, "Not implemented: setConsent")
         callback?.onResult(Status.SUCCESS, true)
     }
 
     override fun getConsent(callback: IKeyRetrievalConsentCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented getConsent accountName:$accountName")
+        Log.d(TAG, "Not implemented: getConsent")
         callback?.onResult(Status.SUCCESS, false)
     }
 
     override fun getSyncStatus(callback: IKeyRetrievalSyncStatusCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented getSyncStatus accountName:$accountName")
+        Log.d(TAG, "Not implemented: getSyncStatus")
         callback?.onResult(Status.SUCCESS, true)
     }
 
     override fun markLocalKeysAsStale(callback: IKeyRetrievalCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "markLocalKeysAsStale accountName:$accountName")
+        Log.d(TAG, "markLocalKeysAsStale")
         if (accountName.isNullOrEmpty()) {
             callback?.onResult(Status.INTERNAL_ERROR)
             return
@@ -121,8 +122,6 @@ class KeyRetrievalServiceImpl(
             try {
                 val localKeyManager = LocalKeyManager.getInstance(context)
                 val currentStatus = localKeyManager.getDomainStatus(accountName, domainId)
-                Log.d(TAG, "markLocalKeysAsStale: currentStatus=$currentStatus")
-
                 if (currentStatus != DomainStatus.UNKNOWN) {
                     localKeyManager.setDomainStatus(accountName, domainId, DomainStatus.RECOVERABLE)
                     localKeyManager.updateLastFetchTimestamp(accountName, domainId, 0L)
@@ -130,14 +129,14 @@ class KeyRetrievalServiceImpl(
                 }
                 callback?.onResult(Status.SUCCESS)
             } catch (e: Exception) {
-                Log.e(TAG, "markLocalKeysAsStale failed", e)
+                Log.e(TAG, "markLocalKeysAsStale failed")
                 callback?.onResult(Status(CommonStatusCodes.INTERNAL_ERROR))
             }
         }
     }
 
     override fun getKeyMaterial(callback: ISharedKeyCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "getKeyMaterial accountName:$accountName securityDomain:$domainId")
+        Log.d(TAG, "getKeyMaterial")
         if (accountName.isNullOrEmpty()) {
             Log.w(TAG, "getKeyMaterial: accountName is null or empty")
             callback?.onResult(Status(CommonStatusCodes.DEVELOPER_ERROR), emptyArray<SharedKey>())
@@ -158,8 +157,6 @@ class KeyRetrievalServiceImpl(
             try {
                 val localKeyManager = LocalKeyManager.getInstance(context)
                 val domainStatus = localKeyManager.getDomainStatus(accountName, domainId)
-                Log.d(TAG, "getKeyMaterial: domainStatus=$domainStatus")
-
                 val localKeys = localKeyManager.getLocalKeysOrSync(context, accountName, domainId, sessionId)
                 if (localKeys.isEmpty()) {
                     Log.w(TAG, "getKeyMaterial: no keys available")
@@ -189,44 +186,44 @@ class KeyRetrievalServiceImpl(
                 Log.d(TAG, "getKeyMaterial: returning ${sharedKeys.size} keys")
                 callback?.onResult(Status.SUCCESS, sharedKeys)
             } catch (e: Exception) {
-                Log.e(TAG, "getKeyMaterial failed", e)
+                Log.e(TAG, "getKeyMaterial failed")
                 callback?.onResult(Status(ERROR_CODE_NO_KEYS, "No shared keys available"), emptyArray<SharedKey>())
             }
         }
     }
 
     override fun setKeyMaterial(callback: IKeyRetrievalCallback?, accountName: String?, keys: Array<out SharedKey?>?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented setKeyMaterial accountName:$accountName")
+        Log.d(TAG, "Not implemented: setKeyMaterial")
         callback?.onResult(Status.INTERNAL_ERROR)
     }
 
     override fun getRecoveredSecurityDomains(callback: IStringListCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented getRecoveredSecurityDomains accountName:$accountName")
+        Log.d(TAG, "Not implemented: getRecoveredSecurityDomains")
         callback?.onResult(Status.SUCCESS, emptyArray<String>())
     }
 
     override fun startRecoveryOperation(callback: IRecoveryResultCallback?, metadata: ApiMetadata?, request: RecoveryRequest?) {
-        Log.d(TAG, "Not implemented startRecoveryOperation request:$request")
+        Log.d(TAG, "Not implemented: startRecoveryOperation")
         callback?.onResult(Status.SUCCESS, RecoveryResult())
     }
 
     override fun listVaultsOperation(callback: IByteArrayListCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented listVaultsOperation accountName:$accountName")
+        Log.d(TAG, "Not implemented: listVaultsOperation")
         callback?.onResult(Status.SUCCESS, emptyList<ByteArray>())
     }
 
     override fun generateOpenVaultRequestOperation(callback: IByteArrayCallback?, request: RecoveryRequest?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented generateOpenVaultRequestOperation request:$request")
+        Log.d(TAG, "Not implemented: generateOpenVaultRequestOperation")
         callback?.onResult(Status.SUCCESS, byteArrayOf(), ApiMetadata.DEFAULT)
     }
 
     override fun joinSecurityDomain(callback: IStatusCallback?, accountName: String?, bytes: ByteArray?, type: Int, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented joinSecurityDomain accountName:$accountName type:$type")
+        Log.d(TAG, "Not implemented: joinSecurityDomain")
         callback?.onResult(Status.SUCCESS)
     }
 
     override fun resetSecurityDomain(callback: IStatusCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented resetSecurityDomain accountName:$accountName")
+        Log.d(TAG, "Not implemented: resetSecurityDomain")
         callback?.onResult(Status.SUCCESS)
     }
 
@@ -236,13 +233,13 @@ class KeyRetrievalServiceImpl(
             callback?.onResult(Status.INTERNAL_ERROR, emptyArray<SecurityDomainMember>(), metadata ?: ApiMetadata.DEFAULT)
             return
         }
-        Log.d(TAG, "listSecurityDomainMembers accountName:$accountName securityDomain:$domainId")
+        Log.d(TAG, "listSecurityDomainMembers")
         lifecycleScope.launchWhenStarted {
             try {
                 val response = runCatching {
                     loadSecurityDomainMembers(context, accountName, sessionId, domainId)
                 }.onFailure {
-                    Log.w(TAG, "listSecurityDomainMembers: load error!", it)
+                    Log.w(TAG, "listSecurityDomainMembers: load error")
                 }.getOrNull()
 
                 Log.d(TAG, "listSecurityDomainMembers: response members count=${response?.members?.size ?: 0}")
@@ -250,9 +247,9 @@ class KeyRetrievalServiceImpl(
                     Log.w(TAG, "listSecurityDomainMembers: response is null, domain may not exist")
                     try {
                         LocalKeyManager.getInstance(context).clearDomainKeys(accountName, domainId)
-                        Log.d(TAG, "listSecurityDomainMembers: cleared local cache for domain=$domainId")
+                        Log.d(TAG, "listSecurityDomainMembers: cleared local cache")
                     } catch (e: Exception) {
-                        Log.w(TAG, "listSecurityDomainMembers: failed to clear cache", e)
+                        Log.w(TAG, "listSecurityDomainMembers: failed to clear cache")
                     }
                     callback?.onResult(Status.SUCCESS, emptyArray<SecurityDomainMember>(), ApiMetadata.DEFAULT)
                     return@launchWhenStarted
@@ -267,7 +264,7 @@ class KeyRetrievalServiceImpl(
                 Log.d(TAG, "listSecurityDomainMembers: returning ${memberList.size} members")
                 callback?.onResult(Status.SUCCESS, memberList, ApiMetadata.DEFAULT)
             } catch (e: Exception) {
-                Log.e(TAG, "listSecurityDomainMembers failed", e)
+                Log.e(TAG, "listSecurityDomainMembers failed")
                 callback?.onResult(Status.INTERNAL_ERROR, emptyArray<SecurityDomainMember>(), ApiMetadata.DEFAULT)
             }
         }
@@ -279,7 +276,7 @@ class KeyRetrievalServiceImpl(
             callback?.onResult(Status.INTERNAL_ERROR, byteArrayOf(), ApiMetadata.DEFAULT)
             return
         }
-        Log.d(TAG, "getDomainState accountName:$accountName securityDomain:$domainId")
+        Log.d(TAG, "getDomainState")
         lifecycleScope.launchWhenStarted {
             try {
                 val localKeyManager = LocalKeyManager.getInstance(context)
@@ -287,27 +284,26 @@ class KeyRetrievalServiceImpl(
                     localKeyManager.updateLastFetchTimestamp(accountName, domainId, 0L)
                     Log.d(TAG, "getDomainState: reset fetch timestamp")
                 } catch (e: Exception) {
-                    Log.w(TAG, "getDomainState: failed to reset timestamp, continuing", e)
+                    Log.w(TAG, "getDomainState: failed to reset timestamp, continuing")
                 }
                 var serverState: GetSecurityDomainResponse? = null
                 var membersResponse: ListSecurityDomainMembersResponse? = null
                 try {
                     serverState = getSecurityDomain(context, accountName, sessionId, domainId)
                     membersResponse = loadSecurityDomainMembers(context, accountName, sessionId, domainId)
-                    Log.d(TAG, "getDomainState: serverState=$serverState, members=${membersResponse.members.size}")
+                    Log.d(TAG, "getDomainState: synced, members=${membersResponse.members.size}")
                 } catch (e: Exception) {
-                    Log.e(TAG, "getDomainState: failed to sync domain state", e)
+                    Log.e(TAG, "getDomainState: failed to sync domain state")
                 }
                 val computedState = localKeyManager.computeDomainStatus(accountName, domainId, serverState, membersResponse).also {
                     localKeyManager.setDomainStatus(accountName, domainId, it)
                     localKeyManager.updateLastFetchTimestamp(accountName, domainId, System.currentTimeMillis())
                 }
-                Log.d(TAG, "getDomainState: computedState=$computedState")
                 val responseBytes = serializeDomainStateResponse(computedState.code)
-                Log.d(TAG, "getDomainState: returning state=$computedState")
+                Log.d(TAG, "getDomainState: returning state")
                 callback?.onResult(Status.SUCCESS, responseBytes, ApiMetadata.DEFAULT)
             } catch (e: Exception) {
-                Log.e(TAG, "getDomainState failed", e)
+                Log.e(TAG, "getDomainState failed")
                 val errorResponse = serializeDomainStateResponse(DomainStatus.UNKNOWN_ERROR.code)
                 callback?.onResult(Status.INTERNAL_ERROR, errorResponse, ApiMetadata.DEFAULT)
             }
@@ -315,7 +311,7 @@ class KeyRetrievalServiceImpl(
     }
 
     override fun startUxFlow(callback: IKeyRetrievalCallback?, accountName: String?, type: Int, metadata: ApiMetadata?) {
-        Log.d(TAG, "startUxFlow accountName:$accountName type:$type")
+        Log.d(TAG, "startUxFlow")
         if (accountName.isNullOrEmpty()) {
             callback?.onResult(Status(CommonStatusCodes.DEVELOPER_ERROR))
             return
@@ -327,47 +323,47 @@ class KeyRetrievalServiceImpl(
     }
 
     override fun promptForLskfConsent(callback: IKeyRetrievalCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented promptForLskfConsent accountName:$accountName")
+        Log.d(TAG, "Not implemented: promptForLskfConsent")
         callback?.onResult(Status.SUCCESS)
     }
 
     override fun canSilentlyAddGaiaPassword(callback: IBooleanCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented canSilentlyAddGaiaPassword accountName:$accountName")
+        Log.d(TAG, "Not implemented: canSilentlyAddGaiaPassword")
         callback?.onResult(Status.SUCCESS, true)
     }
 
     override fun addGaiaPasswordMember(callback: IStatusCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented addGaiaPasswordMember accountName:$accountName")
+        Log.d(TAG, "Not implemented: addGaiaPasswordMember")
         callback?.onResult(Status.SUCCESS)
     }
 
     override fun getProductDetails(callback: IByteArrayCallback?, accountName: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not implemented getProductDetails accountName:$accountName")
+        Log.d(TAG, "Not implemented: getProductDetails")
         callback?.onResult(Status.SUCCESS, byteArrayOf(), ApiMetadata.DEFAULT)
     }
 
     override fun getProductKeysOperation(callback: IProductKeyCallback?, accountName: String?, accountName2: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: GetProductKeysOperation accountName:$accountName")
+        Log.d(TAG, "Not implemented: getProductKeysOperation")
         callback?.onResult(Status.SUCCESS, emptyArray<ProductKey>(), metadata)
     }
 
     override fun createPrfMemberOperation(callback: IStatusCallback?, accountName: String?, bytes: ByteArray?, bytes2: ByteArray?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: CreatePrfMemberOperation accountName:$accountName")
+        Log.d(TAG, "Not implemented: createPrfMemberOperation")
         callback?.onResult(Status.SUCCESS)
     }
 
     override fun addRecoveryContactToDependentKeychainOperation(callback: IStatusCallback?, accountName: String?, accountName2: String?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: AddRecoveryContactToDependentKeychainOperation accountName:$accountName")
+        Log.d(TAG, "Not implemented: addRecoveryContactToDependentKeychainOperation")
         callback?.onResult(Status.SUCCESS)
     }
 
     override fun createRetrievalPacketOperation(callback: IStatusCallback?, accountName: String?, accountName2: String?, bytes: ByteArray?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: CreateRetrievalPacketOperation accountName:$accountName")
+        Log.d(TAG, "Not implemented: createRetrievalPacketOperation")
         callback?.onResult(Status.SUCCESS)
     }
 
     override fun setClaimantKeyOperation(callback: IStatusCallback?, accountName: String?, bytes: ByteArray?, bytes2: ByteArray?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: SetClaimantKeyOperation accountName:$accountName")
+        Log.d(TAG, "Not implemented: setClaimantKeyOperation")
         callback?.onResult(Status.SUCCESS)
     }
 

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.consent
@@ -23,6 +24,7 @@ import android.webkit.WebViewClient
 import android.widget.ProgressBar
 import androidx.core.os.bundleOf
 import com.google.android.gms.R
+import org.microg.gms.common.QuietWebChromeClient
 import org.microg.gms.profile.Build.generateWebViewUserAgentString
 import org.microg.gms.profile.ProfileManager
 
@@ -86,6 +88,7 @@ class ConsentSignInActivity : Activity() {
             javaScriptCanOpenWindowsAutomatically = false
         }
         webView?.addJavascriptInterface(OAuthConsentInterface(), "OAuthConsent")
+        webView?.webChromeClient = QuietWebChromeClient()
         webView?.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
@@ -128,13 +131,13 @@ class ConsentSignInActivity : Activity() {
 
     private fun sendReplay(result: String?) {
         try {
-            Log.d(TAG, "sendReplay result -> $result")
+            Log.d(TAG, "sendReplay")
             val obtain = Message.obtain()
             obtain.data = bundleOf(Pair(CONSENT_RESULT, result))
             messenger?.send(obtain)
             sendSuccessResult = true
         } catch (e: Exception) {
-            Log.w(TAG, "sendReplay Exception -> ", e)
+            Log.w(TAG, "sendReplay failed")
         }
     }
 
@@ -161,7 +164,7 @@ class ConsentSignInActivity : Activity() {
 
         @JavascriptInterface
         fun setConsentResult(result: String) {
-            Log.d(TAG, "consent success: sendReplay  -> $result")
+            Log.d(TAG, "consent result received")
             if ("CAA" != result) {
                 sendReplay(result)
             }

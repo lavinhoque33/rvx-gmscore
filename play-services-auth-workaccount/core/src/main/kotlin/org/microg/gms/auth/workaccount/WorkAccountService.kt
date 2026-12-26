@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 e foundation
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.workaccount
@@ -14,7 +15,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
-import android.os.Parcel
 import android.util.Log
 import com.google.android.gms.auth.account.IWorkAccountCallback
 import com.google.android.gms.auth.account.IWorkAccountService
@@ -76,13 +76,8 @@ class WorkAccountServiceImpl(val context: Context) : IWorkAccountService.Stub() 
     val packageManager: PackageManager = context.packageManager
     val accountManager: AccountManager = AccountManager.get(context)
 
-    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-        Log.d(TAG, "$code, $data, $reply, $flags")
-        return super.onTransact(code, data, reply, flags)
-    }
-
     override fun setWorkAuthenticatorEnabled(enabled: Boolean) {
-        Log.d(TAG, "setWorkAuthenticatorEnabled with $enabled")
+        Log.d(TAG, "setWorkAuthenticatorEnabled called")
 
         val componentName = ComponentName(
             context,
@@ -131,10 +126,7 @@ class WorkAccountServiceImpl(val context: Context) : IWorkAccountService.Stub() 
                     putString(AuthConstants.KEY_ACCOUNT_CAPABILITIES, authResponse.capabilities)
                     putString(AuthConstants.KEY_ACCOUNT_SERVICES, authResponse.services)
                     if (authResponse.services != "android") {
-                        Log.i(
-                            TAG,
-                            "unexpected 'services' value ${authResponse.services} (usually 'android')"
-                        )
+                        Log.i(TAG, "unexpected 'services' value (usually 'android')")
                     }
                 })
 
@@ -149,7 +141,7 @@ class WorkAccountServiceImpl(val context: Context) : IWorkAccountService.Stub() 
                 account
             } else null
         } catch (exception: Exception) {
-            Log.w(TAG, "Failed to add work account.", exception)
+            Log.w(TAG, "Failed to add work account.")
             null
         }
     }
@@ -158,7 +150,7 @@ class WorkAccountServiceImpl(val context: Context) : IWorkAccountService.Stub() 
         callback: IWorkAccountCallback?,
         token: String
     ) {
-        Log.d(TAG, "addWorkAccount with token $token")
+        Log.d(TAG, "addWorkAccount called")
         Thread {
             addAccountInternal(token)?.let {
                 callback?.onAccountAdded(it)
@@ -170,7 +162,7 @@ class WorkAccountServiceImpl(val context: Context) : IWorkAccountService.Stub() 
         callback: IWorkAccountCallback?,
         account: Account?
     ) {
-        Log.d(TAG, "removeWorkAccount with account ${account?.name}")
+        Log.d(TAG, "removeWorkAccount called")
         account?.let {
             if (SDK_INT >= 22) {
 

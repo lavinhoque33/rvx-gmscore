@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.phone
@@ -24,7 +25,6 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Telephony
 import android.telephony.SmsMessage
 import android.text.TextUtils
-import android.util.Base64
 import android.util.Log
 import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
@@ -41,7 +41,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.microg.gms.auth.phone.SmsRetrieverRequestType.RETRIEVER
 import org.microg.gms.auth.phone.SmsRetrieverRequestType.USER_CONSENT
-import org.microg.gms.common.Constants
 import org.microg.gms.common.IIntentMessenger
 import org.microg.gms.common.InternalIntentMessenger
 import org.microg.gms.utils.getSmsRetrieverHashString
@@ -140,7 +139,7 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
 
     private fun sendUserConsentBroadcast(request: SmsRetrieverRequest, messageBody: String) {
         val userConsentIntent = Intent(context, UserConsentPromptActivity::class.java)
-        userConsentIntent.setPackage(Constants.GMS_PACKAGE_NAME)
+        userConsentIntent.setPackage(context.packageName)
         val mainHandler = Handler(Looper.getMainLooper())
         val messenger = InternalIntentMessenger { intent ->
             when (intent.action) {
@@ -196,7 +195,7 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
     }
 
     private fun handleIncomingSmsMessage(senderPhoneNumber: String?, messageBody: String) {
-        Log.d(TAG, "handleIncomingSmsMessage: senderPhoneNumber:$senderPhoneNumber messageBody: $messageBody")
+        Log.d(TAG, "handleIncomingSmsMessage")
         if (messageBody.isBlank()) return
 
         if (tryHandleIncomingMessageAsRetrieverMessage(messageBody)) return
@@ -209,7 +208,7 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
     }
 
     private fun sendReply(request: SmsRetrieverRequest, status: Status, extras: Bundle = Bundle.EMPTY, finish: Boolean = true) {
-        Log.d(TAG, "Send reply to ${request.packageName} ${CommonStatusCodes.getStatusCodeString(status.statusCode)}")
+        Log.d(TAG, "Send reply: ${CommonStatusCodes.getStatusCodeString(status.statusCode)}")
 
         val intent = Intent(SmsRetriever.SMS_RETRIEVED_ACTION)
         intent.setPackage(request.packageName)
@@ -252,7 +251,7 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
                 try {
                     handleIncomingSmsMessage(senderPhoneNumber, messageBodyBuilder.toString())
                 } catch (e: Exception) {
-                    Log.w(TAG, "Error handling incoming SMS", e)
+                    Log.w(TAG, "Error handling incoming SMS")
                 }
             }
         }
@@ -271,11 +270,13 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
         context.packageManager.getSmsRetrieverHashString(packageName)
 
     private fun anyOtherPackageHasHashString(packageName: String, hashString: String): Boolean {
-        val collision = context.packageManager.getInstalledPackages(0)
-            .firstOrNull { it.packageName != packageName && runCatching {  getHashString(it.packageName) }.getOrNull() == hashString } ?: return false
+        val hasCollision = context.packageManager.getInstalledPackages(0).any {
+            it.packageName != packageName &&
+                runCatching { getHashString(it.packageName) }.getOrNull() == hashString
+        }
 
-        Log.w(TAG, "Hash string collision between $packageName and ${collision.packageName} (both are $hashString)")
-        return true
+        if (hasCollision) Log.w(TAG, "Hash string collision detected")
+        return hasCollision
     }
 
     private fun isPhoneNumberInContacts(context: Context, phoneNumber: String): Boolean {
@@ -302,7 +303,7 @@ class SmsRetrieverCore(private val context: Context, override val lifecycle: Lif
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Failed to check sender against contacts")
         } finally {
             cursor?.close()
         }

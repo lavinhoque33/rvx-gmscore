@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.droidguard;
@@ -61,10 +62,7 @@ public class DroidGuardApiClient extends GmsClient<IDroidGuardService> {
                     Log.w(TAG, "DroidGuardInitReply suggests additional actions in main thread");
                     Bundle bundle = (Bundle) reply.object;
                     if (bundle != null) {
-                        for (String key : bundle.keySet()) {
-                            Log.d(TAG, "reply.object[" + key + "] = " + bundle.get(key));
-                        }
-                        handleDroidGuardData(reply.pfd, (Bundle) reply.object);
+                        handleDroidGuardData(reply.pfd, bundle);
                     }
                 }
             }

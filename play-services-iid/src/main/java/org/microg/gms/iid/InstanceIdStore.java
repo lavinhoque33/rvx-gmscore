@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.iid;
@@ -70,7 +72,7 @@ public class InstanceIdStore {
             KeyFactory rsaFactory = KeyFactory.getInstance("RSA");
             return new KeyPair(rsaFactory.generatePublic(new X509EncodedKeySpec(pubKey)), rsaFactory.generatePrivate(new PKCS8EncodedKeySpec(privKey)));
         } catch (Exception e) {
-            Log.w(TAG, "Invalid key stored " + e);
+            Log.w(TAG, "Invalid key stored");
             return null;
         }
     }

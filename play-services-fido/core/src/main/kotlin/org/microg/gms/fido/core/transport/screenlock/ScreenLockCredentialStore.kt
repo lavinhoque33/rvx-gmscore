@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.transport.screenlock
@@ -38,7 +39,7 @@ class ScreenLockCredentialStore(val context: Context) {
         if (SDK_INT >= 28) useStrongbox = context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
         val keyId = Random.nextBytes(32)
         val identifier = getAlias(rpId, keyId)
-        Log.d(TAG, "Creating key for $identifier")
+        Log.d(TAG, "Creating screen lock key")
         val generator = KeyPairGenerator.getInstance("EC", "AndroidKeyStore")
         val builder = KeyGenParameterSpec.Builder(identifier, KeyProperties.PURPOSE_SIGN)
             .setDigests(KeyProperties.DIGEST_SHA256)
@@ -115,7 +116,7 @@ class ScreenLockCredentialStore(val context: Context) {
                 false
             }
         } catch (e: Exception) {
-            Log.w(TAG, "deleteKey failed for alias $alias", e)
+            Log.w(TAG, "deleteKey failed")
             false
         }
     }

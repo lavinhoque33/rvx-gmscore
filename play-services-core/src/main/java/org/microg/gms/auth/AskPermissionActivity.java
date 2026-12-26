@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth;
@@ -92,7 +94,7 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
                     try {
                         consentData = ConsentData.ADAPTER.decode(intent.getByteArrayExtra(EXTRA_CONSENT_DATA));
                     } catch (Exception e) {
-                        Log.w(TAG, "ConsentData decode failed", e);
+                        Log.w(TAG, "ConsentData decode failed");
                     }
                 }
             }
@@ -122,7 +124,7 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
         try {
             data.verify(this);
         } catch (Exception e) {
-            Log.w(TAG, "Verification failed", e);
+            Log.w(TAG, "Verification failed");
             finish();
             return;
         }
@@ -179,7 +181,7 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
                 result.putString(KEY_ANDROID_PACKAGE_NAME, data.packageName);
                 result.putBoolean(AccountManager.KEY_BOOLEAN_RESULT, true);
             } catch (IOException e) {
-                Log.w(TAG, e);
+                Log.w(TAG, "Token request failed");
             }
             final Bundle finalResult = result;
             runOnUiThread(() -> {

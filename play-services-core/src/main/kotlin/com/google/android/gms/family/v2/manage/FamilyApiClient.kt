@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.family.v2.manage
@@ -43,7 +44,7 @@ object FamilyApiClient {
             context(requestContext)
             flag(flag)
         }
-        Log.d(TAG, "getFamily request: $request")
+        Log.d(TAG, "getFamily request")
         familyGrpcClient(context, oauthToken).GetFamily().executeBlocking(request)
     }
 
@@ -72,7 +73,7 @@ object FamilyApiClient {
                 placeHolder(PlaceHolder())
             }
         }
-        Log.d(TAG, "getFamilyManagementPageContent request: $request")
+        Log.d(TAG, "getFamilyManagementPageContent request")
         familyGrpcClient(context, oauthToken).GetFamilyManagementPageContent().executeBlocking(request)
     }
 
@@ -87,7 +88,7 @@ object FamilyApiClient {
             context(requestContext)
             directAdd(directAdd)
         }
-        Log.d(TAG, "getFamilyManagementConfig request: $request")
+        Log.d(TAG, "getFamilyManagementConfig request")
         familyGrpcClient(context, oauthToken).GetFamilyManagementConfig().executeBlocking(request)
     }
 
@@ -103,7 +104,7 @@ object FamilyApiClient {
             placeHolder(PlaceHolder())
             memberId(memberId)
         }
-        Log.d(TAG, "deleteInvitation request: $request")
+        Log.d(TAG, "deleteInvitation request")
         familyGrpcClient(context, oauthToken).DeleteInvitation().executeBlocking(request)
     }
 
@@ -118,7 +119,7 @@ object FamilyApiClient {
             context(requestContext)
             memberId(memberId)
         }
-        Log.d(TAG, "deleteMember request: $request")
+        Log.d(TAG, "deleteMember request")
         familyGrpcClient(context, oauthToken).DeleteMember().executeBlocking(request)
     }
 
@@ -129,7 +130,7 @@ object FamilyApiClient {
     ): DeleteOperationResponse? = withContext(Dispatchers.IO) {
         val requestContext = buildRequestContext(appId)
         val request = DeleteOperationRequest.build { context(requestContext) }
-        Log.d(TAG, "deleteFamily request: $request")
+        Log.d(TAG, "deleteFamily request")
         familyGrpcClient(context, oauthToken).DeleteFamily().executeBlocking(request)
     }
 
@@ -150,13 +151,14 @@ object FamilyApiClient {
                 .addHeader("Content-Type", "application/x-protobuf")
                 .addHeader("User-Agent", FAMILY_RE_AUTH_PROOF_TOKENS_USER_AGENT)
                 .build()
-            val response = client.newCall(request).execute()
-            if (response.code != 200) {
-                throw RuntimeException("Invalid response code: ${response.code} body: ${response.body?.string()}")
+            client.newCall(request).execute().use { response ->
+                if (response.code != 200) {
+                    Log.d(TAG, "requestReAuthProofTokens: unexpected response code ${response.code}")
+                }
+                response.code == 200
             }
-            true
         }.onFailure {
-            Log.d(TAG, "requestReAuthProofTokens: failed ", it)
+            Log.d(TAG, "requestReAuthProofTokens: failed")
         }.getOrDefault(false)
     }
 }

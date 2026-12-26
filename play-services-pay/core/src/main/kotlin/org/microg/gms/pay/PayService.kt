@@ -1,13 +1,13 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.pay
 
 import android.content.Context
 import android.os.Parcel
-import android.util.Base64
 import android.util.Log
 import com.google.android.gms.common.Feature
 import com.google.android.gms.common.api.ApiMetadata
@@ -34,7 +34,6 @@ import org.microg.gms.common.GmsService
 import org.microg.gms.common.GooglePackagePermission
 import org.microg.gms.common.PackageUtils
 import org.microg.gms.utils.ExtendedPackageInfo
-import org.microg.gms.utils.toBase64
 import org.microg.gms.utils.warnOnTransactionIssues
 
 private const val TAG = "PayService"
@@ -126,7 +125,7 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: getValuables($request)")
+        Log.d(TAG, "Not yet implemented: getValuables()")
         callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
     }
 
@@ -135,7 +134,7 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: getValuablesFromServer($request)")
+        Log.d(TAG, "Not yet implemented: getValuablesFromServer()")
         callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
     }
 
@@ -144,7 +143,7 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: getClosedLoopCards($request)")
+        Log.d(TAG, "Not yet implemented: getClosedLoopCards()")
         callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
     }
 
@@ -153,13 +152,13 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: getClosedLoopCardsFromServer($request)")
+        Log.d(TAG, "Not yet implemented: getClosedLoopCardsFromServer()")
         callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
     }
 
     override fun registerDataChangedListener(request: DataChangeListenerRequest?, callbacks: IPayServiceCallbacks?, metadata: ApiMetadata?) {
         if (!isFirstParty) return
-        Log.d(TAG, "Not yet implemented: registerDataChangedListener($request)")
+        Log.d(TAG, "Not yet implemented: registerDataChangedListener()")
     }
 
     override fun getSortOrder(request: GetSortOrderRequest?, callbacks: IPayServiceCallbacks?, metadata: ApiMetadata?) {
@@ -167,7 +166,7 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onGetSortOrderResponse(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: getSortOrder($request)")
+        Log.d(TAG, "Not yet implemented: getSortOrder()")
         callbacks?.onGetSortOrderResponse(Status.INTERNAL_ERROR, null)
     }
 
@@ -176,7 +175,7 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: getPaymentMethods($request)")
+        Log.d(TAG, "Not yet implemented: getPaymentMethods()")
         callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
     }
 
@@ -185,12 +184,12 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: getOnboardingInfo($request)")
+        Log.d(TAG, "Not yet implemented: getOnboardingInfo()")
         callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
     }
 
     override fun getPayCapabilities(request: GetPayCapabilitiesRequest?, callbacks: IPayServiceCallbacks?, metadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: getPayCapabilities($request)")
+        Log.d(TAG, "Not yet implemented: getPayCapabilities()")
         callbacks?.onStatus(Status.INTERNAL_ERROR)
     }
 
@@ -199,7 +198,7 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: getDigitalCarKeys($request)")
+        Log.d(TAG, "Not yet implemented: getDigitalCarKeys()")
         callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
     }
 
@@ -208,7 +207,7 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: getWalletBulletins($request)")
+        Log.d(TAG, "Not yet implemented: getWalletBulletins()")
         callbacks?.onProtoSafeParcelable(Status.INTERNAL_ERROR, null)
     }
 
@@ -217,7 +216,7 @@ class PayServiceImpl(private val context: Context, private val packageName: Stri
             callbacks?.onByteArray(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "Not yet implemented: performIdCard(${request?.toBase64(Base64.NO_WRAP)})")
+        Log.d(TAG, "Not yet implemented: performIdCard")
         callbacks?.onByteArray(Status.INTERNAL_ERROR, null)
     }
 

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.folsom.ui
@@ -23,6 +24,7 @@ import org.microg.gms.auth.AuthManager
 import org.microg.gms.auth.folsom.SECURITY_WEB_BASE_URL
 import org.microg.gms.auth.folsom.buildKeyDeliveryInfo
 import org.microg.gms.common.Constants.GMS_PACKAGE_NAME
+import org.microg.gms.common.QuietWebChromeClient
 import org.microg.gms.profile.Build.VERSION.SDK_INT
 import java.net.URLEncoder
 import java.util.Locale
@@ -35,6 +37,7 @@ class FolsomWebViewHelper(
     private val accountName: String
 ) {
     fun prepareWebViewSettings() {
+        webView.webChromeClient = QuietWebChromeClient()
         webView.settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false
@@ -52,7 +55,7 @@ class FolsomWebViewHelper(
     ) {
         webView.webViewClient = object : WebViewClientCompat() {
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceErrorCompat) {
-                Log.w(TAG, "Error loading: ${error.description}")
+                Log.w(TAG, "Error loading web resource")
             }
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
@@ -66,7 +69,7 @@ class FolsomWebViewHelper(
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                Log.d(TAG, "Navigating to $url")
+                Log.d(TAG, "Handling navigation")
                 return url.toUri().host?.endsWith("google.com") != true
             }
         }

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.vending.billing
@@ -57,7 +58,7 @@ fun resultBundle(@BillingResponseCode code: Int, msg: String?, data: Bundle = Bu
         "DEBUG_MESSAGE" to msg
     )
     res.putAll(data)
-    Log.d(TAG, "Result: $res")
+    Log.d(TAG, "Result code: $code")
     return res
 }
 

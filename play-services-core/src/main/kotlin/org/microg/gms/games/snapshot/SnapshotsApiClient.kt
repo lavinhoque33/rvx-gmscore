@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games.snapshot
@@ -64,7 +65,7 @@ object SnapshotsApiClient {
         requestQueue.add(object : Request<String>(Method.PUT, url, null) {
 
             override fun deliverResponse(response: String) {
-                Log.d(TAG, "deliverResponse: $response")
+                Log.d(TAG, "uploadDataByUrl: response received")
                 continuation.resume(response)
             }
 
@@ -84,7 +85,7 @@ object SnapshotsApiClient {
                     val json = JSONObject(response.data.toString(Charsets.UTF_8))
                     result = json.getString("resourceId")
                 } catch (e: Exception) {
-                    Log.w(TAG, "parseNetworkResponse: ", e)
+                    Log.w(TAG, "uploadDataByUrl: invalid response")
                 }
                 return Response.success(result, HttpHeaderParser.parseCacheHeaders(response))
             }
@@ -109,7 +110,7 @@ object SnapshotsApiClient {
             }
 
             override fun deliverResponse(response: ByteArray) {
-                Log.d(TAG, "deliverResponse: $response")
+                Log.d(TAG, "getDataFromDrive: response received")
                 continuation.resume(response)
             }
 
@@ -137,7 +138,7 @@ object SnapshotsApiClient {
             }
 
             override fun deliverResponse(response: String?) {
-                Log.d(TAG, "deliverResponse: $response")
+                Log.d(TAG, "getRealUploadUrl: upload url available=${response != null}")
                 continuation.resume(response?:"")
             }
 

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.deviceinfo
@@ -236,7 +237,6 @@ fun createDeviceEnvInfo(
 ): DeviceEnvInfo? {
     return try {
         val packageInfo = context.packageManager.getPackageInfo(Constants.VENDING_PACKAGE_NAME, 0)
-        Log.d(TAG, "createDeviceEnvInfo: pkg=${packageInfo.packageName} ver=${packageInfo.versionName}/${packageInfo.versionCode}")
         DeviceEnvInfo(
             gpVersionCode = gpVersionCode,
             gpVersionName = gpVersionName,
@@ -279,7 +279,7 @@ fun createDeviceEnvInfo(
             screenBrightness = getScreenBrightness(context),
         )
     } catch (e: Exception) {
-        Log.w(TAG, "createDeviceEnvInfo", e)
+        Log.w(TAG, "Device environment unavailable")
         null
     }
 }

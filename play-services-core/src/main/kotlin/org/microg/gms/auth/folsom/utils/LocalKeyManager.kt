@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.folsom.utils
@@ -87,7 +88,10 @@ class LocalKeyManager(private val context: Context) {
                 .withMasterKeyUri(TINK_MASTER_KEY_URI)
                 .build()
                 .keysetHandle.getPrimitive(Aead::class.java)
-        }.getOrElse { Log.e(TAG, "Failed to initialize AEAD", it); throw TinkEncryptionException("Failed to initialize", it) }
+        }.getOrElse {
+            Log.e(TAG, "Failed to initialize AEAD")
+            throw TinkEncryptionException("Failed to initialize", it)
+        }
     }
 
     private val fallbackAead: Aead? by lazy {
@@ -99,12 +103,12 @@ class LocalKeyManager(private val context: Context) {
                 keysetFile.parentFile?.mkdirs()
                 CleartextKeysetHandle.write(h, JsonKeysetWriter.withFile(keysetFile))
             }).getPrimitive(Aead::class.java)
-        }.onFailure { Log.e(TAG, "Failed to initialize fallback AEAD", it) }.getOrNull()
+        }.onFailure { Log.e(TAG, "Failed to initialize fallback AEAD") }.getOrNull()
     }
 
     private fun obtainAead(): Aead = runCatching { aead }
         .getOrElse {
-            Log.w(TAG, "Primary AEAD unavailable, using fallback", it)
+            Log.w(TAG, "Primary AEAD unavailable, using fallback")
             fallbackAead ?: throw TinkEncryptionException("No AEAD available")
         }
 
@@ -112,14 +116,14 @@ class LocalKeyManager(private val context: Context) {
         val currentModifiedTime = if (storeFile.exists()) storeFile.lastModified() else 0L
         if (cachedStore != null && currentModifiedTime == lastFileModifiedTime) return@synchronized cachedStore!!
         val store = runCatching { FolsomKeyStore.ADAPTER.decode(storeFile.readBytes()) }
-            .getOrElse { Log.e(TAG, "Failed to read store file, creating new one", it); FolsomKeyStore() }
+            .getOrElse { Log.e(TAG, "Failed to read store file, creating new one"); FolsomKeyStore() }
             .takeIf { storeFile.exists() } ?: FolsomKeyStore()
         cachedStore = store; lastFileModifiedTime = currentModifiedTime; store
     }
 
     private fun writeStore(store: FolsomKeyStore) = synchronized(storeLock) {
         runCatching { storeFile.parentFile?.mkdirs(); storeFile.writeBytes(store.encode()); cachedStore = store }
-            .onFailure { Log.e(TAG, "Failed to write store file", it) }
+            .onFailure { Log.e(TAG, "Failed to write store file") }
             .getOrElse { throw IOException("Failed to write store", it) }
     }
 
@@ -207,7 +211,7 @@ class LocalKeyManager(private val context: Context) {
 
     private fun hasValidKeys(accountName: String, domainId: String): Boolean = runCatching {
         getKeysForDomain(accountName, domainId).let { it.isNotEmpty() && it.any { (it.keyVersion ?: 0) != 0 } }
-    }.getOrElse { Log.e(TAG, "Error checking hasValidKeys", it); false }
+    }.getOrElse { Log.e(TAG, "Error checking hasValidKeys"); false }
 
     fun setDomainStatus(accountName: String, domainId: String, status: DomainStatus) {
         val obfuscatedId = obfuscateAccountName(accountName)
@@ -240,12 +244,12 @@ class LocalKeyManager(private val context: Context) {
         }
     }
 
-    fun saveKeysForDomain(accountName: String, domainId: String, keys: List<Keys>, callerPackage: String? = null) {
+    fun saveKeysForDomain(accountName: String, domainId: String, keys: List<Keys>) {
         val obfuscatedId = obfuscateAccountName(accountName)
         val keysToSave = keys.takeLast(MAX_KEYS_PER_DOMAIN).also {
             if (keys.size > MAX_KEYS_PER_DOMAIN) Log.w(TAG, "Truncating keys from ${keys.size} to $MAX_KEYS_PER_DOMAIN")
         }
-        Log.d(TAG, "saveKeysForDomain: domainId=$domainId, keyCount=${keysToSave.size}, caller=$callerPackage")
+        Log.d(TAG, "saveKeysForDomain: keyCount=${keysToSave.size}")
         updateStore { store ->
             val account = store.findAccount(obfuscatedId) ?: AccountData()
             val domain = account.findDomain(domainId) ?: DomainData()

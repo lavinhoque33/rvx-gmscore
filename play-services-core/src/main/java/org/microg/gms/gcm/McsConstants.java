@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -43,5 +45,4 @@ public final class McsConstants {
     public static String ACTION_HEARTBEAT = "org.microg.gms.gcm.mcs.HEARTBEAT";
     public static String ACTION_SEND = "org.microg.gms.gcm.mcs.SEND";
     public static String ACTION_ACK = "org.microg.gms.gcm.mcs.ACK";
-    public static String EXTRA_REASON = "org.microg.gms.gcm.mcs.REASON";
 }

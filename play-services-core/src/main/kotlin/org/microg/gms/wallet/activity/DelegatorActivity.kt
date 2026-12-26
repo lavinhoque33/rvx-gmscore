@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.wallet.activity
@@ -79,14 +80,14 @@ class DelegatorActivity : ComponentActivity() {
         val encryptedParams = intent.getByteArrayExtra(EXTRA_BENDER3_ENCRYPTED_PARAMS)
         val unencryptedParams = intent.getByteArrayExtra(EXTRA_BENDER3_UNENCRYPTED_PARAMS)
 
-        Log.d(TAG, "o2ActionToken: ${o2ActionToken?.size ?: "null"} bytes")
+        Log.d(TAG, "o2ActionToken present: ${o2ActionToken != null}")
 
         if (o2ActionToken != null) {
             val encryptedData = try {
                 val wrapper = IapResponseWrapper.ADAPTER.decode(o2ActionToken)
                 wrapper.encryptedData?.toByteArray()
             } catch (e: Exception) {
-                Log.w(TAG, "unable to decode o2ActionToken", e)
+                Log.w(TAG, "unable to decode o2ActionToken")
                 null
             }
 
@@ -220,7 +221,7 @@ class DelegatorActivity : ComponentActivity() {
             try {
                 paymentController.startPaymentFlow(buyFlowConfig, encryptedParams, unencryptedParams)
             } catch (e: Exception) {
-                paymentContext.updateState(Error("Payment flow failed: ${e.message}", e))
+                paymentContext.updateState(Error("Payment flow failed", e))
             }
         }
     }

@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.vending.installer
@@ -162,7 +163,7 @@ class AppInstallActivity : AppCompatActivity() {
                         }
                     }
                     if (signatureResult.isFailure) {
-                        Log.w(TAG, "Failed to enable fake signature for $installPackageName", signatureResult.exceptionOrNull())
+                        Log.w(TAG, "Failed to enable fake signature")
                         onResult(RESULT_CANCELED, "Package installed, but failed to update fake signature policy", installPackageName)
                         return@launch
                     }

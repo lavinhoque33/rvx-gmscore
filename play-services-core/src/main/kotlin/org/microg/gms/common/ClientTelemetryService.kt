@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.common
@@ -34,7 +35,7 @@ class ClientTelemetryService : BaseService(TAG, GmsService.CLIENT_TELEMETRY) {
 class ClientTelemetryServiceImpl(override val lifecycle: Lifecycle) : IClientTelemetryService.Stub(), LifecycleOwner {
 
     override fun log(data: TelemetryData?) {
-        Log.d(TAG, "log: $data")
+        Log.d(TAG, "Client telemetry received")
     }
 
 }

@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.common
@@ -28,12 +29,11 @@ class PackageIntentOpWorker(
 
     override suspend fun doWork(): Result {
         val packageName = inputData.getString(PACKAGE_NAME) ?: return Result.failure()
-        Log.d(TAG, "doWork: $packageName clearing.")
 
         clearGcmData(packageName)
         clearAuthInfo(packageName)
 
-        Log.d(TAG, "doWork: $packageName cleared.")
+        Log.d(TAG, "Cleared client registration and account state")
         return Result.success()
     }
 
@@ -60,7 +60,6 @@ class PackageIntentOpWorker(
         val authAccount = SignInConfigurationService.getDefaultAccount(appContext, packageName)
         if (authOptions.isNotEmpty() && authAccount != null) {
             authOptions.forEach {
-                Log.d(TAG, "$packageName:clear authAccount: ${authAccount.name} authOption:($it)")
                 performSignOut(appContext, packageName, it, authAccount)
             }
         }

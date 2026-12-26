@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.recaptcha.modac.storage
@@ -30,7 +31,7 @@ internal object ModacSignerCrypto {
         val cipherBytes = try {
             Base64.decode(payload, BASE64_FLAGS)
         } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "Credential cache Base64 decode failed", e)
+            Log.w(TAG, "Credential cache Base64 decode failed")
             cache.delete(key)
             return null
         }
@@ -73,7 +74,7 @@ internal object ModacSignerCrypto {
             )
             cipher.doFinal(cipherBytes, GCM_IV_BYTES, cipherBytes.size - GCM_IV_BYTES)
         } catch (e: Exception) {
-            Log.w(TAG, "Credential cache AES/GCM decrypt failed", e)
+            Log.w(TAG, "Credential cache AES/GCM decrypt failed")
             null
         }
 
@@ -83,7 +84,7 @@ internal object ModacSignerCrypto {
             val cipherBytes = cipher.doFinal(plainBytes)
             Base64.encodeToString(cipher.iv + cipherBytes, BASE64_FLAGS or Base64.NO_WRAP)
         } catch (e: Exception) {
-            Log.w(TAG, "Credential cache AES/GCM encrypt failed", e)
+            Log.w(TAG, "Credential cache AES/GCM encrypt failed")
             null
         }
     }

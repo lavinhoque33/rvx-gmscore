@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.measurement
@@ -26,69 +27,69 @@ class MeasurementService : BaseService(TAG, GmsService.MEASUREMENT) {
 
 class MeasurementServiceImpl : IMeasurementService.Stub() {
     override fun sendEvent(event: EventParcel, app: AppMetadata) {
-        Log.d(TAG, "sendEvent($event) for $app")
+        Log.d(TAG, "sendEvent")
     }
 
     override fun sendUserProperty(attribute: UserAttributeParcel?, app: AppMetadata) {
-        Log.d(TAG, "sendUserProperty($attribute) for $app")
+        Log.d(TAG, "sendUserProperty")
     }
 
     override fun sendAppLaunch(app: AppMetadata?) {
-        Log.d(TAG, "sendAppLaunch() for $app")
+        Log.d(TAG, "sendAppLaunch")
     }
 
     override fun sendMeasurementEnabled(app: AppMetadata) {
-        Log.d(TAG, "sendMeasurementEnabled() for $app")
+        Log.d(TAG, "sendMeasurementEnabled")
     }
 
     override fun getAllUserProperties(app: AppMetadata?, includeInternal: Boolean): List<UserAttributeParcel> {
-        Log.d(TAG, "getAllUserProperties($includeInternal) for $app")
+        Log.d(TAG, "getAllUserProperties")
         return emptyList()
     }
 
     override fun sendCurrentScreen(id: Long, name: String?, referrer: String?, packageName: String?) {
-        Log.d(TAG, "sendCurrentScreen($id, $name, $referrer, $packageName)")
+        Log.d(TAG, "sendCurrentScreen")
     }
 
     override fun getAppInstanceId(app: AppMetadata): String? {
-        Log.d(TAG, "getAppInstanceId() for $app")
+        Log.d(TAG, "getAppInstanceId")
         return app.ephemeralAppInstanceId ?: app.firebaseInstanceId
     }
 
     override fun sendConditionalUserProperty(property: ConditionalUserPropertyParcel, app: AppMetadata) {
-        Log.d(TAG, "sendConditionalUserProperty($property) for $app")
+        Log.d(TAG, "sendConditionalUserProperty")
     }
 
     override fun getUserProperties(origin: String?, propertyNamePrefix: String?, includeInternal: Boolean, app: AppMetadata?): List<UserAttributeParcel> {
-        Log.d(TAG, "getUserProperties($origin, $propertyNamePrefix, $includeInternal) for $app")
+        Log.d(TAG, "getUserProperties")
         return emptyList()
     }
 
     override fun getUserPropertiesAs(packageName: String?, origin: String?, propertyNamePrefix: String?, includeInternal: Boolean): List<UserAttributeParcel> {
-        Log.d(TAG, "getUserPropertiesAs($packageName, $origin, $propertyNamePrefix, $includeInternal)")
+        Log.d(TAG, "getUserPropertiesAs")
         return emptyList()
     }
 
     override fun getConditionalUserProperties(origin: String?, propertyNamePrefix: String?, app: AppMetadata?): List<ConditionalUserPropertyParcel> {
-        Log.d(TAG, "getConditionalUserProperties($origin, $propertyNamePrefix) for $app")
+        Log.d(TAG, "getConditionalUserProperties")
         return emptyList()
     }
 
     override fun getConditionalUserPropertiesAs(packageName: String?, origin: String?, propertyNamePrefix: String?): List<ConditionalUserPropertyParcel> {
-        Log.d(TAG, "getConditionalUserPropertiesAs($packageName, $origin, $propertyNamePrefix)")
+        Log.d(TAG, "getConditionalUserPropertiesAs")
         return emptyList()
     }
 
     override fun reset(app: AppMetadata) {
-        Log.d(TAG, "reset() for $app")
+        Log.d(TAG, "reset")
     }
 
     override fun sendDefaultEventParameters(params: Bundle, app: AppMetadata) {
-        Log.d(TAG, "sendDefaultEventParameters($params) for $app")
+        Log.d(TAG, "sendDefaultEventParameters")
     }
 
     override fun sendConsentSettings(app: AppMetadata) {
-        Log.d(TAG, "sendConsentSettings() for $app")
+        Log.d(TAG, "sendConsentSettings")
     }
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean = warnOnTransactionIssues(code, reply, flags, TAG) { super.onTransact(code, data, reply, flags) }

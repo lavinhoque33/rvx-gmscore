@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games.snapshot
@@ -86,7 +87,7 @@ class SnapshotsDataClient(val context: Context) {
 
             //Get data upload link
             val ret = prepareSnapshotRevision(oauthToken, createPrepareSnapshotRevisionRequest(change, snapshotTitle!!))
-            Log.d(TAG, "commitSnapshot ret: $ret")
+            Log.d(TAG, "commitSnapshot: revision prepared=${ret != null}")
             if (ret != null && ret.uploadLinkInfos.isNotEmpty()) {
                 val imageUploadTempUrl = ret.uploadLinkInfos.firstOrNull { it.id == SNAPSHOT_UPLOAD_LINK_IMAGE }?.url
 
@@ -220,7 +221,7 @@ class SnapshotsDataClient(val context: Context) {
     }
 
     private suspend fun uploadSnapshotData(contents: Contents, oauthToken: String, snapshotDataUploadUrl: String): String? {
-        Log.d(TAG, "uploadSnapshotData: $snapshotDataUploadUrl")
+        Log.d(TAG, "uploadSnapshotData")
         val readInputStreamFully: ByteArray
         val fileInputStream = contents.inputStream
         val bufferedInputStream = BufferedInputStream(fileInputStream)
@@ -232,13 +233,13 @@ class SnapshotsDataClient(val context: Context) {
             snapshotDataResourceId = uploadDataByUrl(oauthToken, snapshotDataUploadUrl, readInputStreamFully).getOrNull()
             fileInputStream.close()
         } catch (e: IOException) {
-            Log.w("SnapshotContentsEntity", "Failed to read snapshot data", e)
+            Log.w("SnapshotContentsEntity", "Failed to read snapshot data")
         }
         return snapshotDataResourceId
     }
 
     private suspend fun uploadSnapshotImage(bitmap: Bitmap, maxCoverImageSize: Int, oauthToken: String, imageUploadUrl: String): Triple<Int, Int, String?> {
-        Log.d(TAG, "uploadSnapshotImage imageUploadUrl: $imageUploadUrl")
+        Log.d(TAG, "uploadSnapshotImage")
         var snapshotBitmap = bitmap
         val bitmapSize = BitmapUtils.getBitmapSize(snapshotBitmap)
         if (bitmapSize > maxCoverImageSize) {

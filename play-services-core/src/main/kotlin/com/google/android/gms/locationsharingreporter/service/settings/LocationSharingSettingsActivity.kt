@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package com.google.android.gms.locationsharingreporter.service.settings
 
@@ -61,7 +62,6 @@ class LocationSharingSettingsActivity : AppCompatActivity() {
         }
 
         val accountName = intent.getStringExtra("account_name")
-        Log.d(TAG, "account name: $accountName")
         if (accountName.isNullOrEmpty()) {
             Log.w(TAG, "Missing account name")
             finish()
@@ -92,7 +92,7 @@ class LocationSharingSettingsActivity : AppCompatActivity() {
                 val readSharesResponse = requestReadShares(this@LocationSharingSettingsActivity, currentAccount!!)
                 readSharesResponseDetail(readSharesResponse, this@LocationSharingSettingsActivity, currentAccount)
             }
-            Log.d(TAG, "readSharesResponse: $reportingRequestStore")
+            Log.d(TAG, "Location sharing state loaded")
             updateUI(reportingRequestStore, currentAccount!!)
             locationSharingLayout.visibility = View.VISIBLE
             progressBar.visibility = View.INVISIBLE

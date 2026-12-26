@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.phenotype
@@ -184,17 +185,17 @@ private val CONFIGURATION_OPTIONS = mapOf(
 
 class PhenotypeServiceImpl(val packageName: String?) : IPhenotypeService.Stub() {
     override fun register(callbacks: IPhenotypeCallbacks, packageName: String?, version: Int, p3: Array<out String>?, p4: ByteArray?) {
-        Log.d(TAG, "register($packageName, $version, $p3, $p4)")
+        Log.d(TAG, "register")
         callbacks.onRegistered(if (version != 0) Status.SUCCESS else Status.CANCELED)
     }
 
     override fun weakRegister(callbacks: IPhenotypeCallbacks, packageName: String?, version: Int, p3: Array<out String>?, p4: IntArray?, p5: ByteArray?) {
-        Log.d(TAG, "weakRegister($packageName, $version, $p3, $p4, $p5)")
+        Log.d(TAG, "weakRegister")
         callbacks.onWeakRegistered(Status.SUCCESS)
     }
 
     override fun unregister(callbacks: IPhenotypeCallbacks, packageName: String?) {
-        Log.d(TAG, "unregister($packageName)")
+        Log.d(TAG, "unregister")
         callbacks.onUnregistered(Status.SUCCESS)
     }
 
@@ -203,7 +204,7 @@ class PhenotypeServiceImpl(val packageName: String?) : IPhenotypeService.Stub() 
     }
 
     override fun commitToConfiguration(callbacks: IPhenotypeCallbacks, snapshotToken: String?) {
-        Log.d(TAG, "commitToConfiguration($snapshotToken)")
+        Log.d(TAG, "commitToConfiguration")
         callbacks.onCommitedToConfiguration(Status.SUCCESS)
     }
 
@@ -217,22 +218,22 @@ class PhenotypeServiceImpl(val packageName: String?) : IPhenotypeService.Stub() 
     }
 
     override fun setDogfoodsToken(callbacks: IPhenotypeCallbacks, p1: ByteArray?) {
-        Log.d(TAG, "setDogfoodsToken($p1)")
+        Log.d(TAG, "setDogfoodsToken")
         callbacks.onDogfoodsTokenSet(Status.SUCCESS)
     }
 
     override fun getFlag(callbacks: IPhenotypeCallbacks, packageName: String?, name: String?, type: Int) {
-        Log.d(TAG, "getFlag($packageName, $name, $type)")
+        Log.d(TAG, "getFlag")
         callbacks.onFlag(Status.SUCCESS, null)
     }
 
     override fun getCommitedConfiguration(callbacks: IPhenotypeCallbacks, packageName: String?) {
-        Log.d(TAG, "getCommitedConfiguration($packageName)")
+        Log.d(TAG, "getCommitedConfiguration")
         callbacks.onCommittedConfiguration(Status.SUCCESS, configurationsResult())
     }
 
     override fun getConfigurationSnapshotWithToken(callbacks: IPhenotypeCallbacks, packageName: String?, user: String?, p3: String?) {
-        Log.d(TAG, "getConfigurationSnapshotWithToken($packageName, $user, $p3)")
+        Log.d(TAG, "getConfigurationSnapshotWithToken")
         if (packageName in CONFIGURATION_OPTIONS.keys) {
             callbacks.onConfiguration(Status.SUCCESS, configurationsResult(arrayOf(Configuration().apply {
                 id = 0
@@ -245,42 +246,42 @@ class PhenotypeServiceImpl(val packageName: String?) : IPhenotypeService.Stub() 
     }
 
     override fun syncAfterOperation(callbacks: IPhenotypeCallbacks, packageName: String?, version: Long) {
-        Log.d(TAG, "syncAfterOperation($packageName, $version)")
+        Log.d(TAG, "syncAfterOperation")
         callbacks.onSyncFinished(Status.SUCCESS, version)
     }
 
     override fun registerSync(callbacks: IPhenotypeCallbacks, packageName: String?, version: Int, p3: Array<out String>?, p4: ByteArray?, p5: String?, p6: String?) {
-        Log.d(TAG, "registerSync($packageName, $version, $p3, $p4, $p5, $p6)")
+        Log.d(TAG, "registerSync")
         callbacks.onConfiguration(Status.SUCCESS, configurationsResult())
     }
 
     override fun setFlagOverrides(callbacks: IPhenotypeCallbacks, packageName: String?, user: String?, flagName: String?, flagType: Int, flagDataType: Int, flagValue: String?) {
-        Log.d(TAG, "setFlagOverrides($packageName, $user, $flagName, $flagDataType, $flagType, $flagDataType, $flagValue)")
+        Log.d(TAG, "setFlagOverrides")
         callbacks.onFlagOverridesSet(Status.SUCCESS)
     }
 
     override fun deleteFlagOverrides(callbacks: IPhenotypeCallbacks, packageName: String?, user: String?, flagName: String?) {
-        Log.d(TAG, "deleteFlagOverrides($packageName, $user, $flagName)")
+        Log.d(TAG, "deleteFlagOverrides")
         callbacks.onFlagOverrides(Status.SUCCESS, FlagOverrides())
     }
 
     override fun listFlagOverrides(callbacks: IPhenotypeCallbacks, packageName: String?, user: String?, flagName: String?) {
-        Log.d(TAG, "listFlagOverrides($packageName, $user, $flagName)")
+        Log.d(TAG, "listFlagOverrides")
         callbacks.onFlagOverrides(Status.SUCCESS, FlagOverrides())
     }
 
     override fun clearFlagOverrides(callbacks: IPhenotypeCallbacks, packageName: String?, user: String?) {
-        Log.d(TAG, "clearFlagOverrides($packageName, $user)")
+        Log.d(TAG, "clearFlagOverrides")
         callbacks.onFlagOverridesSet(Status.SUCCESS)
     }
 
     override fun bulkRegister(callbacks: IPhenotypeCallbacks, infos: Array<out RegistrationInfo>?) {
-        Log.d(TAG, "bulkRegister($infos)")
+        Log.d(TAG, "bulkRegister")
         callbacks.onRegistered(Status.SUCCESS)
     }
 
     override fun setAppSpecificProperties(callbacks: IPhenotypeCallbacks, packageName: String?, p2: ByteArray?) {
-        Log.d(TAG, "setAppSpecificProperties($packageName, $p2)")
+        Log.d(TAG, "setAppSpecificProperties")
         callbacks.onAppSpecificPropertiesSet(Status.SUCCESS)
     }
 
@@ -290,7 +291,7 @@ class PhenotypeServiceImpl(val packageName: String?) : IPhenotypeService.Stub() 
     }
 
     override fun getExperimentTokensForLogging(callbacks: IPhenotypeCallbacks, packageName: String?, user: String?, p3: String?, clientPackageName: String?) {
-        Log.d(TAG, "getExperimentTokens($packageName, $user, $p3, $clientPackageName)")
+        Log.d(TAG, "getExperimentTokens")
         callbacks.onExperimentTokens(Status.SUCCESS, ExperimentTokens().apply {
             field2 = ""
         })

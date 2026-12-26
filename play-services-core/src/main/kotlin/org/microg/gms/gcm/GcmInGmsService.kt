@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm
@@ -63,13 +64,13 @@ class GcmInGmsService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent != null) {
             ForegroundServiceContext.completeForegroundService(this, intent, TAG)
-            Log.d(TAG, "onStartCommand: $intent")
+            Log.d(TAG, "onStartCommand")
             lifecycleScope.launchWhenStarted {
                 if (checkGcmStatus()) {
                     handleIntent(intent)
                 } else {
                     val intent = Intent(ACTION_GCM_RECONNECT).apply {
-                        setPackage(Constants.GMS_PACKAGE_NAME)
+                        setPackage(BuildConfig.APPLICATION_ID)
                     }
                     sendBroadcast(intent)
                 }
@@ -92,16 +93,15 @@ class GcmInGmsService : LifecycleService() {
         if (checkGmsGcmStatus()) {
             Log.d(TAG, "handleIntent: checkGmsGcmStatus -> reset")
             runCatching { registerGcmInGms(this, intent) }.onFailure {
-                Log.w(TAG, "handleIntent: registerGcmInGms error", it)
+                Log.w(TAG, "handleIntent: registerGcmInGms error")
             }
             return
         }
-        Log.d(TAG, "handleIntent: action: $action")
         when (action) {
             GcmConstants.ACTION_C2DM_RECEIVE -> {
                 Log.d(TAG, "start handle gcm message")
                 val callerIntent = Intent(ACTION_GCM_MESSAGE_RECEIVE)
-                callerIntent.setPackage(Constants.GMS_PACKAGE_NAME)
+                callerIntent.setPackage(BuildConfig.APPLICATION_ID)
                 callerIntent.putExtras(intent)
                 sendOrderedBroadcast(callerIntent, null)
             }
@@ -111,7 +111,7 @@ class GcmInGmsService : LifecycleService() {
             }
             ACTION_GCM_REGISTER_ACCOUNT -> {
                 val accountName = intent.getStringExtra(KEY_GCM_REGISTER_ACCOUNT_NAME) ?: return
-                Log.d(TAG, "GCM groups update account name: $accountName")
+                Log.d(TAG, "GCM groups update for single account")
                 val account = accountManager?.getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)?.find { it.name == accountName } ?: return
                 updateLocalAccountGroups(account)
             }
@@ -119,7 +119,7 @@ class GcmInGmsService : LifecycleService() {
     }
 
     private suspend fun updateGroupsWithAccount(account: Account, regId: String) {
-        Log.d(TAG, "updateGroupsWithAccount: account: ${account.name}")
+        Log.d(TAG, "updateGroupsWithAccount: start")
         val authManager = AuthManager(this, account.name, Constants.GMS_PACKAGE_NAME, GMS_GCM_OAUTH_SERVICE).apply {
             setItCaveatTypes("2")
         }
@@ -132,23 +132,23 @@ class GcmInGmsService : LifecycleService() {
             putString(GcmConstants.EXTRA_SEND_FROM, GCM_GROUP_SENDER)
             putString(GcmConstants.EXTRA_MESSAGE_ID, "${System.currentTimeMillis() / 1000}-0")
         }
-        Log.d(TAG, "updateGroupsWithAccount extras: $extras")
+        Log.d(TAG, "updateGroupsWithAccount: sending group update")
         val intent = Intent(GcmConstants.ACTION_GCM_SEND).apply {
-            setPackage(Constants.GMS_PACKAGE_NAME)
+            setPackage(BuildConfig.APPLICATION_ID)
             putExtras(extras)
-            putExtra(GcmConstants.EXTRA_APP, Intent().apply { setPackage(Constants.GMS_PACKAGE_NAME) }.let { PendingIntentCompat.getBroadcast(this@GcmInGmsService, 0, it, 0, false) })
+            putExtra(GcmConstants.EXTRA_APP, Intent().apply { setPackage(BuildConfig.APPLICATION_ID) }.let { PendingIntentCompat.getBroadcast(this@GcmInGmsService, 0, it, 0, false) })
         }.also {
             it.putExtra(GcmConstants.EXTRA_MESSENGER, Messenger(object : Handler(Looper.getMainLooper()) {
                 override fun handleMessage(msg: Message) {
                     if (Binder.getCallingUid() == Process.myUid()) {
                         val history = sp?.getString(KEY_GCM_REG_ACCOUNT_LIST, "")
                         if (history?.contains(account.name) == true) {
-                            Log.d(TAG, "updateGroupsWithAccount handleMessage history<$history> contains: ${account.name}")
+                            Log.d(TAG, "updateGroupsWithAccount handleMessage: account already recorded")
                             return
                         }
                         val saveStr = if (history.isNullOrEmpty()) account.name else "${account.name}/$history"
                         sp?.edit()?.putString(KEY_GCM_REG_ACCOUNT_LIST, saveStr)?.apply()
-                        Log.d(TAG, "updateGroupsWithAccount handleMessage save: $saveStr")
+                        Log.d(TAG, "updateGroupsWithAccount handleMessage: account recorded")
                     }
                 }
             }))
@@ -157,7 +157,7 @@ class GcmInGmsService : LifecycleService() {
     }
 
     private suspend fun updateLocalAccountGroups(account: Account? = null) {
-        Log.d(TAG, "GMS $GMS_GCM_REGISTER_SENDER already registered, start updateLocalAccount")
+        Log.d(TAG, "GMS already registered, start updateLocalAccount")
         val regId = sp?.getString(KEY_GCM_REG_ID, null) ?: return
         val accounts = chimeGmsRegistrationHelper.handleRegistration(regId)
         if (accounts.isNotEmpty()) {
@@ -168,19 +168,18 @@ class GcmInGmsService : LifecycleService() {
         val localGoogleAccounts = accountManager?.getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE) ?: return
         val accountList = sp?.getString(KEY_GCM_REG_ACCOUNT_LIST, null)
         if (account != null && accountList?.contains(account.name) != true) {
-            Log.d(TAG, "updateLocalAccountGroups: single account: ${account.name}")
+            Log.d(TAG, "updateLocalAccountGroups: single account")
             updateGroupsWithAccount(account, regId)
             return
         }
-        Log.d(TAG, "updateLocalAccountGroups: registrationAccountList: $accountList")
         val needRegisterAccounts = if (accountList == null) localGoogleAccounts.toList() else localGoogleAccounts.filter { !accountList.contains(it.name) }
-        Log.d(TAG, "updateLocalAccountGroups: needRegisterAccounts: ${needRegisterAccounts.joinToString("|") { it.name }}")
+        Log.d(TAG, "updateLocalAccountGroups: accounts to register: ${needRegisterAccounts.size}")
         if (needRegisterAccounts.isEmpty()) return
         needRegisterAccounts.forEach { updateGroupsWithAccount(it, regId) }
     }
 
     private suspend fun registerGcmInGms(context: Context, intent: Intent) {
-        Log.i(TAG, "Registering GMS $GMS_GCM_REGISTER_SENDER")
+        Log.i(TAG, "Registering GMS")
         val regId = withContext(Dispatchers.IO) {
             val request = RegisterRequest().build(context)
                 .checkin(LastCheckinInfo.read(context))
@@ -195,7 +194,6 @@ class GcmInGmsService : LifecycleService() {
             ensureAppRegistrationAllowed(context, gcmDatabase, request.app)
             completeRegisterRequest(context, gcmDatabase, request).getString(GcmConstants.EXTRA_REGISTRATION_ID)
         }
-        Log.d(TAG, "GCM IN GMS regId: $regId")
         if (regId == null) {
             Log.w(TAG, "registerGcmInGms reg id is null")
             return
@@ -210,9 +208,9 @@ class GcmInGmsService : LifecycleService() {
         if (sharedPreferencesEditor?.commit() == false) {
             Log.d(TAG, "Failed to write GMS registration")
         } else {
-            Log.d(TAG, "registerGcmInGms: sendBroadcast: ${intent.action}")
+            Log.d(TAG, "registerGcmInGms: registration stored, resending trigger")
             Intent(intent.action).apply {
-                setPackage(Constants.GMS_PACKAGE_NAME)
+                setPackage(BuildConfig.APPLICATION_ID)
                 putExtras(intent)
             }.let { sendBroadcast(it) }
         }
@@ -236,7 +234,7 @@ class GcmRegistrationReceiver : WakefulBroadcastReceiver() {
             Log.d(TAG, "GcmRegistrationReceiver onReceive: <Two-Step> Switch not allowed & <Find-Device> Switch not allowed")
             return
         }
-        Log.d(TAG, "GcmRegistrationReceiver onReceive: action: ${intent.action}")
+        Log.d(TAG, "GcmRegistrationReceiver onReceive: starting service")
         val callIntent = Intent(context, GcmInGmsService::class.java)
         callIntent.action = intent.action
         if (ACTION_GCM_REGISTER_ACCOUNT == intent.action || GcmConstants.ACTION_C2DM_RECEIVE == intent.action) {

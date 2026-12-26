@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.ui
@@ -201,7 +202,7 @@ class QrCodeFragment : Fragment(), TransportHandlerCallback {
                     val deniedPermissions = permissions.filterIndexed { index, _ ->
                         grantResults.getOrNull(index) != PackageManager.PERMISSION_GRANTED
                     }
-                    Log.w(TAG, "Bluetooth permissions denied: $deniedPermissions")
+                    Log.w(TAG, "Bluetooth permissions denied")
 
                     val permanentlyDenied = deniedPermissions.any { permission ->
                         !ActivityCompat.shouldShowRequestPermissionRationale(
@@ -233,7 +234,7 @@ class QrCodeFragment : Fragment(), TransportHandlerCallback {
                     }
                     startActivity(intent)
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed to open app settings", e)
+                    Log.e(TAG, "Failed to open app settings")
                     Toast.makeText(
                         requireContext(), getString(R.string.fido_ble_open_settings_failed), Toast.LENGTH_LONG
                     ).show()

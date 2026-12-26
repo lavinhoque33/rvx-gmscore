@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -103,7 +104,7 @@ public class PeopleManager {
             outputStream.close();
             return file;
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Failed to load owner avatar");
             return null;
         }
 
@@ -122,7 +123,7 @@ public class PeopleManager {
             int rowsAffected = db.update(DatabaseHelper.OWNERS_TABLE, contentValues, "account_name = ?", new String[]{accountName});
             Log.d(TAG, "updateOwnerAvatar affected: " + rowsAffected);
         } catch (Exception e) {
-            Log.e(TAG, "Error updating avatar: " + e.getMessage());
+            Log.e(TAG, "Error updating avatar");
         }
     }
 
@@ -149,7 +150,7 @@ public class PeopleManager {
             databaseHelper.close();
             return contentValues.getAsString("gaia_id");
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Failed to load user info");
             return null;
         }
     }
@@ -163,7 +164,7 @@ public class PeopleManager {
                 AuthResponse response = authManager.requestAuthWithBackgroundResolution(false);
                 result = response.auth;
             } catch (IOException e) {
-                Log.w(TAG, e);
+                Log.w(TAG, "Failed to authorize user info request");
                 return null;
             }
         }

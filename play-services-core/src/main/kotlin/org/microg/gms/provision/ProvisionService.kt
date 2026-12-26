@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.provision
@@ -28,10 +29,7 @@ class ProvisionService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         lifecycleScope.launchWhenStarted {
-            intent?.extras?.let {
-                val s = it.keySet().map { key -> "$key = ${it[key]}" }.joinToString(", ")
-                Log.d(TAG, "Provisioning: $s")
-            }
+            if (intent?.extras != null) Log.d(TAG, "Provisioning requested")
 
             intent?.extras?.getBooleanOrNull("checkin_enabled")?.let { setCheckinServiceConfiguration(this@ProvisionService, getCheckinServiceInfo(this@ProvisionService).configuration.copy(enabled = it)) }
             intent?.extras?.getBooleanOrNull("gcm_enabled")?.let { setGcmServiceConfiguration(this@ProvisionService, getGcmServiceInfo(this@ProvisionService).configuration.copy(enabled = it)) }

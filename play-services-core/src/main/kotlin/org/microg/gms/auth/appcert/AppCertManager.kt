@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.appcert
@@ -97,7 +98,7 @@ class AppCertManager(private val context: Context) {
                         versionInfo = DeviceKeyRequest.VersionInfo(Build.VERSION.SDK_INT, BuildConfig.VERSION_CODE),
                         token = token
                 )
-                Log.d(TAG, "Request: ${request.toString().chunked(128).joinToString("\n")}")
+                Log.d(TAG, "Requesting device key")
                 val deferredResponse = CompletableDeferred<ByteArray?>()
                 queue.add(object : Request<ByteArray?>(Method.POST, "https://android.googleapis.com/auth/devicekey", null) {
                     override fun getBody(): ByteArray = request.encode()
@@ -114,9 +115,9 @@ class AppCertManager(private val context: Context) {
 
                     override fun deliverError(error: VolleyError) {
                         if (error.networkResponse != null) {
-                            Log.d(TAG, "Error: ${Base64.encodeToString(error.networkResponse.data, 2)}")
+                            Log.d(TAG, "Device key request rejected by server")
                         } else {
-                            Log.d(TAG, "Error: ${error.message}")
+                            Log.d(TAG, "Device key request got no response")
                         }
                         deviceKeyCacheTime = 0
                         deferredResponse.complete(null)
@@ -143,7 +144,7 @@ class AppCertManager(private val context: Context) {
                 deviceKey = DeviceKey.ADAPTER.decode(deviceKeyBytes)
                 return true
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "Fetching device key failed")
                 return false
             }
         }
@@ -155,7 +156,7 @@ class AppCertManager(private val context: Context) {
         val proto = if (deviceKey != null) {
             val macSecret = deviceKey.macSecret?.toByteArray()
             if (macSecret == null) {
-                Log.w(TAG, "Invalid device key: $deviceKey")
+                Log.w(TAG, "Invalid device key: no MAC secret")
                 return null
             }
             val mac = Mac.getInstance("HMACSHA256")
@@ -177,7 +178,7 @@ class AppCertManager(private val context: Context) {
             )
             return null // TODO
         }
-        Log.d(TAG, "Spatula Header: $proto")
+        Log.d(TAG, "Created spatula header")
         return Base64.encodeToString(proto.encode(), Base64.NO_WRAP)
     }
 

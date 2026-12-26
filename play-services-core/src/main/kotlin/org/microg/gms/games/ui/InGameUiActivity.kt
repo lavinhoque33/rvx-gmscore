@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games.ui
@@ -27,8 +28,9 @@ class InGameUiActivity : AppCompatActivity() {
         val accountKey = intent?.extras?.getString(EXTRA_ACCOUNT_KEY)
         val account = AccountManager.get(this).getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)
             .firstOrNull { Integer.toHexString(it.name.hashCode()) == accountKey }
-        Log.d(TAG, "InGameUiActivity onCreate: callingPackageName:$callingPackageName clientPackageName:$clientPackageName")
-        if (callingPackageName == null || clientPackageName == null || account == null || (callingPackageName != packageName && callingPackageName != clientPackageName)) {
+        if (callingPackageName == null || clientPackageName == null || account == null ||
+            (callingPackageName != packageName && callingPackageName != clientPackageName)
+        ) {
             Log.d(TAG, "InGameUiActivity finishResult: params invalid")
             finish()
             return

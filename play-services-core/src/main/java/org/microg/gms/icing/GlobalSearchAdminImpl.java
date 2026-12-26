@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,31 +41,31 @@ public class GlobalSearchAdminImpl extends IGlobalSearchAdminService.Stub {
 
     @Override
     public void getGlobalSearchSources(GetGlobalSearchSourcesRequest request, IGlobalSearchAdminCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "getGlobalSearchSources: " + request);
+        Log.d(TAG, "getGlobalSearchSources");
         callbacks.onGetGlobalSearchSourcesResponse(new GetGlobalSearchSourcesResponse(Status.SUCCESS, new Parcelable[0]));
     }
 
     @Override
     public void setExperimentIds(SetExperimentIdsRequest request, IGlobalSearchAdminCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "setExperimentIds: " + request);
+        Log.d(TAG, "setExperimentIds");
         callbacks.onSetExperimentIdsResponse(new SetExperimentIdsResponse(Status.SUCCESS));
     }
 
     @Override
     public void getCurrentExperimentIds(GetCurrentExperimentIdsRequest request, IGlobalSearchAdminCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "getCurrentExperimentIds: " + request);
+        Log.d(TAG, "getCurrentExperimentIds");
         callbacks.onGetCurrentExperimentIdsResponse(new GetCurrentExperimentIdsResponse(Status.SUCCESS, new int[0]));
     }
 
     @Override
     public void getPendingExperimentIds(GetPendingExperimentIdsRequest request, IGlobalSearchAdminCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "getPendingExperimentIds: " + request);
+        Log.d(TAG, "getPendingExperimentIds");
         callbacks.onGetPendingExperimentIdsResponse(new GetPendingExperimentIdsResponse(Status.SUCCESS, new int[0]));
     }
 
     @Override
     public void setIncludeInGlobalSearch(SetIncludeInGlobalSearchRequest request, IGlobalSearchAdminCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "setIncludeInGlobalSearch: " + request);
+        Log.d(TAG, "setIncludeInGlobalSearch");
         callbacks.onSetIncludeInGlobalSearchResponse(new SetIncludeInGlobalSearchResponse(Status.SUCCESS));
     }
 

@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.utils
@@ -69,7 +70,7 @@ object SegmentQueryHandler {
                         range.endTime?.let { endTime = it }
                     }
                     if (startTime >= endTime) {
-                        Log.w(TAG, "getSegments: invalid time range: start=$startTime >= end=$endTime")
+                        Log.w(TAG, "getSegments: invalid time range")
                         return null
                     }
                 }
@@ -161,7 +162,7 @@ object SegmentQueryHandler {
             Log.w(TAG, "getSegments: invalid request parameters")
             return DataHolder.empty(CommonStatusCodes.SUCCESS)
         }
-        Log.d(TAG, "getSegments: params=$params")
+        Log.d(TAG, "getSegments: request parameters parsed")
 
         val retentionStartSec = System.currentTimeMillis() / 1000 - DEFAULT_RETENTION_DAYS * 86400
         val adjustedStart = maxOf(params.startTime, retentionStartSec)
@@ -189,7 +190,7 @@ object SegmentQueryHandler {
             try {
                 SegmentConverter.toLocationHistorySegment(segment)
             } catch (e: Exception) {
-                Log.w(TAG, "getSegments: failed to convert segment ${segment.segmentId}", e)
+                Log.w(TAG, "getSegments: failed to convert segment")
                 null
             }
         }

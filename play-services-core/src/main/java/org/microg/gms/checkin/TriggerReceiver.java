@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.checkin;
@@ -66,10 +68,10 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
                     cm.registerNetworkCallback(networkRequest, pendingIntent);
                 }
             } else {
-                Log.d(TAG, "Ignoring " + intent + ": checkin is disabled");
+                Log.d(TAG, "Ignoring trigger: checkin is disabled");
             }
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Failed to handle check-in trigger");
         }
     }
 }

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games.ui
@@ -82,7 +83,7 @@ class GameChangeAccountFragment : Fragment() {
 
     private suspend fun loadPlayedGames() {
         GamesConfigurationService.loadPlayedGames(requireContext())?.let { playedGames = ArrayList(it) }
-        Log.d(TAG, "loadPlayedGames: $playedGames")
+        Log.d(TAG, "loadPlayedGames: count=${playedGames.size}")
         fun getGameInfo(context: Context, packageName: String) = runCatching {
             val packageManager = context.packageManager
             val appInfo = packageManager.getApplicationInfo(packageName, 0)

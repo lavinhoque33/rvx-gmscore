@@ -1,3 +1,7 @@
+/*
+ * Modified by lavin33, 2026-12-04
+ */
+
 package org.microg.gms.accountaction
 
 import android.Manifest
@@ -23,7 +27,7 @@ private const val CHANNEL_ID = "AccountNotification"
 
 @RequiresApi(21)
 fun Context.sendAccountReAuthNotification(account: Account) {
-    Log.d(TAG, "sendAccountReAuthNotification: account: ${account.name}")
+    Log.d(TAG, "Sending account re-authentication notification")
 
     registerAccountNotificationChannel()
 

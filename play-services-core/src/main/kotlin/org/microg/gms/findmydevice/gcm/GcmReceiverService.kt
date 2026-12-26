@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.findmydevice.gcm
@@ -61,7 +62,7 @@ class GcmReceiver : WakefulBroadcastReceiver() {
             Log.d(TAG, "onReceive: <Find-Device> Switch not allowed ")
             return
         }
-        Log.d(TAG, "onReceive: action: ${intent.action}")
+        Log.d(TAG, "onReceive: starting service")
         val callIntent = Intent(context, GcmReceiverService::class.java)
         callIntent.action = intent.action
         intent.extras?.let { callIntent.putExtras(it) }
@@ -78,13 +79,12 @@ class GcmReceiverService : ReceiverService(TAG) {
     override fun allowed(): Boolean = AuthPrefs.allowedFindDevices(this)
 
     override fun receiver(intent: Intent) {
-        Log.d(TAG, "receiver: run thread -> ${Thread.currentThread().name}")
-        Log.d(TAG, "receiver: action: ${intent.action} data: ${intent.extras}")
+        Log.d(TAG, "receiver: start")
         val data = intent.extras ?: return run { Log.w(TAG, "receiver: intent.extras is null") }
         val accountManager = getSystemService(ACCOUNT_SERVICE) as AccountManager? ?: return run { Log.w(TAG, "receiver: accountManager is null") }
         val gcmType = data.getString(GcmConstants.EXTRA_GCM_TYPE)
         if (gcmType == null || gcmType != FIND_DEVICE_REMOTE_POLICY) {
-            Log.w(TAG, "receiver: gcmType not matched, type: $gcmType")
+            Log.w(TAG, "receiver: gcmType not matched")
             return
         }
         val remotePolicyData = data.getString(GcmConstants.EXTRA_GCM_RP)
@@ -97,21 +97,19 @@ class GcmReceiverService : ReceiverService(TAG) {
         val remotePolicy = runCatching {
             Base64.decode(policyData, Base64.DEFAULT)?.let { RemotePolicy.ADAPTER.decode(it) }
         }.getOrNull() ?: return run { Log.w(TAG, "Invalid policy data") }
-        Log.d(TAG, "RemotePolicy parsed successfully: $remotePolicy")
+        Log.d(TAG, "RemotePolicy parsed successfully")
         val account = remotePolicy.email_hash?.let { emailHash ->
             accountManager.getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE).find {
                 val digest = MessageDigest.getInstance("SHA-256").digest(it.name.lowercase().toByteArray(Charsets.UTF_8))
                 digest.joinToString("") { c -> "%02x".format(c) } == emailHash.hex()
             }
         } ?: return run { Log.w(TAG, "receiver: account not matched!") }
-        Log.d(TAG, "receiver: account: ${account.name}")
+        Log.d(TAG, "receiver: account matched")
         handleRemotePolicyAction(remotePolicy, account)
     }
 
     private fun handleRemotePolicyAction(policy: RemotePolicy, account: Account) {
-        Log.d(TAG, "handleRemotePolicyAction: action=${policy.action}, account=${account.name}")
         val policyToken = policy.token ?: return run { Log.w(TAG, "handleRemotePolicyAction: policyToken is null!") }
-        Log.d(TAG, "handleRemotePolicyAction: policyToken: $policyToken")
         when (policy.action) {
             PolicyAction.ACTION_RESET.action -> {
                 Log.d(TAG, "handleRemotePolicyAction: Reset device.")
@@ -163,7 +161,7 @@ class GcmReceiverService : ReceiverService(TAG) {
             }
 
             else -> {
-                Log.d(TAG, "handleRemotePolicyAction: Unknown action: ${policy.action}")
+                Log.d(TAG, "handleRemotePolicyAction: Unknown action")
             }
         }
     }
@@ -262,14 +260,13 @@ class GcmReceiverService : ReceiverService(TAG) {
             Log.d(TAG, "uploadProcessSitrep: regId is null!")
             return
         }
-        Log.d(TAG, "uploadProcessSitrep: regId: $regId")
         val androidId = LastCheckinInfo.read(this).androidId
         if (androidId == 0L) {
             Log.w(TAG, "Device not checked in, cannot upload!")
             return
         }
         val deviceDataVersionInfo = LastCheckinInfo.read(this).deviceDataVersionInfo
-        Log.d(TAG, "uploadProcessSitrep: deviceDataVersion=$deviceDataVersionInfo")
+        Log.d(TAG, "uploadProcessSitrep: device registration available")
         val oauthToken = runBlocking {
             val authManager = AuthManager(this@GcmReceiverService, account.name, Constants.GMS_PACKAGE_NAME, GMS_FMD_OAUTH_SERVICE)
             runCatching { authManager.requestAuth(true).auth }.getOrNull()

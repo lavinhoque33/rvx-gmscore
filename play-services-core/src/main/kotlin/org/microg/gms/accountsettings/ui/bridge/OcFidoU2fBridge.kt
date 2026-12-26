@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui.bridge
@@ -20,12 +21,12 @@ class OcFidoU2fBridge(val webView: WebView) {
 
     @JavascriptInterface
     fun sendSkUiEvent(eventJsonStr: String?) {
-        Log.d(TAG, "sendSkUiEvent: eventJsonStr: $eventJsonStr")
+        Log.d(TAG, "sendSkUiEvent")
     }
 
     @JavascriptInterface
     fun startSecurityKeyAssertionRequest(requestJsonStr: String?) {
-        Log.d(TAG, "startSecurityKeyAssertionRequest: requestJsonStr: $requestJsonStr")
+        Log.d(TAG, "startSecurityKeyAssertionRequest")
         val format = String.format(Locale.ROOT, "window.setSkResult(%s);", null)
         evaluateJavascriptCallback(webView, format)
     }

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.firebase.auth
@@ -18,6 +19,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
 import org.microg.gms.firebase.auth.core.R
+import org.microg.gms.common.QuietWebChromeClient
 import org.microg.gms.profile.Build
 import org.microg.gms.profile.ProfileManager
 import kotlin.coroutines.resume
@@ -43,6 +45,7 @@ class ReCaptchaActivity : AppCompatActivity() {
         val apiKey = intent.getStringExtra(EXTRA_API_KEY) ?: return finishResult(Activity.RESULT_CANCELED)
         setContentView(R.layout.activity_recaptcha)
         val view = findViewById<WebView>(R.id.web)
+        view.webChromeClient = QuietWebChromeClient()
         val settings = view.settings
         settings.javaScriptEnabled = true
         settings.useWideViewPort = false
@@ -72,7 +75,7 @@ class ReCaptchaActivity : AppCompatActivity() {
         class ReCaptchaCallback(val activity: ReCaptchaActivity) {
             @JavascriptInterface
             fun onReCaptchaToken(token: String) {
-                Log.d(TAG, "onReCaptchaToken: $token")
+                Log.d(TAG, "onReCaptchaToken")
                 activity.finishResult(Activity.RESULT_OK, token)
             }
         }

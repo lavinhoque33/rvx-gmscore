@@ -1,26 +1,24 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.firebase.auth
 
-import android.content.Context
 import android.util.Log
 import com.android.volley.NetworkResponse
 import com.android.volley.ParseError
 import com.android.volley.Request.Method.GET
 import com.android.volley.Request.Method.POST
 import com.android.volley.Response
-import com.android.volley.VolleyError
 import com.android.volley.toolbox.HttpHeaderParser
 import com.android.volley.toolbox.JsonObjectRequest
 import com.android.volley.toolbox.JsonRequest
-import com.android.volley.toolbox.Volley
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import org.microg.gms.utils.singleInstanceOf
+import org.microg.gms.common.PrivateVolley
 import org.microg.gms.utils.toHexString
 import java.io.UnsupportedEncodingException
 import java.lang.RuntimeException
@@ -31,8 +29,11 @@ import kotlin.coroutines.suspendCoroutine
 
 private const val TAG = "GmsFirebaseAuthClient"
 
-class IdentityToolkitClient(context: Context, private val apiKey: String, private val packageName: String? = null, private val certSha1Hash: ByteArray? = null) {
-    private val queue = singleInstanceOf { Volley.newRequestQueue(context.applicationContext) }
+class IdentityToolkitClient(
+    private val apiKey: String,
+    private val packageName: String? = null,
+    private val certSha1Hash: ByteArray? = null
+) {
 
     private fun buildRelyingPartyUrl(method: String) = "https://www.googleapis.com/identitytoolkit/v3/relyingparty/$method?key=$apiKey"
     private fun buildStsUrl(method: String) = "https://securetoken.googleapis.com/v1/$method?key=$apiKey"
@@ -43,10 +44,11 @@ class IdentityToolkitClient(context: Context, private val apiKey: String, privat
     }
 
     private suspend fun request(method: String, data: JSONObject): JSONObject = suspendCoroutine { continuation ->
-        queue.add(object : JsonObjectRequest(POST, buildRelyingPartyUrl(method), data, {
+        val url = buildRelyingPartyUrl(method)
+        PrivateVolley.add(url, object : JsonObjectRequest(POST, PrivateVolley.REDACTED_URL, data, {
             continuation.resume(it)
         }, {
-            Log.d(TAG, "Error: ${it.networkResponse?.data?.decodeToString() ?: it.message}")
+            Log.d(TAG, "Identity Toolkit request failed")
             continuation.resumeWithException(RuntimeException(it))
         }) {
             override fun getHeaders(): Map<String, String> = getRequestHeaders()
@@ -64,7 +66,9 @@ class IdentityToolkitClient(context: Context, private val apiKey: String, privat
                     .put("idToken", idToken))
 
     suspend fun getProjectConfig(): JSONObject = suspendCoroutine { continuation ->
-        queue.add(JsonObjectRequest(GET, buildRelyingPartyUrl("getProjectConfig"), null, { continuation.resume(it) }, { continuation.resumeWithException(RuntimeException(it)) }))
+        val request = JsonObjectRequest(GET, PrivateVolley.REDACTED_URL, null,
+            { continuation.resume(it) }, { continuation.resumeWithException(RuntimeException(it)) })
+        PrivateVolley.add(buildRelyingPartyUrl("getProjectConfig"), request)
     }
 
     suspend fun getOobConfirmationCode(requestType: String, email: String? = null, newEmail: String? = null, continueUrl: String? = null, idToken: String? = null, iOSBundleId: String? = null, iOSAppStoreId: String? = null, androidMinimumVersion: String? = null, androidInstallApp: Boolean? = null, androidPackageName: String? = null, canHandleCodeInApp: Boolean? = null): JSONObject =
@@ -134,7 +138,10 @@ class IdentityToolkitClient(context: Context, private val apiKey: String, privat
                     .put("sessionInfo", sessionInfo))
 
     suspend fun getTokenByRefreshToken(refreshToken: String): JSONObject = suspendCoroutine { continuation ->
-        queue.add(object : JsonRequest<JSONObject>(POST, buildStsUrl("token"), "grant_type=refresh_token&refresh_token=$refreshToken", { continuation.resume(it) }, { continuation.resumeWithException(RuntimeException(it)) }) {
+        PrivateVolley.add(buildStsUrl("token"), object : JsonRequest<JSONObject>(
+            POST, PrivateVolley.REDACTED_URL, "grant_type=refresh_token&refresh_token=$refreshToken",
+            { continuation.resume(it) }, { continuation.resumeWithException(RuntimeException(it)) }
+        ) {
             override fun parseNetworkResponse(response: NetworkResponse): Response<JSONObject> {
                 return try {
                     val jsonString = String(response.data, Charset.forName(HttpHeaderParser.parseCharset(response.headers, PROTOCOL_CHARSET)))

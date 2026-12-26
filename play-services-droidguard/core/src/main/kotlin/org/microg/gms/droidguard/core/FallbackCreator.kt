@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.droidguard.core
@@ -13,14 +14,14 @@ object FallbackCreator {
 
     @JvmStatic
     fun create(flow: String?, context: Context, map: Map<Any?, Any?>, e: Throwable): ByteArray {
-        Log.w("DGFallback", "create($flow)")
+        Log.w("DGFallback", "Creating fallback result")
         return if (flow in FAST_FAIL) {
             "ERROR : no fallback for $flow".encodeToByteArray()
         } else {
             try {
                 create(map, null, flow, context, e)
             } catch (e: Throwable) {
-                Log.w("DGFallback", e)
+                Log.w("DGFallback", "Fallback creation failed")
                 "ERROR : $e".encodeToByteArray()
             }
         }

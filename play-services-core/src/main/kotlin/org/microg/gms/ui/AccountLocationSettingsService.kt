@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.ui
@@ -83,7 +84,7 @@ class AccountLocationSettingsService : Service() {
                     else -> Bundle.EMPTY
                 }
             }.onFailure {
-                Log.w(TAG, "Failed to process account location settings request", it)
+                Log.w(TAG, "Failed to process account location settings request")
             }.getOrElse {
                 failureResponse(requestType)
             }
@@ -93,7 +94,7 @@ class AccountLocationSettingsService : Service() {
                     data = responseData
                 })
             }.onFailure {
-                Log.w(TAG, "Failed to return account location settings response", it)
+                Log.w(TAG, "Failed to return account location settings response")
             }
         }
     }
@@ -110,7 +111,7 @@ class AccountLocationSettingsService : Service() {
                 forceRefresh = data.getBoolean(DATA_FORCE_REFRESH)
             )
         }.onFailure {
-            Log.w(TAG, "Failed to fetch account location settings", it)
+            Log.w(TAG, "Failed to fetch account location settings")
         }.getOrNull()
         return settingsResponse(settings)
     }
@@ -129,13 +130,13 @@ class AccountLocationSettingsService : Service() {
                     synchronizeHistoryEnabled = data.getBoolean(DATA_SYNCHRONIZE_HISTORY_ENABLED)
                 )
             }.onFailure {
-                Log.w(TAG, "Failed to update account location settings", it)
+                Log.w(TAG, "Failed to update account location settings")
             }.getOrElse { ManagedAccountLocationSettingsUpdate(false, null) }
         }
         runCatching {
             OdlhBackupService.scheduleBackup(this)
         }.onFailure {
-            Log.w(TAG, "Failed to update location history backup schedule", it)
+            Log.w(TAG, "Failed to update location history backup schedule")
         }
         return settingsResponse(result.settings).apply {
             putBoolean(DATA_SUCCESS, result.success)
@@ -214,7 +215,7 @@ class AccountLocationSettingsService : Service() {
                         runCatching {
                             Messenger(service).send(message)
                         }.onFailure {
-                            Log.w(TAG, "Failed to send account location settings request", it)
+                            Log.w(TAG, "Failed to send account location settings request")
                             complete(null)
                         }
                     }
@@ -232,7 +233,7 @@ class AccountLocationSettingsService : Service() {
                         Context.BIND_AUTO_CREATE or Context.BIND_ABOVE_CLIENT
                     )
                 }.onFailure {
-                    Log.w(TAG, "Failed to bind account location settings service", it)
+                    Log.w(TAG, "Failed to bind account location settings service")
                 }
                 bound = bindResult.getOrDefault(false)
                 if (!bound) {

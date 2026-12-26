@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials.identity
@@ -16,6 +17,7 @@ import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.google.android.gms.BuildConfig
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
@@ -51,7 +53,6 @@ import org.microg.gms.auth.signin.getServerAuthTokenManager
 import org.microg.gms.auth.signin.performSignIn
 import org.microg.gms.auth.signin.scopeUris
 import org.microg.gms.common.AccountUtils
-import org.microg.gms.common.Constants
 import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
 import java.util.Locale
@@ -83,17 +84,17 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
     }
 
     override fun authorize(callback: IAuthorizationCallback?, request: AuthorizationRequest?) {
-        Log.d(TAG, "authorize called, packageName=$packageName request=$request")
+        Log.d(TAG, "authorize called")
         lifecycleScope.launchWhenStarted {
             try {
                 val result = performAuthorize(request)
                 Log.d(TAG, "authorize resolved: ${if (result.pendingIntent != null) "pendingIntent" else "silent"}, grantedScopes=${result.grantedScopes.size}")
                 runCatching { callback?.onAuthorized(Status.SUCCESS, result) }
             } catch (e: InvalidAccountException) {
-                Log.w(TAG, "authorize: invalid account", e)
+                Log.w(TAG, "authorize: invalid account")
                 runCatching { callback?.onAuthorized(Status(CommonStatusCodes.INVALID_ACCOUNT), null) }
             } catch (e: Exception) {
-                Log.w(TAG, "authorize failed, falling back to PendingIntent", e)
+                Log.w(TAG, "authorize failed, falling back to PendingIntent")
                 runCatching { callback?.onAuthorized(Status.SUCCESS, buildPendingIntentResult(request)) }
             }
         }
@@ -115,7 +116,7 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
 
         val hostedDomain = request.hostedDomainFilter
         if (!hostedDomain.isNullOrEmpty() && !account.name.lowercase(Locale.ROOT).endsWith("@${hostedDomain.lowercase(Locale.ROOT)}")) {
-            throw InvalidAccountException("account ${account.name} does not match hostedDomainFilter=$hostedDomain")
+            throw InvalidAccountException("Account does not match hostedDomainFilter")
         }
 
         val crossAccount = requestAccount != null && account.name != requestAccount.name
@@ -168,7 +169,7 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
             defaultAccountName?.let { setAccountName(it) }
         }.build()
         val intent = Intent(context, AuthSignInActivity::class.java).apply {
-            `package` = Constants.GMS_PACKAGE_NAME
+            `package` = BuildConfig.APPLICATION_ID
             putExtra("config", SignInConfiguration(packageName, options))
         }
         val pendingIntent = PendingIntent.getActivity(
@@ -186,9 +187,11 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
     }
 
     override fun verifyWithGoogle(callback: IVerifyWithGoogleCallback?, request: VerifyWithGoogleRequest?) {
-        Log.d(TAG, "verifyWithGoogle called, request=$request")
+        Log.d(TAG, "verifyWithGoogle called")
         lifecycleScope.launchWhenStarted {
-            val result = runCatching { performVerify(request) }.onFailure { Log.w(TAG, "verifyWithGoogle failed", it) }.getOrNull()
+            val result = runCatching { performVerify(request) }
+                .onFailure { Log.w(TAG, "verifyWithGoogle failed") }
+                .getOrNull()
             val status = if (result != null) Status.SUCCESS else Status.CANCELED
             runCatching { callback?.onVerifed(status, result) }
         }
@@ -222,9 +225,9 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
     }
 
     override fun revokeAccess(callback: IStatusCallback?, request: RevokeAccessRequest?) {
-        Log.d(TAG, "revokeAccess called, request=$request")
+        Log.d(TAG, "revokeAccess called")
         lifecycleScope.launchWhenStarted {
-            runCatching { performRevoke(request) }.onFailure { Log.w(TAG, "revokeAccess failed", it) }
+            runCatching { performRevoke(request) }.onFailure { Log.w(TAG, "revokeAccess failed") }
             runCatching { callback?.onResult(Status.SUCCESS) }
         }
     }
@@ -239,7 +242,8 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
             for (options in authOptions) {
                 val authManager = getOAuthManager(context, packageName, options, account)
                 val token = authManager.peekAuthToken() ?: continue
-                runCatching { revokeTokenRemotely(token) }.onFailure { Log.w(TAG, "remote revoke failed (continuing local invalidate)", it) }
+                runCatching { revokeTokenRemotely(token) }
+                    .onFailure { Log.w(TAG, "remote revoke failed (continuing local invalidate)") }
                 authManager.invalidateAuthToken(token)
                 authManager.isPermitted = false
             }
@@ -260,13 +264,13 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
     }
 
     override fun clearToken(callback: IStatusCallback?, request: ClearTokenRequest?) {
-        Log.d(TAG, "clearToken called, request=$request")
+        Log.d(TAG, "clearToken called")
         lifecycleScope.launchWhenStarted {
             runCatching {
                 request?.token?.takeIf { it.isNotEmpty() }?.let {
                     AccountManager.get(context).invalidateAuthToken(AuthConstants.DEFAULT_ACCOUNT_TYPE, it)
                 }
-            }.onFailure { Log.w(TAG, "clearToken failed", it) }
+            }.onFailure { Log.w(TAG, "clearToken failed") }
             runCatching { callback?.onResult(Status.SUCCESS) }
         }
     }

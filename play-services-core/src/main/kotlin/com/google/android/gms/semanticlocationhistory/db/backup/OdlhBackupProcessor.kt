@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.db.backup
@@ -74,11 +75,10 @@ object OdlhBackupProcessor {
             return BackupResult(false, "Upload Not allowed!")
         }
         val accountName = account.name
-        Log.d(TAG, "performBackup: starting for account=$accountName")
+        Log.d(TAG, "performBackup: starting")
         val gaiaId = context.getObfuscatedGaiaId(accountName)
         val storageManager = OdlhStorageManager.getInstance(context)
         val databaseId = storageManager.getDatabaseId()
-        Log.d(TAG, "performBackup: gaiaId=${gaiaId.take(8)}..., databaseId=$databaseId")
 
         val flushed = storageManager.flushEditsToMainTable(gaiaId)
         Log.d(TAG, "performBackup: flushed $flushed edit blocks before backup")
@@ -161,7 +161,7 @@ object OdlhBackupProcessor {
      */
     suspend fun performIncrementalBackup(context: Context, account: Account): BackupResult {
         val accountName = account.name
-        Log.d(TAG, "performIncrementalBackup: starting for account=$accountName")
+        Log.d(TAG, "performIncrementalBackup: starting")
         if (!isBackupEnabled(context, account)) {
             Log.w(TAG, "<performIncrementalBackup> user not allowed report")
             return BackupResult(false, "Upload Not allowed!")
@@ -170,7 +170,6 @@ object OdlhBackupProcessor {
         val gaiaId = context.getObfuscatedGaiaId(accountName)
         val storageManager = OdlhStorageManager.getInstance(context)
         val databaseId = storageManager.getDatabaseId()
-        Log.d(TAG, "performIncrementalBackup: gaiaId=${gaiaId.take(8)}..., databaseId=$databaseId")
 
         val flushed = storageManager.flushEditsToMainTable(gaiaId)
         Log.d(TAG, "performIncrementalBackup: flushed $flushed edit blocks before backup")

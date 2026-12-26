@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.ui
@@ -120,7 +121,7 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
                 runCatching { Transport.valueOf(it) }.getOrNull()
             }
 
-            Log.d(TAG, "onCreate caller=$callerPackage options=$options preselectedCredentialId=$preselectedCredentialId")
+            Log.d(TAG, "Authenticator request accepted")
 
             // By default, we allow instants. This extra may be used by app using fido-core library
             // To avoid instant.
@@ -152,7 +153,7 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
         } catch (e: RequestHandlingException) {
             finishWithError(e.errorCode, e.message ?: e.errorCode.name)
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Failed creating authenticator activity")
             finishWithError(UNKNOWN_ERR, e.message ?: e.javaClass.simpleName)
         }
     }
@@ -167,8 +168,6 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
 
             val requiresPrivilege =
                 callerPackage != packageName && options is BrowserRequestOptions && !database.isPrivileged(callerPackage, callerSignature)
-
-            Log.d(TAG, "origin=$origin, appName=$appName")
 
             val noLocalUserForSignInstantBlock = options.type == RequestOptionsType.SIGN && database.getKnownRegistrationInfo(options.rpId).isEmpty()
 
@@ -259,27 +258,26 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
                     if (next != null) {
                         navGraph.setStartDestination(next)
                     }
-                    Log.d(TAG, "arguments=$arguments")
                     navHostFragment.navController.setGraph(navGraph, arguments)
                 }
             }
         } catch (e: RequestHandlingException) {
             finishWithError(e.errorCode, e.message ?: e.errorCode.name)
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Failed handling authenticator request")
             finishWithError(UNKNOWN_ERR, e.message ?: e.javaClass.simpleName)
         }
     }
 
     fun finishWithError(errorCode: ErrorCode, errorMessage: String) {
-        Log.d(TAG, "Finish with error: $errorMessage ($errorCode)")
+        Log.d(TAG, "Finish with error: ${errorCode.name}")
         finishWithCredential(
             PublicKeyCredential.Builder().setResponse(AuthenticatorErrorResponse(errorCode, errorMessage)).build()
         )
     }
 
     fun finishWithSuccessResponse(response: AuthenticatorResponse, transport: Transport, user: PublicKeyCredentialUserEntity? = null) {
-        Log.d(TAG, "Finish with success response: $response")
+        Log.d(TAG, "Finish with success response")
 
         val shouldPersist = transport != HYBRID
         if (options is BrowserRequestOptions && shouldPersist) {
@@ -354,7 +352,7 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
                 method.isAccessible = true
                 method.invoke(this)
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to make opaque", e)
+                Log.w(TAG, "Failed to make opaque")
             }
         }
     }
@@ -382,17 +380,17 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
                 .start(options, callerPackage, pinRequested, authenticatorPin, credentialIdString)
             finishWithSuccessResponse(result.response, transport, result.user)
         } catch (e: SecurityException) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Transport rejected by security check")
             if (instant) {
                 handleRequest(options, AllowedInstantLevel.PRESELECT)
             } else {
                 finishWithError(SECURITY_ERR, e.message ?: e.javaClass.simpleName)
             }
         } catch (e: CancellationException) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Transport handling cancelled")
             // Ignoring cancellation here
         } catch (e: RequestHandlingException) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Transport request failed")
             finishWithError(e.errorCode, e.message ?: e.errorCode.name)
         } catch (e: MissingPinException) {
             // Redirect the user to ask for a PIN code
@@ -402,13 +400,13 @@ class AuthenticatorActivity : AppCompatActivity(), TransportHandlerCallback {
             Toast.makeText(baseContext, R.string.fido_wrong_pin, Toast.LENGTH_LONG).show()
             navHostFragment.navController.navigate(R.id.openPinFragment)
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Transport handling failed")
             finishWithError(UNKNOWN_ERR, e.message ?: e.javaClass.simpleName)
         }
     }
 
     override fun onStatusChanged(transport: Transport, status: String, extras: Bundle?) {
-        Log.d(TAG, "$transport status set to $status ($extras)")
+        Log.d(TAG, "$transport status set to $status")
         try {
             for (callback in navHostFragment.childFragmentManager.fragments.filterIsInstance<TransportHandlerCallback>()) {
                 try {

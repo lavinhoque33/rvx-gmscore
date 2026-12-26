@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.utils
@@ -90,7 +91,7 @@ object SegmentEditHandler {
                     }
                 }
             }
-            Log.d(TAG, "editSegments: wrote ${merged.size} edited segments (range=${mergedRange.first}..${mergedRange.second})")
+            Log.d(TAG, "editSegments: wrote ${merged.size} edited segments")
         }
     }
 
@@ -174,7 +175,7 @@ object SegmentEditHandler {
                 if (deleted == -1) {
                     throw RuntimeException("Failed to delete Timeline Memory segment $segmentId")
                 }
-                Log.d(TAG, "editSegments: deleted memory segment $segmentId")
+                Log.d(TAG, "editSegments: deleted memory segment")
             } else {
                 val dbSegment = SemanticSegment(
                     segmentId = segmentId,
@@ -193,7 +194,7 @@ object SegmentEditHandler {
                         throw RuntimeException("Failed to store Timeline Memory segment $segmentId")
                     }
                 }
-                Log.d(TAG, "editSegments: updated memory segment $segmentId")
+                Log.d(TAG, "editSegments: updated memory segment")
             }
         }
     }

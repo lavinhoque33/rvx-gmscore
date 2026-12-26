@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.login;
@@ -46,6 +48,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.webkit.WebViewClientCompat;
 
+import com.google.android.gms.BuildConfig;
 import com.google.android.gms.R;
 
 import org.json.JSONArray;
@@ -59,6 +62,7 @@ import org.microg.gms.checkin.CheckinManager;
 import org.microg.gms.checkin.LastCheckinInfo;
 import org.microg.gms.common.Constants;
 import org.microg.gms.common.HttpFormClient;
+import org.microg.gms.common.QuietWebChromeClient;
 import org.microg.gms.common.Utils;
 import org.microg.gms.people.PeopleManager;
 import org.microg.gms.profile.Build;
@@ -98,8 +102,8 @@ public class LoginActivity extends AssistantActivity {
     private static final String GOOGLE_SIGNUP_URL = "https://accounts.google.com/signup";
     private static final String MAGIC_USER_AGENT = " MinuteMaid";
     private static final String COOKIE_OAUTH_TOKEN = "oauth_token";
-    private static final String ACTION_UPDATE_ACCOUNT = "com.google.android.gms.auth.GOOGLE_ACCOUNT_CHANGE";
-    private static final String PERMISSION_UPDATE_ACCOUNT = "com.google.android.gms.auth.permission.GOOGLE_ACCOUNT_CHANGE";
+    private static final String ACTION_UPDATE_ACCOUNT = Constants.VENDOR_GROUP_ID + ".android.gms.auth.GOOGLE_ACCOUNT_CHANGE";
+    private static final String PERMISSION_UPDATE_ACCOUNT = Constants.VENDOR_GROUP_ID + ".android.gms.auth.permission.GOOGLE_ACCOUNT_CHANGE";
     private static final int REQUEST_CODE_SIGNUP = 1001;
 
     private final FidoHandler fidoHandler = new FidoHandler(this);
@@ -124,18 +128,19 @@ public class LoginActivity extends AssistantActivity {
         inputMethodManager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         webView = createWebView(this);
         webView.addJavascriptInterface(new JsBridge(), "mm");
+        webView.setWebChromeClient(new QuietWebChromeClient());
         authContent = (ViewGroup) findViewById(R.id.auth_content);
         ((ViewGroup) findViewById(R.id.auth_root)).addView(webView);
         webView.setWebViewClient(new WebViewClientCompat() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                Log.d(TAG, "shouldOverrideUrlLoading: url: " + url);
+                Log.d(TAG, "shouldOverrideUrlLoading");
                 Uri uri = Uri.parse(url);
                 String uriPath = uri.getPath();
                 if (uriPath != null && uriPath.contains("/signup")) {
                     String biz = uri.getQueryParameter("biz");
                     Intent intent = new Intent(LoginActivity.this, MainActivity.class);
-                    intent.setPackage(GMS_PACKAGE_NAME);
+                    intent.setPackage(BuildConfig.APPLICATION_ID);
                     intent.putExtra(EXTRA_URL, biz != null ? GOOGLE_SIGNUP_URL + "?biz=" + biz : GOOGLE_SIGNUP_URL);
                     startActivityForResult(intent, REQUEST_CODE_SIGNUP);
                     return true;
@@ -149,7 +154,7 @@ public class LoginActivity extends AssistantActivity {
                 if (pageUrl == null) pageUrl = url;
                 if (pageUrl == null) return;
 
-                Log.d(TAG, "pageFinished: " + pageUrl);
+                Log.d(TAG, "pageFinished");
                 Uri uri = Uri.parse(pageUrl);
                 String path = uri.getPath();
 
@@ -360,7 +365,7 @@ public class LoginActivity extends AssistantActivity {
 
                     @Override
                     public void onException(Exception exception) {
-                        Log.w(TAG, "onException", exception);
+                        Log.w(TAG, "Account token request failed");
                         runOnUiThread(() -> {
                             showError(R.string.auth_general_error_desc);
                             setNextButtonText(android.R.string.ok);
@@ -442,7 +447,7 @@ public class LoginActivity extends AssistantActivity {
 
                     @Override
                     public void onException(Exception exception) {
-                        Log.w(TAG, "onException", exception);
+                        Log.w(TAG, "GMS token request failed");
                         runOnUiThread(() -> {
                             showError(R.string.auth_general_error_desc);
                             setNextButtonText(android.R.string.ok);
@@ -454,7 +459,7 @@ public class LoginActivity extends AssistantActivity {
 
     private void notifyGcmGroupUpdate(String accountName) {
         Intent intent = new Intent(ACTION_GCM_REGISTER_ACCOUNT);
-        intent.setPackage(Constants.GMS_PACKAGE_NAME);
+        intent.setPackage(BuildConfig.APPLICATION_ID);
         intent.putExtra(KEY_GCM_REGISTER_ACCOUNT_NAME, accountName);
         sendBroadcast(intent);
     }
@@ -464,7 +469,7 @@ public class LoginActivity extends AssistantActivity {
             CheckinManager.checkin(LoginActivity.this, force);
             return true;
         } catch (IOException e) {
-            Log.w(TAG, "Checkin failed", e);
+            Log.w(TAG, "Checkin failed");
         }
         return false;
     }
@@ -706,7 +711,7 @@ public class LoginActivity extends AssistantActivity {
 
         @JavascriptInterface
         public void setPrimaryActionLabel(String str, int i) {
-            Log.d(TAG, "JSBridge: setPrimaryActionLabel: " + str);
+            Log.d(TAG, "JSBridge: setPrimaryActionLabel");
         }
 
         @JavascriptInterface
@@ -716,7 +721,7 @@ public class LoginActivity extends AssistantActivity {
 
         @JavascriptInterface
         public void setSecondaryActionLabel(String str, int i) {
-            Log.d(TAG, "JSBridge: setSecondaryActionLabel: " + str);
+            Log.d(TAG, "JSBridge: setSecondaryActionLabel");
         }
 
         @JavascriptInterface

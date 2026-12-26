@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.languageprofile
@@ -44,7 +45,7 @@ class LanguageProfileServiceImpl : ILanguageProfileService.Stub() {
     }
 
     override fun fun2(accountName: String?, callbacks: ILanguageProfileCallbacks?) {
-        Log.d(TAG, "fun2($accountName)")
+        Log.d(TAG, "fun2")
         callbacks?.onString(Status.SUCCESS, "ULP not available.")
     }
 
@@ -53,7 +54,7 @@ class LanguageProfileServiceImpl : ILanguageProfileService.Stub() {
         params: LanguagePreferenceParams?,
         callbacks: ILanguageProfileCallbacks?
     ) {
-        Log.d(TAG, "getLanguagePreferences($accountName, $params)")
+        Log.d(TAG, "getLanguagePreferences")
         callbacks?.onLanguagePreferences(Status.SUCCESS, emptyList())
     }
 
@@ -62,7 +63,7 @@ class LanguageProfileServiceImpl : ILanguageProfileService.Stub() {
         params: LanguageFluencyParams?,
         callbacks: ILanguageProfileCallbacks?
     ) {
-        Log.d(TAG, "getLanguageFluencies($accountName, $params)")
+        Log.d(TAG, "getLanguageFluencies")
         callbacks?.onLanguageFluencies(Status.SUCCESS, emptyList())
     }
 
@@ -71,12 +72,12 @@ class LanguageProfileServiceImpl : ILanguageProfileService.Stub() {
         settings: ClientLanguageSettings?,
         callback: IStatusCallback?
     ) {
-        Log.d(TAG, "getLanguageSettings($accountName, $settings)")
+        Log.d(TAG, "getLanguageSettings")
         callback?.onResult(Status.SUCCESS)
     }
 
     override fun removeLanguageSettings(accountName: String?, callback: IStatusCallback?) {
-        Log.d(TAG, "removeLanguageSettings($accountName)")
+        Log.d(TAG, "removeLanguageSettings")
         callback?.onResult(Status.SUCCESS)
     }
 

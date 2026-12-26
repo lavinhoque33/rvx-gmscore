@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.appinivite.utils
@@ -12,7 +13,6 @@ import com.android.volley.NetworkResponse
 import com.android.volley.ParseError
 import com.android.volley.Request
 import com.android.volley.Request.Method.POST
-import com.android.volley.RequestQueue
 import com.android.volley.Response
 import com.android.volley.VolleyError
 import com.android.volley.toolbox.HttpHeaderParser
@@ -34,6 +34,7 @@ import org.microg.gms.appinvite.MutateOperation
 import org.microg.gms.appinvite.MutateOperationId
 import org.microg.gms.appinvite.SystemInfo
 import org.microg.gms.common.Constants
+import org.microg.gms.common.PrivateVolley
 import org.microg.gms.utils.digest
 import org.microg.gms.utils.getCertificates
 import org.microg.gms.utils.toHexString
@@ -48,7 +49,7 @@ import kotlin.coroutines.suspendCoroutine
 
 object DynamicLinkUtils {
 
-    suspend fun requestLinkResponse(linkUrl: String, queue: RequestQueue): MutateAppInviteLinkResponse? {
+    suspend fun requestLinkResponse(linkUrl: String): MutateAppInviteLinkResponse? {
         val request = ProtobufPostRequest(
             "https://datamixer-pa.googleapis.com/v1/mutateonekey?alt=proto&key=AIzaSyAP-gfH3qvi6vgHZbSYwQ_XHqV_mXHhzIk", MutateOperation(
                 id = MutateOperationId.AppInviteLink, mutateRequest = MutateDataRequest(
@@ -70,7 +71,7 @@ object DynamicLinkUtils {
             ), MutateDataResponseWithError.ADAPTER
         )
         val response = try {
-            request.sendAndAwait(queue)
+            request.sendAndAwait()
         } catch (e: Exception) {
             return null
         }
@@ -78,8 +79,11 @@ object DynamicLinkUtils {
         return response.dataResponse?.appInviteLink
     }
 
-    suspend fun requestShortLinks(context: Context, packageName: String, apiKey: String, longDynamicLink: String, queue: RequestQueue) = suspendCoroutine<JSONObject> { con ->
-        queue.add(object : JsonRequest<JSONObject>(POST, "https://firebasedynamiclinks.googleapis.com/v1/shortLinks?key=$apiKey", JSONObject().apply {
+    suspend fun requestShortLinks(
+        context: Context, packageName: String, apiKey: String, longDynamicLink: String
+    ) = suspendCoroutine<JSONObject> { con ->
+        val url = "https://firebasedynamiclinks.googleapis.com/v1/shortLinks?key=$apiKey"
+        PrivateVolley.add(url, object : JsonRequest<JSONObject>(POST, PrivateVolley.REDACTED_URL, JSONObject().apply {
             put("longDynamicLink", longDynamicLink)
         }.toString(), {
             con.resume(it)
@@ -105,7 +109,11 @@ object DynamicLinkUtils {
     }
 }
 
-internal class ProtobufPostRequest<I : Message<I, *>, O>(url: String, private val i: I, private val oAdapter: ProtoAdapter<O>) : Request<O>(Method.POST, url, null) {
+internal class ProtobufPostRequest<I : Message<I, *>, O>(
+    private val destination: String,
+    private val i: I,
+    private val oAdapter: ProtoAdapter<O>
+) : Request<O>(Method.POST, PrivateVolley.REDACTED_URL, null) {
     private val deferred = CompletableDeferred<O>()
 
     override fun getHeaders(): Map<String, String> {
@@ -138,10 +146,8 @@ internal class ProtobufPostRequest<I : Message<I, *>, O>(url: String, private va
         deferred.completeExceptionally(error)
     }
 
-    suspend fun await(): O = deferred.await()
-
-    suspend fun sendAndAwait(queue: RequestQueue): O {
-        queue.add(this)
-        return await()
+    suspend fun sendAndAwait(): O {
+        PrivateVolley.add(destination, this)
+        return deferred.await()
     }
 }

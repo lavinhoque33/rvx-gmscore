@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.api
@@ -52,10 +53,10 @@ object GellerSyncClient {
                     syncReason = syncReason,
                 )
             ).also {
-                Log.d(TAG, "syncOdlh: response items=${it}")
+                Log.d(TAG, "syncOdlh: response items=${it.items.size}")
             }
         }.onFailure {
-            Log.e(TAG, "syncOdlh failed", it)
+            Log.e(TAG, "syncOdlh failed")
         }.getOrNull()
     }
 

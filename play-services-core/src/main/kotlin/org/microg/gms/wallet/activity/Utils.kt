@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.wallet.activity
@@ -31,7 +32,7 @@ private const val TAG = "WalletUtils"
 
 fun createDeviceEnvInfo(context: Context): DeviceEnvInfo? {
     val packageInfo = tryGetPackageInfo(context, Constants.VENDING_PACKAGE_NAME)
-    Log.d(TAG, "createDeviceEnvInfo: pkg=${packageInfo?.packageName} ver=${packageInfo?.versionName}/${packageInfo?.versionCode}")
+    Log.d(TAG, "createDeviceEnvInfo: vending installed=${packageInfo != null}, ver=${packageInfo?.versionCode}")
     return createDeviceEnvInfo(
         context,
         gpVersionCode = packageInfo?.versionCode?.toLong() ?: 0L,
@@ -185,7 +186,7 @@ fun tryGetPackageInfo(context: Context, packageName: String): PackageInfo? {
     return try {
         context.packageManager.getPackageInfo(packageName, 0)
     } catch (e: PackageManager.NameNotFoundException) {
-        Log.w(TAG, "tryGetPackageInfo($packageName) not installed", e)
+        Log.w(TAG, "tryGetPackageInfo: package not installed")
         null
     }
 }

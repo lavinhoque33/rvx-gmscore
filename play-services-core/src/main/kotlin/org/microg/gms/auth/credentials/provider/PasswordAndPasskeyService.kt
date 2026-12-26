@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials.provider
@@ -61,7 +62,7 @@ open class PasswordAndPasskeyService : CredentialProviderService() {
                         TYPE_PUBLIC_KEY_CREDENTIAL -> handlePublicKeyCredentialRequest(option as BeginGetPublicKeyCredentialOption, request)
                         TYPE_PASSWORD_CREDENTIAL -> emptyList() // TODO: handle password credential request
                         else -> emptyList<CredentialEntry>().also {
-                            Log.d(TAG, "Unsupported credential type: ${option.type}")
+                            Log.d(TAG, "Unsupported credential type")
                         }
                     }
                 }
@@ -72,7 +73,7 @@ open class PasswordAndPasskeyService : CredentialProviderService() {
                 .also { Log.d(TAG, "Returning ${credentialEntries.size} credential entries") })
 
         }.onFailure { e ->
-            Log.e(TAG, "Error in onBeginGetCredential", e)
+            Log.e(TAG, "Error in onBeginGetCredential")
             callback.onError(GetCredentialUnknownException(e.message))
         }
     }
@@ -86,7 +87,7 @@ open class PasswordAndPasskeyService : CredentialProviderService() {
         var entries = Database(this).getKnownRegistrationInfo(options.rpId)
             .filter { it.transport == Transport.SCREEN_LOCK } // TODO: Also show known remote credentials?
             .filter { info -> options.allowList.isNullOrEmpty() || options.allowList!!.any { it.id.encodeBase64Url() == info.credential } }
-            .also { Log.d(TAG, "Found ${it.size} credentials for rpId: ${options.rpId}") }
+            .also { Log.d(TAG, "Found ${it.size} matching credentials") }
             .mapNotNull { credentialInfo ->
                 createSignInCredentialEntry(credentialInfo, option, !options.allowList.isNullOrEmpty())
             }
@@ -104,7 +105,7 @@ open class PasswordAndPasskeyService : CredentialProviderService() {
 
         entries
     }.getOrElse { e ->
-        Log.e(TAG, "Error handling public key credential request", e)
+        Log.e(TAG, "Error handling public key credential request")
         emptyList()
     }
 
@@ -127,7 +128,7 @@ open class PasswordAndPasskeyService : CredentialProviderService() {
             isAutoSelectAllowed = isAutoSelectAllowed
         )
     }.getOrElse { e ->
-        Log.e(TAG, "Error parsing credential user info", e)
+        Log.e(TAG, "Error parsing credential user info")
         null
     }
 
@@ -141,10 +142,10 @@ open class PasswordAndPasskeyService : CredentialProviderService() {
                 TYPE_PUBLIC_KEY_CREDENTIAL -> handleCreatePublicKeyCredential(request as BeginCreatePublicKeyCredentialRequest, callback)
                 TYPE_PASSWORD_CREDENTIAL -> error("Password credential creation not supported")
                 else -> callback.onError(CreateCredentialUnknownException())
-                    .also { Log.w(TAG, "Unsupported credential type: ${request.type}") }
+                    .also { Log.w(TAG, "Unsupported create credential type") }
             }
         }.onFailure { e ->
-            Log.e(TAG, "Error in onBeginCreateCredential", e)
+            Log.e(TAG, "Error in onBeginCreateCredential")
             callback.onError(CreateCredentialUnknownException(e.message))
         }
     }
@@ -164,7 +165,7 @@ open class PasswordAndPasskeyService : CredentialProviderService() {
             .also { Log.d(TAG, "Returning create credential response for passkey") })
 
     }.onFailure { e ->
-        Log.e(TAG, "Error creating public key credential entry", e)
+        Log.e(TAG, "Error creating public key credential entry")
         callback.onError(CreateCredentialUnknownException(e.message))
     }
 

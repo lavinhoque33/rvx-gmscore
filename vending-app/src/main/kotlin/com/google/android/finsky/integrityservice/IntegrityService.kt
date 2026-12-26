@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.finsky.integrityservice
@@ -96,12 +97,12 @@ private class IntegrityServiceImpl(private val context: Context, override val li
     }
 
     override fun requestAndShowDialog(bundle: Bundle?, callback: IRequestDialogCallback?) {
-        Log.d(TAG, "requestAndShowDialog(bundle=$bundle)")
+        Log.d(TAG, "requestAndShowDialog")
 
         try {
             callback?.onRequestDialog(Bundle())
         } catch (e: RemoteException) {
-            Log.e(TAG, "requestAndShowDialog: callback failed", e)
+            Log.e(TAG, "requestAndShowDialog: callback failed")
         }
     }
 

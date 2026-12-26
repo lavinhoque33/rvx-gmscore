@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2019 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -63,12 +64,12 @@ public class RemoteListenerProxy<T extends IInterface> implements ServiceConnect
                         intent.setPackage(resolveInfo.serviceInfo.packageName);
                         intent.setClassName(resolveInfo.serviceInfo.packageName, resolveInfo.serviceInfo.name);
                         connecting = context.bindService(intent, this, Context.BIND_AUTO_CREATE);
-                        if (!connecting) Log.d(TAG, "Could not connect to: " + intent);
+                        if (!connecting) Log.d(TAG, "Could not connect to remote listener");
                         return connecting;
                     }
                     return false;
                 } catch (Exception e) {
-                    Log.w(TAG, e);
+                    Log.w(TAG, "Remote listener call failed");
                 }
             }
             return true;
@@ -124,7 +125,7 @@ public class RemoteListenerProxy<T extends IInterface> implements ServiceConnect
                         Object asInterface = Class.forName(tClass.getName() + "$Stub").getMethod("asInterface", IBinder.class).invoke(null, remote);
                         method.invoke(asInterface, args);
                     } catch (Exception e) {
-                        Log.w(TAG, e);
+                        Log.w(TAG, "Remote listener call failed");
                     }
                 }
             });

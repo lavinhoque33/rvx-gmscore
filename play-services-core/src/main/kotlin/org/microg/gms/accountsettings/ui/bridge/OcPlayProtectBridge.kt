@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui.bridge
@@ -20,37 +21,37 @@ class OcPlayProtectBridge(val webView: WebView) {
 
     @JavascriptInterface
     fun enablePlayProtect(protectId: Int?) {
-        Log.d(TAG, "enablePlayProtect: protectId: $protectId")
+        Log.d(TAG, "enablePlayProtect")
         ocPlayProtectCallback(protectId)
     }
 
     @JavascriptInterface
     fun getHarmfulAppsCount(protectId: Int?) {
-        Log.d(TAG, "getHarmfulAppsCount: protectId: $protectId")
+        Log.d(TAG, "getHarmfulAppsCount")
         ocPlayProtectCallback(protectId)
     }
 
     @JavascriptInterface
     fun getLastScanTimeMs(protectId: Int?) {
-        Log.d(TAG, "getLastScanTimeMs: protectId: $protectId")
+        Log.d(TAG, "getLastScanTimeMs")
         ocPlayProtectCallback(protectId)
     }
 
     @JavascriptInterface
     fun isPlayProtectEnabled(protectId: Int?) {
-        Log.d(TAG, "isPlayProtectEnabled: protectId: $protectId")
+        Log.d(TAG, "isPlayProtectEnabled")
         ocPlayProtectCallback(protectId)
     }
 
     @JavascriptInterface
     fun isPlayStoreVersionValid(protectId: Int?) {
-        Log.d(TAG, "isPlayStoreVersionValid: protectId: $protectId")
+        Log.d(TAG, "isPlayStoreVersionValid")
         ocPlayProtectCallback(protectId, true)
     }
 
     @JavascriptInterface
     fun startPlayProtectActivity(protectId: Int?) {
-        Log.d(TAG, "startPlayProtectActivity: protectId: $protectId")
+        Log.d(TAG, "startPlayProtectActivity")
         ocPlayProtectCallbackV2(protectId)
     }
 

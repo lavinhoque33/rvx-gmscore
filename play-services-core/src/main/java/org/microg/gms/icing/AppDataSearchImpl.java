@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,13 +45,13 @@ public class AppDataSearchImpl extends IAppDataSearch.Stub {
 
     @Override
     public boolean requestIndexing(String packageName, String accountName, long l, RequestIndexingSpecification specs) throws RemoteException {
-        Log.d(TAG, "requestIndexing: " + accountName + " @ " + packageName + ", " + l);
+        Log.d(TAG, "requestIndexing");
         return true;
     }
 
     @Override
     public CorpusStatus getStatus(String packageName, String accountName) throws RemoteException {
-        Log.d(TAG, "getStatus: " + accountName + " @ " + packageName);
+        Log.d(TAG, "getStatus");
         CorpusStatus status = new CorpusStatus();
         status.found = true;
         return status;
@@ -58,7 +59,7 @@ public class AppDataSearchImpl extends IAppDataSearch.Stub {
 
     @Override
     public PIMEUpdateResponse requestPIMEUpdate(String s1, String s2, int i, byte[] bs) throws RemoteException {
-        Log.d(TAG, "requestPIMEUpdate: " + s1 + ", " + s2 + ", " + i + ", " + (bs == null ? "null" : new String(bs)));
+        Log.d(TAG, "requestPIMEUpdate");
         return new PIMEUpdateResponse();
     }
 }

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.googlehelp.ui
@@ -51,7 +52,6 @@ class GoogleHelpRedirectActivity : AppCompatActivity() {
             return
         }
         val callingPackage = intent.getStringExtra(KEY_PACKAGE_NAME) ?: callingPackage ?: callingActivity?.packageName ?: return finish()
-        Log.d(TAG, "onCreate callingPackage: $callingPackage")
         val googleHelp = intent.getParcelableExtra<GoogleHelp>(GOOGLE_HELP_KEY)
         var inProductHelp: InProductHelp? = null
         if (googleHelp == null) {
@@ -59,15 +59,13 @@ class GoogleHelpRedirectActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launchWhenCreated {
-            Log.d(TAG, "onCreate: googleHelp: ${googleHelp ?: inProductHelp?.googleHelp}")
             val searchId = googleHelp?.appContext ?: inProductHelp?.googleHelp?.appContext
             val answerUrl = runCatching { requestHelpLink(callingPackage, searchId).content?.info?.answerUrl }.getOrNull()
-            Log.d(TAG, "requestHelpLink answerUrl: $answerUrl")
+            Log.d(TAG, "requestHelpLink: answer available=${answerUrl != null}")
             val url = answerUrl ?: googleHelp?.uri?.toString() ?: inProductHelp?.googleHelp?.uri?.toString() ?: return@launchWhenCreated finish()
-            Log.d(TAG, "Open $url for $callingPackage in Browser")
             val targetIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             val resolveInfoList = packageManager.queryIntentActivities(targetIntent, 0)
-            Log.d(TAG, "resolveInfoList: $resolveInfoList")
+            Log.d(TAG, "Open help link: browser available=${resolveInfoList.isNotEmpty()}")
             if (resolveInfoList.isNotEmpty()) {
                 startActivity(targetIntent)
             }
@@ -87,19 +85,19 @@ class GoogleHelpRedirectActivity : AppCompatActivity() {
                 return result
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error deserializing InProductHelp", e)
+            Log.e(TAG, "Error deserializing InProductHelp")
         }
         return null
     }
 
     private suspend fun requestHelpLink(callingPackage: String, searchId: String?) = suspendCoroutine { sus ->
         Volley.newRequestQueue(this.applicationContext).add(object : Request<ResponseContentWarp>(Method.POST, HELP_URL, {
-            Log.d(TAG, "requestHelpLink: ", it)
+            Log.d(TAG, "requestHelpLink failed")
             sus.resumeWithException(it)
         }) {
 
             override fun deliverResponse(response: ResponseContentWarp) {
-                Log.d(TAG, "requestHelpLink response: $response")
+                Log.d(TAG, "requestHelpLink response received")
                 sus.resume(response)
             }
 
@@ -108,9 +106,7 @@ class GoogleHelpRedirectActivity : AppCompatActivity() {
                     appInfo = CallerAppInfo.Builder().apply { packageName = callingPackage }.build()
                     deviceInfo = DeviceInfo.Builder().apply { language = Locale.getDefault().language }.build()
                     body = RequestBody.Builder().apply { appContext = searchId }.build()
-                }.build().also {
-                    Log.d(TAG, "requestBody: $it")
-                }.encode()
+                }.build().encode()
             }
 
             override fun getBodyContentType(): String = "application/x-protobuf"

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.recaptcha.modac.signals
@@ -41,7 +42,7 @@ internal class DefaultSignalCollectionManager(context: Context) : SignalCollecti
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "DroidGuard signal collection failed", e)
+            Log.w(TAG, "DroidGuard signal collection failed")
             null
         }
         return SignalEnvelopeBuilder.build(action = request.action, droidGuardResult = result)

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.chimera
@@ -44,13 +45,13 @@ class ServiceProvider : ContentProvider() {
                 } else {
                     intent.setClass(context, DummyService::class.java)
                 }
-                Log.d(TAG, "$method: $serviceAction -> $intent")
+                Log.d(TAG, "serviceIntentCall: resolved=${resolveInfo != null}")
                 return bundleOf(
                         "serviceResponseIntentKey" to intent
                 )
             }
             else -> {
-                Log.d(TAG, "$method: $arg, $extras")
+                Log.d(TAG, "call: unsupported method")
                 return super.call(method, arg, extras)
             }
         }
@@ -58,27 +59,27 @@ class ServiceProvider : ContentProvider() {
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? {
         val cursor = MatrixCursor(COLUMNS)
-        Log.d(TAG, "query: $uri")
+        Log.d(TAG, "query")
         return cursor
     }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? {
-        Log.d(TAG, "insert: $uri, $values")
+        Log.d(TAG, "insert")
         return uri
     }
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int {
-        Log.d(TAG, "update: $uri, $values, $selection, $selectionArgs")
+        Log.d(TAG, "update")
         return 0
     }
 
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
-        Log.d(TAG, "delete: $uri, $selection, $selectionArgs")
+        Log.d(TAG, "delete")
         return 0
     }
 
     override fun getType(uri: Uri): String {
-        Log.d(TAG, "getType: $uri")
+        Log.d(TAG, "getType")
         return "vnd.android.cursor.item/com.google.android.gms.chimera"
     }
 

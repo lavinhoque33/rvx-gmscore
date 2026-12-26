@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games
@@ -54,7 +55,7 @@ class GamesConnectService : BaseService(TAG, GmsService.GAMES) {
 class GamesConnectServiceImpl(val context: Context, override val lifecycle: Lifecycle, val packageName: String) : IGamesConnectService.Stub(), LifecycleOwner {
 
     override fun signIn(callback: IGamesConnectCallbacks?, request: GamesSignInRequest?) {
-        Log.d(TAG, "signIn($request)")
+        Log.d(TAG, "signIn")
         suspend fun sendSignInRequired() {
             val resolution = PendingIntentCompat.getActivity(context, packageName.hashCode(), Intent(context, GamesSignInActivity::class.java).apply {
                 putExtra(EXTRA_GAME_PACKAGE_NAME, packageName)
@@ -82,7 +83,7 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
                 Log.d(TAG, "signIn success")
                 callback?.onSignIn(Status.SUCCESS, GamesSignInResponse().apply { gameRunToken = UUID.randomUUID().toString() })
             } else {
-                runCatching { sendSignInRequired() }.onFailure { Log.w(TAG, "signIn fail", it) }
+                runCatching { sendSignInRequired() }.onFailure { Log.w(TAG, "signIn fail") }
             }
         }
     }
@@ -95,7 +96,7 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
                 Log.d(TAG, "autoSelectLogin account is null but game is played")
                 return false
             }
-            Log.d(TAG, "autoSelectLogin signInType: ${request?.signInType} account: $account")
+            Log.d(TAG, "autoSelectLogin signInType: ${request?.signInType}, account selected: ${account != null}")
             if (account == null && request?.signInType == 1) {
                 account = GamesConfigurationService.getDefaultAccount(context, GAMES_PACKAGE_NAME)
                     ?: AccountManager.get(context).getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE).find { targetAccount ->
@@ -106,7 +107,7 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
                 Log.d(TAG, "autoSelectLogin Accounts is Empty")
                 return false
             }
-            Log.d(TAG, "autoSelectLogin: account: ${account.name}")
+            Log.d(TAG, "autoSelectLogin: checking selected account")
             val authManager = AuthManager(context, account.name, packageName, "oauth2:${Scopes.GAMES_LITE}")
             if (!authManager.isPermitted && !AuthPrefs.isTrustGooglePermitted(context)) return false
             val performGamesSignInStatus = performGamesSignIn(context, packageName, account)
@@ -115,7 +116,7 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
             }
             return performGamesSignInStatus
         }.onFailure {
-            Log.d(TAG, "autoSelectLogin fail", it)
+            Log.d(TAG, "autoSelectLogin fail")
         }
         return false
     }

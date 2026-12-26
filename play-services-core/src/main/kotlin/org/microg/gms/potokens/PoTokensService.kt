@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.potokens
@@ -54,7 +55,6 @@ class PoTokensServiceImpl(
     }
 
     override fun responseStatusToken(call: ITokenCallbacks, i: Int, bArr: ByteArray) {
-        Log.d(TAG, "responseStatusToken packageName: $packageName")
         lifecycleScope.launchWhenStarted {
             Log.d(TAG, "responseStatusToken start")
             runCatching {

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package org.microg.gms.recaptcha
 
@@ -73,7 +74,7 @@ class RecaptchaServiceImpl(
     private var realRecaptchaImpl: RecaptchaImpl? = null
 
     override fun verifyWithRecaptcha(callback: IExecuteCallback, siteKey: String, packageName: String) {
-        Log.d(TAG, "Not yet implemented: verifyWithRecaptcha($siteKey, $packageName)")
+        Log.d(TAG, "Not yet implemented: verifyWithRecaptcha")
     }
 
     override fun init(callback: IInitCallback, siteKey: String) {
@@ -93,26 +94,24 @@ class RecaptchaServiceImpl(
 
     override fun close(callback: ICloseCallback, handle: RecaptchaHandle) {
         lifecycleScope.launch {
-            Log.d(TAG, "close($handle)")
+            Log.d(TAG, "close")
             try {
                 if (realRecaptchaImpl == null) {
                     throw UnsupportedOperationException("Method <close> realRecaptchaImpl is null")
                 }
-                Log.d(TAG, "close realRecaptchaImpl:${realRecaptchaImpl}")
                 callback.onClosed(Status.SUCCESS, realRecaptchaImpl!!.close(handle))
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "close failed")
             }
         }
     }
 
     override fun init2(callback: IInitCallback, params: InitParams) {
         lifecycleScope.launch {
-            Log.d(TAG, "init($params)")
+            Log.d(TAG, "init")
             try {
                 Log.d(TAG, "imps size: ${imps.size}")
                 for (recaptchaImpl in imps) {
-                    Log.d(TAG, "recaptchaImpl:${recaptchaImpl}")
                     val recaptchaHandle = runCatching { recaptchaImpl.init(params) }.getOrNull() ?: continue
                     realRecaptchaImpl = recaptchaImpl
                     if (params.version == LEGACY_VERSION) {
@@ -120,14 +119,14 @@ class RecaptchaServiceImpl(
                     } else {
                         callback.onResults(Status.SUCCESS, InitResults().also { it.handle = recaptchaHandle })
                     }
-                    Log.d(TAG, "realRecaptchaImpl:${realRecaptchaImpl}")
+                    Log.d(TAG, "init succeeded")
                     return@launch
                 }
                 if (realRecaptchaImpl == null) {
                     throw UnsupportedOperationException("Method <init2> realRecaptchaImpl is null")
                 }
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "init failed")
                 try {
                     if (params.version == LEGACY_VERSION) {
                         callback.onHandle(Status.INTERNAL_ERROR, null)
@@ -142,13 +141,12 @@ class RecaptchaServiceImpl(
     }
 
     override fun execute2(callback: IExecuteCallback, params: ExecuteParams) {
-        Log.d(TAG, "execute($params)")
+        Log.d(TAG, "execute")
         lifecycleScope.launch {
             try {
                 if (realRecaptchaImpl == null) {
                     throw UnsupportedOperationException("Method <execute2> realRecaptchaImpl is null")
                 }
-                Log.d(TAG, "execute2 realRecaptchaImpl:${realRecaptchaImpl}")
                 val data = realRecaptchaImpl!!.execute(params)
                 if (params.version == LEGACY_VERSION) {
                     callback.onData(Status.SUCCESS, data)
@@ -156,7 +154,7 @@ class RecaptchaServiceImpl(
                     callback.onResults(Status.SUCCESS, ExecuteResults().also { it.data = data })
                 }
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "execute failed")
                 try {
                     if (params.version == LEGACY_VERSION) {
                         callback.onData(Status.INTERNAL_ERROR, null)

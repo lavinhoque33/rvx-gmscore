@@ -1,3 +1,7 @@
+/*
+ * Modified by lavin33, 2026-12-04
+ */
+
 package org.microg.gms.accountaction
 
 import android.accounts.Account
@@ -77,7 +81,7 @@ fun Context.resolveAuthErrorMessage(s: String): Resolution? = if (s.startsWith("
     BAD_AUTHENTICATION -> Reauthenticate
 
     else -> null
-}.also { Log.d(TAG, "Error was: $s. Diagnosis: $it.") }
+}.also { Log.d(TAG, "Auth error diagnosis: $it") }
 
 fun Context.checkRequirementSatisfied(requirement: Requirement): Boolean = when (requirement) {
     Requirement.ENABLE_CHECKIN -> isCheckinEnabled()

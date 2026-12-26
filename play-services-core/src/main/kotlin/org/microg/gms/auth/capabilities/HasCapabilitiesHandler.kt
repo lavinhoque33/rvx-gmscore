@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package org.microg.gms.auth.capabilities
 
@@ -36,7 +37,7 @@ class HasCapabilitiesHandler(private val context: Context) {
         //    already known on this account are considered granted.
         val services = am.getUserData(account, UserDataKeys.SERVICES)
             ?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
-        Log.d(TAG, "handle: caps=$caps services=$services")
+        Log.d(TAG, "handle: caps=${caps.size} services=${services.size}")
         val unresolved = caps.filterNot { cap ->
             if (cap.startsWith("service_"))
                 services.contains(cap.removePrefix("service_"))
@@ -96,7 +97,7 @@ class HasCapabilitiesHandler(private val context: Context) {
                 lastSyncAt[account] = SystemClock.elapsedRealtime()
                 true
             } catch (e: Exception) {
-                Log.w(TAG, "Account state sync failed: ${e.message}")
+                Log.w(TAG, "Account state sync failed")
                 false
             }
         }

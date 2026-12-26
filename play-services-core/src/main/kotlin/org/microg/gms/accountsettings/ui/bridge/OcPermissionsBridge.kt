@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui.bridge
@@ -20,13 +21,13 @@ class OcPermissionsBridge(val webView: WebView) {
 
     @JavascriptInterface
     fun checkPermissions(permissionBase64: String?): String? {
-        Log.d(TAG, "checkPermissions: permissionBase64: $permissionBase64")
+        Log.d(TAG, "checkPermissions")
         return null
     }
 
     @JavascriptInterface
     fun ensurePermissions(permissionBase64: String?) {
-        Log.d(TAG, "ensurePermissions: permissionBase64: $permissionBase64")
+        Log.d(TAG, "ensurePermissions")
         val format = String.format(Locale.ROOT, "window.ocPermissionsEnsurePermissionsCallback(%s, %s)", null, true)
         evaluateJavascriptCallback(webView, format)
     }

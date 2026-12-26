@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials.provider
@@ -78,8 +79,6 @@ class SignInProxyActivity : CredentialProviderActivity() {
             SignInCredential.CREATOR
         )
 
-        Log.d(TAG, "Got SignInCredential: email=${signInCredential.id}, googleIdToken=${signInCredential.googleIdToken?.take(50)}...")
-
         val credentialData = Bundle().apply {
             putString(GOOGLE_ID_BUNDLE_KEY_ID, signInCredential.id)
             putString(GOOGLE_ID_BUNDLE_KEY_ID_TOKEN, signInCredential.googleIdToken)
@@ -100,7 +99,7 @@ class SignInProxyActivity : CredentialProviderActivity() {
         Log.d(TAG, "Returning credential to Credential Manager")
         finish()
     }.onFailure { e ->
-        Log.e(TAG, "Error processing sign-in result", e)
+        Log.e(TAG, "Error processing sign-in result")
         finishWithException(e.message)
     }
 }

@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.findmydevice.spot.locationreporting
@@ -39,21 +40,21 @@ class LocationReportService : BaseService(TAG, GmsService.FIND_MY_DEVICE_SPOT) {
 
 class SpotLocationReportServiceImpl(val packageName: String, val context: Context, override val lifecycle: Lifecycle) : ISpotLocationReportService.Stub(), LifecycleOwner {
     override fun locationReport(callbacks: ISpotLocationReportCallbacks?, request: LocationReportRequest?) {
-        Log.d(TAG, "Unimplement locationReport: $request")
+        Log.d(TAG, "Unimplement locationReport")
     }
 
     override fun getLocationReportingState(
         callbacks: ISpotLocationReportCallbacks?,
         request: GetLocationReportingStateRequest?
     ) {
-        Log.d(TAG, "Unimplement getLocationReportingState: $request")
+        Log.d(TAG, "Unimplement getLocationReportingState")
     }
 
     override fun disableLocationReporting(
         callbacks: ISpotLocationReportCallbacks?,
         request: DisableLocationReportingRequest?
     ) {
-        Log.d(TAG, "Unimplement disableLocationReporting: $request")
+        Log.d(TAG, "Unimplement disableLocationReporting")
     }
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean =

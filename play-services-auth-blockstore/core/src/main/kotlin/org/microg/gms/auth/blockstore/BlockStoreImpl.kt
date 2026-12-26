@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.blockstore
@@ -37,7 +38,7 @@ class BlockStoreImpl(context: Context, val callerPackage: String) {
     }
 
     suspend fun deleteBytesWithRequest(request: DeleteBytesRequest?): Boolean = withContext(Dispatchers.IO) {
-        Log.d(TAG, "deleteBytesWithRequest: callerPackage: $callerPackage")
+        Log.d(TAG, "deleteBytesWithRequest")
         val localData = initSpByPackage()
         if (request == null || localData.isNullOrEmpty()) return@withContext false
         if (request.deleteAll) {
@@ -49,7 +50,7 @@ class BlockStoreImpl(context: Context, val callerPackage: String) {
     }
 
     suspend fun retrieveBytesWithRequest(request: RetrieveBytesRequest?): RetrieveBytesResponse? = withContext(Dispatchers.IO) {
-        Log.d(TAG, "retrieveBytesWithRequest: callerPackage: $callerPackage")
+        Log.d(TAG, "retrieveBytesWithRequest")
         val localData = initSpByPackage()
         if (request == null || localData.isNullOrEmpty()) return@withContext null
         val data = mutableListOf<RetrieveBytesResponse.BlockstoreData>()
@@ -64,7 +65,7 @@ class BlockStoreImpl(context: Context, val callerPackage: String) {
     }
 
     suspend fun retrieveBytes(): ByteArray? = withContext(Dispatchers.IO) {
-        Log.d(TAG, "retrieveBytes: callerPackage: $callerPackage")
+        Log.d(TAG, "retrieveBytes")
         val localData = initSpByPackage()
         if (localData.isNullOrEmpty()) return@withContext null
         val savedKey = localData.keys.firstOrNull { it == "$callerPackage:${BlockstoreClient.DEFAULT_BYTES_DATA_KEY}" } ?: return@withContext null

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui.bridge
@@ -33,7 +34,7 @@ class OcFilePickerBridge(val activity: MainActivity, val webView: WebView, val e
 
     @JavascriptInterface
     fun pick(requestId: Int, mimeType: String?) {
-        Log.d(TAG, "pick: requestId = $requestId, mimeType = $mimeType")
+        Log.d(TAG, "pick")
         currentRequestId = requestId
         val type = mimeType ?: "*/*"
 
@@ -41,7 +42,7 @@ class OcFilePickerBridge(val activity: MainActivity, val webView: WebView, val e
             try {
                 pickerUtils.launchChooser(type)
             } catch (e: Exception) {
-                Log.w(TAG, "pick: launchChooser error", e)
+                Log.w(TAG, "pick: launchChooser error")
                 notifyJavascript(requestId, ResultStatus.FAILED.value, "", "")
             }
         }
@@ -49,7 +50,7 @@ class OcFilePickerBridge(val activity: MainActivity, val webView: WebView, val e
 
     @JavascriptInterface
     fun resume(requestId: Int) {
-        Log.d(TAG, "resume: requestId: $requestId lastResult:$lastResult")
+        Log.d(TAG, "resume")
         val lastResult = this.lastResult
 
         runOnMainLooper {
@@ -95,7 +96,7 @@ class OcFilePickerBridge(val activity: MainActivity, val webView: WebView, val e
                     throw RuntimeException("Failed to open input stream")
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "handleResult: ", e)
+                Log.w(TAG, "handleResult: failed to read picked file")
                 runOnMainLooper {
                     val pendingId = pendingRequestId
                     if (pendingId != null) {
@@ -112,7 +113,7 @@ class OcFilePickerBridge(val activity: MainActivity, val webView: WebView, val e
     }
 
     private fun notifyJavascript(requestId: Int, status: Int, mimeType: String, data: String) {
-        Log.d(TAG, "notifyJavascript: requestId: $requestId status: $status mimeType: $mimeType, data: $data")
+        Log.d(TAG, "notifyJavascript: status: $status")
         val escapedData = data.replace("\\", "\\\\").replace("'", "\\'")
         val script = "window.ocFilePickerCallback($requestId, $status, '$mimeType', '$escapedData')"
         evaluateJavascriptCallback(webView, script)

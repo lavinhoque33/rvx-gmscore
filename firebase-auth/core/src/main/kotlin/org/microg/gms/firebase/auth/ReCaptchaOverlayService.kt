@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.firebase.auth
@@ -25,6 +26,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
 import org.microg.gms.firebase.auth.core.R
+import org.microg.gms.common.QuietWebChromeClient
 import org.microg.gms.profile.Build
 import org.microg.gms.profile.ProfileManager
 import kotlin.coroutines.resume
@@ -104,6 +106,7 @@ class ReCaptchaOverlayService : Service() {
                 return@setOnTouchListener true
             }
             val view = container.findViewById<WebView>(R.id.web)
+            view.webChromeClient = QuietWebChromeClient()
             view.setPadding(pad, pad, pad, pad)
             val settings = view.settings
             settings.javaScriptEnabled = true
@@ -132,18 +135,18 @@ class ReCaptchaOverlayService : Service() {
 
         private val recaptchaServiceConnection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                Log.d(TAG, "onReCaptchaToken: onServiceConnected: $name")
+                Log.d(TAG, "onReCaptchaToken: onServiceConnected")
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
-                Log.d(TAG, "onReCaptchaToken: onServiceDisconnected: $name")
+                Log.d(TAG, "onReCaptchaToken: onServiceDisconnected")
             }
         }
 
         class ReCaptchaCallback(private val overlay: ReCaptchaOverlayService) {
             @JavascriptInterface
             fun onReCaptchaToken(token: String) {
-                Log.d(TAG, "onReCaptchaToken: $token")
+                Log.d(TAG, "onReCaptchaToken")
                 overlay.finishResult(Activity.RESULT_OK, token)
             }
         }

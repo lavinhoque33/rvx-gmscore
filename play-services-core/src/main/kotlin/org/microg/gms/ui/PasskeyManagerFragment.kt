@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.ui
@@ -47,7 +48,7 @@ class PasskeyManagerFragment : PreferenceFragmentCompat() {
         lifecycleScope.launchWhenResumed {
             val list = withContext(Dispatchers.IO) {
                 runCatching { Database(ctx).getAllKnownRegistrations() }
-                    .onFailure { Log.w(TAG, "Failed to load passkeys", it) }
+                    .onFailure { Log.w(TAG, "Failed to load passkeys") }
                     .getOrDefault(emptyList())
             }
             category.removeAll()
@@ -97,7 +98,7 @@ class PasskeyManagerFragment : PreferenceFragmentCompat() {
                         ScreenLockCredentialStore(ctx).deleteKey(item.rpId, keyId)
                     }
                     Database(ctx).deleteKnownRegistration(item.rpId, item.credentialId)
-                }.onFailure { Log.w(TAG, "Failed to delete passkey", it) }.isSuccess
+                }.onFailure { Log.w(TAG, "Failed to delete passkey") }.isSuccess
             }
             Log.d(TAG, "performDelete ok? = $ok")
             updateContent()

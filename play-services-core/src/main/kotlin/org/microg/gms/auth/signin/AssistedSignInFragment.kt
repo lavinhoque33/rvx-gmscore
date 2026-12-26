@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.signin
@@ -138,12 +139,12 @@ class AssistedSignInFragment : BottomSheetDialogFragment() {
             val authStatus = try {
                 checkAccountAuthStatus(requireContext(), clientPackageName, options.scopes, account)
             } catch (e: Exception) {
-                Log.d(TAG, "checkAccountAuthStatus: account:${account.name} auth error ", e)
+                Log.d(TAG, "checkAccountAuthStatus: auth error")
                 null
             }
             authStatusList.add(Pair(account.name, authStatus))
         }
-        Log.d(TAG, "filterAccountsLogin: authStatusList: $authStatusList")
+        Log.d(TAG, "filterAccountsLogin: checked ${authStatusList.size} accounts")
         val checkAccounts = authStatusList.filter { it.second != null }
         if (checkAccounts.size == 1) {
             val pair = checkAccounts[0]
@@ -328,7 +329,7 @@ class AssistedSignInFragment : BottomSheetDialogFragment() {
                 }
                 loginResult(googleSignInAccount)
             }.onFailure {
-                Log.d(TAG, "startLogin: error", it)
+                Log.d(TAG, "startLogin: error")
                 errorResult()
             }
         }

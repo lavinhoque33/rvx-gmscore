@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.recaptcha.modac.storage
@@ -43,7 +44,7 @@ internal class RecaptchaCredentialStore(context: Context) {
         return try {
             CachedInitCredential.ADAPTER.decode(decrypted)
         } catch (e: Exception) {
-            Log.w(TAG, "Cached credential decode failed$logContext", e)
+            Log.w(TAG, "Cached credential decode failed$logContext")
             cache.delete(key)
             null
         }

@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.firebase.dynamiclinks
@@ -13,7 +14,6 @@ import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import com.android.volley.toolbox.Volley
 import com.google.android.gms.common.api.Status
 import com.google.android.gms.common.internal.GetServiceRequest
 import com.google.android.gms.common.internal.IGmsCallbacks
@@ -29,7 +29,6 @@ import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
 import org.microg.gms.fido.core.map
 import org.microg.gms.appinivite.utils.DynamicLinkUtils
-import org.microg.gms.utils.singleInstanceOf
 import org.microg.gms.utils.warnOnTransactionIssues
 import java.net.URLEncoder
 
@@ -46,10 +45,8 @@ class DynamicLinksService : BaseService(TAG, GmsService.DYNAMIC_LINKS_API) {
 
 class DynamicLinksServiceImpl(private val context: Context, private val callingPackageName: String, override val lifecycle: Lifecycle, extras: Bundle?) : IDynamicLinksService.Stub(), LifecycleOwner {
 
-    private val queue = singleInstanceOf { Volley.newRequestQueue(context) }
-
     override fun getDynamicLink(callback: IDynamicLinksCallbacks, link: String?) {
-        Log.d(TAG, "getDynamicLink: callingPackageName: $callingPackageName link: $link")
+        Log.d(TAG, "getDynamicLink: start")
         lifecycleScope.launchWhenCreated {
             try {
                 if (link == null) {
@@ -57,10 +54,12 @@ class DynamicLinksServiceImpl(private val context: Context, private val callingP
                 }
                 val linkUri = Uri.parse(link)
                 if ("http" == linkUri.scheme || "https" == linkUri.scheme) {
-                    val response = runCatching { withContext(Dispatchers.IO) { DynamicLinkUtils.requestLinkResponse(link, queue) } }.getOrNull()
+                    val response = runCatching {
+                        withContext(Dispatchers.IO) { DynamicLinkUtils.requestLinkResponse(link) }
+                    }.getOrNull()
                         ?: throw RuntimeException("requestLinkResponse failed")
                     val data = DynamicLinkData(link, response.data_?.intentData, (response.data_?.app?.minAppVersion ?: 0).toInt(), System.currentTimeMillis(), null, null)
-                    Log.d(TAG, "getDynamicLink: $link -> $data")
+                    Log.d(TAG, "getDynamicLink: resolved by server")
                     callback.onStatusDynamicLinkData(Status.SUCCESS, data)
                     return@launchWhenCreated
                 }
@@ -71,25 +70,24 @@ class DynamicLinksServiceImpl(private val context: Context, private val callingP
                     if (packageName == null) {
                         throw RuntimeException("Missing package name")
                     } else if (callingPackageName != packageName) {
-                        throw RuntimeException("Registered package name:$callingPackageName does not match link package name: $packageName")
+                        throw RuntimeException("Registered package name does not match link package name")
                     }
                     var amv = amvParameter?.takeIf { it !== "" }?.toInt() ?: 0
                     val data = DynamicLinkData(link, deepLink, amv, 0, null, null)
-                    Log.d(TAG, "getDynamicLink: $link -> $data")
+                    Log.d(TAG, "getDynamicLink: resolved locally")
                     callback.onStatusDynamicLinkData(Status.SUCCESS, data)
                     return@launchWhenCreated
                 }
-                throw RuntimeException("$link is not a valid dynamic link")
+                throw RuntimeException("Not a valid dynamic link")
             } catch (e: Exception) {
-                Log.d(TAG, "getDynamicLink: error : ${e.message}")
+                Log.d(TAG, "getDynamicLink: failed")
                 callback.onStatusDynamicLinkData(Status.SUCCESS, null)
             }
         }
     }
 
     override fun createShortDynamicLink(callback: IDynamicLinksCallbacks, extras: Bundle) {
-        extras.keySet() // Unparcel
-        Log.d(TAG, "createShortDynamicLink: $extras")
+        Log.d(TAG, "createShortDynamicLink: start")
         val domainUriPrefix = extras.getString("domainUriPrefix")
         val parameters = extras.getBundle("parameters")
         var longDynamicLink: String? = null
@@ -107,9 +105,9 @@ class DynamicLinksServiceImpl(private val context: Context, private val callingP
             lifecycleScope.launchWhenCreated {
                 val jsonResult = withContext(Dispatchers.IO) {
                     runCatching {
-                        DynamicLinkUtils.requestShortLinks(context, callingPackageName, apikey, longDynamicLink, queue)
+                        DynamicLinkUtils.requestShortLinks(context, callingPackageName, apikey, longDynamicLink)
                     }.onFailure {
-                        Log.d(TAG, "createShortDynamicLink: ", it)
+                        Log.d(TAG, "createShortDynamicLink: request failed")
                     }.getOrNull()
                 }
                 if (jsonResult == null) {

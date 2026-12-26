@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.proxy
@@ -44,17 +45,17 @@ class AuthProxyService : BaseService(TAG, GmsService.AUTH_PROXY) {
 
 class AuthServiceImpl(private val context: Context, override val lifecycle: Lifecycle, private val packageName: String) : IAuthService.Stub(), LifecycleOwner {
     override fun performProxyRequest(callbacks: IAuthCallbacks, request: ProxyRequest) {
-        Log.d(TAG, "performProxyRequest($packageName, $request)")
+        Log.d(TAG, "performProxyRequest called")
         lifecycleScope.launchWhenStarted {
             callbacks.onProxyResponse(ProxyResponse().apply { gmsStatusCode = CommonStatusCodes.CANCELED })
         }
     }
 
     override fun getSpatulaHeader(callbacks: IAuthCallbacks) {
-        Log.d(TAG, "getSpatulaHeader($packageName)")
+        Log.d(TAG, "getSpatulaHeader called")
         lifecycleScope.launchWhenStarted {
             val result = withContext(Dispatchers.IO) { AppCertManager(context).getSpatulaHeader(packageName) }
-            Log.d(TAG, "Result: $result")
+            Log.d(TAG, "getSpatulaHeader completed")
             runCatching { callbacks.onSpatulaHeader(result) }
         }
     }

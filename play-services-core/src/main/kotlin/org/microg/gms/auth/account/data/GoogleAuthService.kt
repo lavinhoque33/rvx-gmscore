@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.account.data
@@ -52,42 +53,42 @@ class GoogleAuthService : BaseService(TAG, GmsService.GOOGLE_AUTH){
 
 class GoogleAuthServiceImpl : IGoogleAuthService.Stub() {
     override fun getTokenWithDetails(callback: IGetTokenWithDetailsCallback?, account: Account?, service: String?, extras: Bundle?) {
-        Log.d(TAG, "Not yet implemented: getTokenWithDetails($account, $service, $extras)")
+        Log.d(TAG, "Not yet implemented: getTokenWithDetails")
         callback?.onTokenResults(Status.INTERNAL_ERROR, Bundle.EMPTY)
     }
 
     override fun clearToken(callback: IStatusCallback?, request: ClearTokenRequest?) {
-        Log.d(TAG, "Not yet implemented: clearToken($request)")
+        Log.d(TAG, "Not yet implemented: clearToken")
         callback?.onResult(Status.INTERNAL_ERROR)
     }
 
     override fun requestAccountsAccess(callback: IBundleCallback?, str: String?) {
-        Log.d(TAG, "Not yet implemented: requestAccountsAccess($str)")
+        Log.d(TAG, "Not yet implemented: requestAccountsAccess")
         callback?.onBundle(Status.INTERNAL_ERROR, Bundle.EMPTY)
     }
 
     override fun getAccountChangeEvents(callback: IGetAccountChangeEventsCallback?, request: AccountChangeEventsRequest?) {
-        Log.d(TAG, "Not yet implemented: getAccountChangeEvents($request)")
+        Log.d(TAG, "Not yet implemented: getAccountChangeEvents")
         callback?.onAccountChangeEventsResponse(Status.INTERNAL_ERROR, AccountChangeEventsResponse())
     }
 
     override fun getAccounts(callback: IGetAccountsCallback?, request: GetAccountsRequest?) {
-        Log.d(TAG, "Not yet implemented: getAccounts($request)")
+        Log.d(TAG, "Not yet implemented: getAccounts")
         callback?.onBundle(Status.INTERNAL_ERROR, emptyList())
     }
 
     override fun removeAccount(callback: IBundleCallback?, account: Account?) {
-        Log.d(TAG, "Not yet implemented: removeAccount($account)")
+        Log.d(TAG, "Not yet implemented: removeAccount")
         callback?.onBundle(Status.INTERNAL_ERROR, Bundle.EMPTY)
     }
 
     override fun hasCapabilities(callback: IHasCapabilitiesCallback?, request: HasCapabilitiesRequest?) {
-        Log.d(TAG, "Not yet implemented: hasCapabilities($request)")
+        Log.d(TAG, "Not yet implemented: hasCapabilities")
         callback?.onHasCapabilities(Status.INTERNAL_ERROR, 1)
     }
 
     override fun getHubToken(callback: IGetHubTokenCallback?, request: GetHubTokenRequest?) {
-        Log.d(TAG, "Not yet implemented: getHubToken($request)")
+        Log.d(TAG, "Not yet implemented: getHubToken")
         callback?.onGetHubTokenResponse(Status.INTERNAL_ERROR, GetHubTokenInternalResponse())
     }
 

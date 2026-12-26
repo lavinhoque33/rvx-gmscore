@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core
@@ -58,7 +59,6 @@ class Database(context: Context) : SQLiteOpenHelper(context, "fido.db", null, VE
                 val userJson = c.getStringOrNull(1) ?: continue
                 val transport = c.getStringOrNull(2) ?: continue
                 val timestamp = c.getLongOrNull(3) ?: 0
-                Log.d(TAG, "getKnownRegistrationInfo: credential: $credentialId user: $userJson transport: $transport")
                 result.add(CredentialUserInfo(credentialId, userJson, Transport.valueOf(transport), timestamp))
             }
         }
@@ -83,7 +83,7 @@ class Database(context: Context) : SQLiteOpenHelper(context, "fido.db", null, VE
                 val transport = try {
                     Transport.valueOf(transportName)
                 } catch (e: IllegalArgumentException) {
-                    Log.w(TAG, "Skipping registration with unknown transport: $transportName")
+                    Log.w(TAG, "Skipping registration with unknown transport")
                     continue
                 }
                 result.add(KnownRegistration(rpId, credentialId, userJson, transport, timestamp))
@@ -109,7 +109,7 @@ class Database(context: Context) : SQLiteOpenHelper(context, "fido.db", null, VE
     }
 
     fun insertKnownRegistration(rpId: String, credentialId: String, transport: Transport, userJson: String? = null) = writableDatabase.use {
-        Log.d(TAG, "insertKnownRegistration: $rpId $credentialId $transport $userJson")
+        Log.d(TAG, "insertKnownRegistration")
         val values = ContentValues().apply {
             put(COLUMN_CREDENTIAL_ID, credentialId)
             put(COLUMN_TRANSPORT, transport.name)

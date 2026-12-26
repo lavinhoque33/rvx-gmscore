@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.blockstore
@@ -65,7 +66,7 @@ class BlockstoreApiService : BaseService(TAG, AUTH_BLOCKSTORE) {
             callback.onPostInitCompleteWithConnectionInfo(
                 CommonStatusCodes.SUCCESS, BlobstoreServiceImpl(blockStoreImpl, lifecycle).asBinder(), ConnectionInfo().apply { features = FEATURES })
         } catch (e: Exception) {
-            Log.w(TAG, "handleServiceRequest", e)
+            Log.w(TAG, "handleServiceRequest failed")
             callback.onPostInitComplete(CommonStatusCodes.INTERNAL_ERROR, null, null)
         }
     }
@@ -83,7 +84,7 @@ class BlobstoreServiceImpl(val blockStore: BlockStoreImpl, override val lifecycl
     }
 
     override fun setBlockstoreData(callback: ISetBlockstoreDataCallback?, data: ByteArray?) {
-        Log.d(TAG, "Method (setBlockstoreData: ${data?.size}) called but not implemented")
+        Log.d(TAG, "Method (setBlockstoreData) called but not implemented")
     }
 
     override fun getBlockstoreData(callback: IGetBlockstoreDataCallback?) {
@@ -91,27 +92,27 @@ class BlobstoreServiceImpl(val blockStore: BlockStoreImpl, override val lifecycl
     }
 
     override fun getAccessForPackage(callback: IGetAccessForPackageCallback?, packageName: String?) {
-        Log.d(TAG, "Method (getAccessForPackage: $packageName) called but not implemented")
+        Log.d(TAG, "Method (getAccessForPackage) called but not implemented")
     }
 
     override fun setFlagWithPackage(callback: IStatusCallback?, packageName: String?, flag: Int) {
-        Log.d(TAG, "Method (setFlagWithPackage: $packageName, $flag) called but not implemented")
+        Log.d(TAG, "Method (setFlagWithPackage) called but not implemented")
     }
 
     override fun clearFlagForPackage(callback: IStatusCallback?, packageName: String?) {
-        Log.d(TAG, "Method (clearFlagForPackage: $packageName) called but not implemented")
+        Log.d(TAG, "Method (clearFlagForPackage) called but not implemented")
     }
 
     override fun updateFlagForPackage(callback: IStatusCallback?, packageName: String?, value: Int) {
-        Log.d(TAG, "Method (updateFlagForPackage: $packageName, $value) called but not implemented")
+        Log.d(TAG, "Method (updateFlagForPackage) called but not implemented")
     }
 
     override fun reportAppRestore(callback: IStatusCallback?, packages: List<String?>?, code: Int, info: AppRestoreInfo?) {
-        Log.d(TAG, "Method (reportAppRestore: $packages, $code, $info) called but not implemented")
+        Log.d(TAG, "Method (reportAppRestore) called but not implemented")
     }
 
     override fun storeBytes(callback: IStoreBytesCallback?, data: StoreBytesData?) {
-        Log.d(TAG, "Method (storeBytes: $data) called")
+        Log.d(TAG, "Method (storeBytes) called")
         lifecycleScope.launch {
             runCatching {
                 val storeBytes = blockStore.storeBytes(data)
@@ -132,18 +133,18 @@ class BlobstoreServiceImpl(val blockStore: BlockStoreImpl, override val lifecycl
     }
 
     override fun retrieveBytesWithRequest(callback: IRetrieveBytesCallback?, request: RetrieveBytesRequest?) {
-        Log.d(TAG, "Method (retrieveBytesWithRequest: $request) called")
+        Log.d(TAG, "Method (retrieveBytesWithRequest) called")
         lifecycleScope.launch {
             runCatching {
                 val retrieveBytesResponse = blockStore.retrieveBytesWithRequest(request)
-                Log.d(TAG, "retrieveBytesWithRequest: retrieveBytesResponse: $retrieveBytesResponse")
+                Log.d(TAG, "retrieveBytesWithRequest completed")
                 callback?.onResponseResult(Status.SUCCESS, retrieveBytesResponse ?: RetrieveBytesResponse(Bundle.EMPTY, emptyList()))
             }
         }
     }
 
     override fun deleteBytes(callback: IDeleteBytesCallback?, request: DeleteBytesRequest?) {
-        Log.d(TAG, "Method (deleteBytes: $request) called")
+        Log.d(TAG, "Method (deleteBytes) called")
         lifecycleScope.launch {
             runCatching {
                 val deleted = blockStore.deleteBytesWithRequest(request)

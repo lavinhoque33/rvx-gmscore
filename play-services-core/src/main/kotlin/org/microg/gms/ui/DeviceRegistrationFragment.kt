@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.ui
@@ -62,7 +63,7 @@ class DeviceRegistrationFragment : PreferenceFragmentCompat() {
             }
             updateStatus()
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Could not import registration profile")
         }
     }
 

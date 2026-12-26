@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui.bridge
@@ -20,13 +21,13 @@ class OcAppPermissionsBridge(val webView: WebView) {
 
     @JavascriptInterface
     fun getAppPermissionsData(eventId: Int?) {
-        Log.d(TAG, "getAppPermissionsData: eventId: $eventId")
+        Log.d(TAG, "getAppPermissionsData")
         ocAppPermissionsCallbackError(eventId)
     }
 
     @JavascriptInterface
     fun getSupportedPermissionsDescription(eventId: Int?) {
-        Log.d(TAG, "getSupportedPermissionsDescription: eventId: $eventId")
+        Log.d(TAG, "getSupportedPermissionsDescription")
         ocAppPermissionsCallbackError(eventId)
     }
 

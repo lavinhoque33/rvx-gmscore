@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -77,7 +79,7 @@ public class McsInputStream extends Thread implements Closeable {
                 if (msg != null) {
                     mainHandler.dispatchMessage(msg);
                 } else {
-                    mainHandler.dispatchMessage(mainHandler.obtainMessage(MSG_TEARDOWN, "null message"));
+                    mainHandler.dispatchMessage(mainHandler.obtainMessage(MSG_TEARDOWN));
                     break; // if input is empty, do not continue looping
                 }
             }
@@ -120,10 +122,10 @@ public class McsInputStream extends Thread implements Closeable {
         if (!initialized) {
             try {
                 version = is.read();
-                Log.d(TAG, "Reading from MCS version: " + version);
+                Log.d(TAG, "MCS version received");
                 initialized = true;
             } catch (IOException e) {
-                Log.w(TAG, "Error reading version", e);
+                Log.w(TAG, "Error reading MCS version");
             }
         }
     }
@@ -133,7 +135,7 @@ public class McsInputStream extends Thread implements Closeable {
         int mcsTag = is.read();
         int mcsSize = readVarint();
         if (mcsTag < 0 || mcsSize < 0) {
-            Log.w(TAG, "mcsTag: " + mcsTag + " mcsSize: " + mcsSize);
+            Log.w(TAG, "Invalid MCS message header");
             return null;
         }
         byte[] bytes = new byte[mcsSize];
@@ -143,7 +145,7 @@ public class McsInputStream extends Thread implements Closeable {
         }
         Message message = read(mcsTag, bytes, len);
         if (message == null) return null;
-        Log.d(TAG, "Incoming message: " + message);
+        Log.d(TAG, "Incoming MCS message decoded");
         streamId++;
         return mainHandler.obtainMessage(MSG_INPUT, mcsTag, streamId, message);
     }
@@ -166,11 +168,11 @@ public class McsInputStream extends Thread implements Closeable {
                 case MCS_DATA_MESSAGE_STANZA_TAG:
                     return DataMessageStanza.ADAPTER.decode(bytes);
                 default:
-                    Log.w(TAG, "Unknown tag: " + mcsTag);
+                    Log.w(TAG, "Unknown MCS message tag");
                     return null;
             }
         } catch (IllegalStateException e) {
-            Log.w(TAG, "Error parsing tag: "+mcsTag, e);
+            Log.w(TAG, "Error parsing MCS message");
             return null;
         }
     }

@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -32,7 +34,6 @@ import org.microg.gms.common.ForegroundServiceContext;
 import static android.os.Build.VERSION.SDK_INT;
 import static org.microg.gms.gcm.McsConstants.ACTION_CONNECT;
 import static org.microg.gms.gcm.McsConstants.ACTION_HEARTBEAT;
-import static org.microg.gms.gcm.McsConstants.EXTRA_REASON;
 
 public class TriggerReceiver extends WakefulBroadcastReceiver {
     private static final String TAG = "GmsGcmTrigger";
@@ -57,7 +58,7 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
             ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
 
             if (!GcmPrefs.get(context).isEnabled() && !force) {
-                Log.d(TAG, "Ignoring " + intent + ": gcm is disabled");
+                Log.d(TAG, "Ignoring trigger: gcm is disabled");
                 return;
             }
 
@@ -66,7 +67,7 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
             }
 
             if (LastCheckinInfo.read(context).getAndroidId() == 0) {
-                Log.d(TAG, "Ignoring " + intent + ": need to checkin first.");
+                Log.d(TAG, "Ignoring trigger: need to checkin first.");
                 if (CheckinPreferences.isEnabled(context)) {
                     // Do a check-in if we are not actually checked in,
                     // but should be, e.g. cleared app data
@@ -84,31 +85,31 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
 
             if (!force) {
                 if (networkInfo == null || !networkInfo.isConnected()) {
-                    Log.d(TAG, "Ignoring " + intent + ": network is offline, scheduling new attempt.");
+                    Log.d(TAG, "Ignoring trigger: network is offline, scheduling new attempt.");
                     McsService.scheduleReconnect(context);
                     return;
                 } else if (!GcmPrefs.get(context).isEnabledFor(networkInfo)) {
-                    Log.d(TAG, "Ignoring " + intent + ": gcm is disabled for " + networkInfo.getTypeName());
+                    Log.d(TAG, "Ignoring trigger: gcm is disabled for active network type");
                     return;
                 }
             }
 
             if (!McsService.isConnected(context) || force) {
-                Log.d(TAG, "Not connected to GCM but should be, asking the service to start up. Triggered by: " + intent);
-                startWakefulService(new ForegroundServiceContext(context), new Intent(ACTION_CONNECT, null, context, McsService.class)
-                        .putExtra(EXTRA_REASON, intent));
+                Log.d(TAG, "Not connected to GCM but should be, asking the service to start up.");
+                startWakefulService(new ForegroundServiceContext(context),
+                        new Intent(ACTION_CONNECT, null, context, McsService.class));
             } else {
                 if (ConnectivityManager.CONNECTIVITY_ACTION.equals(intent.getAction())) {
-                    Log.d(TAG, "Ignoring " + intent + ": service is running. schedule reconnect instead.");
+                    Log.d(TAG, "Ignoring trigger: service is running. schedule reconnect instead.");
                     McsService.scheduleReconnect(context);
                 } else {
-                    Log.d(TAG, "Ignoring " + intent + ": service is running. heartbeat instead.");
-                    startWakefulService(new ForegroundServiceContext(context), new Intent(ACTION_HEARTBEAT, null, context, McsService.class)
-                            .putExtra(EXTRA_REASON, intent));
+                    Log.d(TAG, "Ignoring trigger: service is running. heartbeat instead.");
+                    startWakefulService(new ForegroundServiceContext(context),
+                            new Intent(ACTION_HEARTBEAT, null, context, McsService.class));
                 }
             }
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Failed to handle trigger");
         }
     }
 

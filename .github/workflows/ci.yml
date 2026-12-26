@@ -1,0 +1,21 @@
+# Modified by lavin33, 2026-12-04
+name: RVX GmsCore build
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: ./gradlew --no-daemon :play-services-core:assembleMapboxUserRelease

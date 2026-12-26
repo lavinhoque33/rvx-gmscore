@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,7 +53,7 @@ public class MultiListenerProxy<T extends IInterface> implements InvocationHandl
             try {
                 method.invoke(listener, args);
             } catch (Exception e) {
-                Log.w(TAG, e);
+                Log.w(TAG, "Listener callback failed");
                 listeners.remove(listener);
             }
         }

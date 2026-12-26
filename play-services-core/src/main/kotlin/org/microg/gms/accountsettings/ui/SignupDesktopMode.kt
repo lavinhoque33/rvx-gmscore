@@ -1,11 +1,11 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui
 
-import android.util.Log
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -16,10 +16,8 @@ internal class SignupDesktopMode(
     isTablet: Boolean = false,
     private val supportsSms: Boolean
 ) {
-    private val TAG = "SignupDesktopMode"
     val chromeVersion: String? = CHROME_VERSION.find(originalUserAgent.orEmpty())?.groupValues?.get(1)
     val mobileUserAgent: String? = originalUserAgent?.let { ua ->
-        Log.w(TAG, "supportsSms: $supportsSms  isTablet:$isTablet")
         if (supportsSms && isTablet && chromeVersion != null &&
             SIGNUP_ENTRY_PAGES.any { matches(initialUrl, "accounts.google.com", it) } &&
             !MOBILE_SAFARI.containsMatchIn(ua)

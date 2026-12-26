@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.profile
@@ -118,7 +119,6 @@ object ProfileManager {
                                     val key = parser.getAttributeValue(null, "key")
                                     val value = parser.getAttributeValue(null, "value")
                                     resultData[key] = value
-                                    Log.d(TAG, "Overwrite from profile: $key = $value")
                                 }
                             }
                         }
@@ -130,7 +130,7 @@ object ProfileManager {
             }
             return resultData
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Could not load device profile")
             return realData
         }
     }
@@ -201,7 +201,7 @@ object ProfileManager {
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Could not load device serial template")
         }
 
         // Fallback
@@ -307,24 +307,13 @@ object ProfileManager {
 
     private fun applyProfile(context: Context, profile: String, serial: String = getSerial(context, profile)) {
         val profileData = getProfileData(context, profile, getRealData())
-        if (Log.isLoggable(TAG, Log.VERBOSE)) {
-            for ((key, value) in profileData) {
-                Log.v(TAG, "<data key=\"$key\" value=\"$value\" />")
-            }
-        }
         applyProfileData(profileData)
         Build.SERIAL = serial
-        Log.d(TAG, "Using Serial ${Build.SERIAL}")
         activeProfile = profile
     }
 
     private fun applyRemoteProfile(context: Context, packageName: String) {
         val profileData = getRemoteProfileData(context, packageName)
-        if (Log.isLoggable(TAG, Log.VERBOSE)) {
-            for ((key, value) in profileData) {
-                Log.v(TAG, "<data key=\"$key\" value=\"$value\" />")
-            }
-        }
         if (profileData.isNotEmpty()) {
             applyProfileData(profileData)
             activeProfile = PROFILE_REMOTE
@@ -367,14 +356,13 @@ object ProfileManager {
     }
 
     fun importUserProfile(context: Context, file: File): Boolean {
-        val profileName = getProfileName { FileXmlResourceParser(file) } ?: return false
+        getProfileName { FileXmlResourceParser(file) } ?: return false
         try {
-            Log.d(TAG, "Importing user profile '$profileName'")
             file.copyTo(getUserProfileFile(context), overwrite = true)
             if (activeProfile == PROFILE_USER) applyProfile(context, PROFILE_USER)
             return true
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Could not import device profile")
             return false
         }
     }
@@ -400,7 +388,7 @@ object ProfileManager {
                     applyProfile(context, profile)
                 }
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "Could not initialize device profile")
             }
             Unit
         }

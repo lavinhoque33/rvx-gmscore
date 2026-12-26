@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.appinivite
@@ -17,12 +18,10 @@ import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.os.bundleOf
 import androidx.core.view.setPadding
 import androidx.lifecycle.lifecycleScope
-import com.android.volley.toolbox.Volley
 import com.google.android.gms.common.internal.safeparcel.SafeParcelableSerializer
 import com.google.firebase.dynamiclinks.internal.DynamicLinkData
 import org.microg.gms.appinvite.MutateAppInviteLinkResponse
 import org.microg.gms.appinivite.utils.DynamicLinkUtils
-import org.microg.gms.utils.singleInstanceOf
 
 private const val TAG = "AppInviteActivity"
 
@@ -33,8 +32,6 @@ private const val APPINVITE_REFERRAL_BUNDLE = "com.google.android.gms.appinvite.
 private const val DYNAMIC_LINK_DATA = "com.google.firebase.dynamiclinks.DYNAMIC_LINK_DATA"
 
 class AppInviteActivity : AppCompatActivity() {
-    private val queue by lazy { singleInstanceOf { Volley.newRequestQueue(applicationContext) } }
-
     private val Int.px: Int get() = (this * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,12 +42,10 @@ class AppInviteActivity : AppCompatActivity() {
             setPadding(20.px)
             isIndeterminate = true
         })
-        val extras = intent.extras
-        extras?.keySet()
-        Log.d(TAG, "Intent: $intent $extras")
         if (intent?.data == null) return finish()
         lifecycleScope.launchWhenStarted {
-            val response = DynamicLinkUtils.requestLinkResponse(intent.data.toString(), queue) ?: return@launchWhenStarted redirectToBrowser()
+            val response = DynamicLinkUtils.requestLinkResponse(intent.data.toString())
+                ?: return@launchWhenStarted redirectToBrowser()
             open(response)
         }
     }
@@ -62,7 +57,7 @@ class AppInviteActivity : AppCompatActivity() {
                 data = intent.data
             })
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Invitation redirect failed")
         }
         finish()
     }
@@ -115,7 +110,7 @@ class AppInviteActivity : AppCompatActivity() {
             try {
                 startActivity(fallbackIntent)
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "Invitation redirect failed")
             }
             finish()
         }

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui
@@ -65,7 +66,7 @@ class LoaderActivity : AppCompatActivity() {
         } else {
             Uri.parse(fallbackUrl)
         }
-        Log.d(TAG, "Opening fallback $fallbackUrl")
+        Log.d(TAG, "Opening fallback")
         // noinspection UnsafeImplicitIntentLaunch
         val intent = Intent(ACTION_VIEW, uri).apply { addCategory(CATEGORY_BROWSABLE) }
         startActivity(intent)
@@ -80,7 +81,7 @@ class LoaderActivity : AppCompatActivity() {
             val account = accounts.find { it.name == requestedAccountName }
             if (account == null) {
                 // TODO: Error screen?
-                Log.d(TAG, "Account not found: $requestedAccountName")
+                Log.d(TAG, "Requested account not found")
                 return finishResult(RESULT_CANCELED)
             }
             account
@@ -143,8 +144,8 @@ class LoaderActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         canAskForAccount = true
-        val extras = intent?.extras?.also { it.keySet() }
-        Log.d(TAG, "Invoked with ${intent.action} and extras $extras")
+        val extras = intent?.extras
+        Log.d(TAG, "Account settings loader invoked")
 
         super.onCreate(savedInstanceState)
 

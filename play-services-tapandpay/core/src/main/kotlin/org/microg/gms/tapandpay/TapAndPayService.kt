@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package org.microg.gms.tapandpay
 
@@ -9,7 +10,6 @@ import android.content.Context
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.os.Parcel
-import android.util.Base64
 import android.util.Log
 import android.util.SparseArray
 import androidx.core.content.getSystemService
@@ -45,7 +45,6 @@ import org.microg.gms.common.GmsService
 import org.microg.gms.common.GooglePackagePermission
 import org.microg.gms.common.PackageUtils
 import org.microg.gms.utils.ExtendedPackageInfo
-import org.microg.gms.utils.toBase64
 import org.microg.gms.utils.warnOnTransactionIssues
 
 private const val TAG = "GmsTapAndPay"
@@ -127,7 +126,7 @@ class TapAndPayImpl(private val context: Context, private val packageName: Strin
             callbacks?.onSetSelectedTokenResponse(Status.INTERNAL_ERROR)
             return
         }
-        Log.d(TAG, "Not yet implemented: setSelectedToken($request)")
+        Log.d(TAG, "Not yet implemented: setSelectedToken()")
         callbacks?.onSetSelectedTokenResponse(Status.SUCCESS)
     }
 
@@ -141,7 +140,7 @@ class TapAndPayImpl(private val context: Context, private val packageName: Strin
             callbacks?.onSetActiveAccountResponse(Status.INTERNAL_ERROR)
             return
         }
-        Log.d(TAG, "setActiveAccount(${request?.accountName})")
+        Log.d(TAG, "setActiveAccount")
         this.accountId = request?.accountName // TODO: Get actual account id
         this.accountName = request?.accountName
         callbacks?.onSetActiveAccountResponse(Status.SUCCESS)
@@ -153,7 +152,7 @@ class TapAndPayImpl(private val context: Context, private val packageName: Strin
             return
         }
         val accountInfo = accountId?.let { AccountInfo(accountId, accountName, 1) }
-        Log.d(TAG, "getActiveAccount() = $accountInfo")
+        Log.d(TAG, "getActiveAccount")
         callbacks?.onGetActiveAccountResponse(Status.SUCCESS, GetActiveAccountResponse(accountInfo))
     }
 
@@ -167,7 +166,7 @@ class TapAndPayImpl(private val context: Context, private val packageName: Strin
             callbacks?.onHandleStatusPendingIntent(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "isDeviceUnlockedForPayment($request) = true")
+        Log.d(TAG, "isDeviceUnlockedForPayment() = true")
         callbacks?.onIsDeviceUnlockedForPaymentResponse(Status.SUCCESS, true)
     }
 
@@ -177,12 +176,12 @@ class TapAndPayImpl(private val context: Context, private val packageName: Strin
     }
 
     override fun getTokenStatus(tokenProvider: Int, issuerTokenId: String, callbacks: ITapAndPayServiceCallbacks, metadata: ApiMetadata?) {
-        Log.d(TAG, "getTokenStatus($tokenProvider, $issuerTokenId)")
+        Log.d(TAG, "getTokenStatus")
         callbacks.onGetTokenStatusResponse(Status(TAP_AND_PAY_NO_ACTIVE_WALLET), null)
     }
 
     override fun pushTokenize(request: PushTokenizeRequest?, callbacks: ITapAndPayServiceCallbacks?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: pushTokenize($request)")
+        Log.d(TAG, "Not yet implemented: pushTokenize()")
         callbacks?.onHandleStatusPendingIntent(Status(TAP_AND_PAY_NO_ACTIVE_WALLET), null)
     }
 
@@ -220,22 +219,22 @@ class TapAndPayImpl(private val context: Context, private val packageName: Strin
             callbacks?.onByteArray(Status.INTERNAL_ERROR, byteArrayOf())
             return
         }
-        Log.d(TAG, "Not yet implemented: tokenization(${data?.toBase64(Base64.NO_WRAP)})")
+        Log.d(TAG, "Not yet implemented: tokenization")
         callbacks?.onByteArray(Status(CommonStatusCodes.DEVELOPER_ERROR, "Unimplemented"), byteArrayOf())
     }
 
     override fun registerServiceListener(request: RegisterServiceListenerRequest?, callbacks: ITapAndPayServiceCallbacks?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: registerServiceListener($request)")
+        Log.d(TAG, "Not yet implemented: registerServiceListener()")
         callbacks?.onStatus(Status.SUCCESS)
     }
 
     override fun unregisterServiceListener(request: RegisterServiceListenerRequest?, callbacks: ITapAndPayServiceCallbacks?, apiMetadata: ApiMetadata?) {
-        Log.d(TAG, "Not yet implemented: unregisterServiceListener($request)")
+        Log.d(TAG, "Not yet implemented: unregisterServiceListener()")
         callbacks?.onStatus(Status.SUCCESS)
     }
 
     override fun listTokens(request: ListTokensRequest?, callbacks: ITapAndPayServiceCallbacks, metadata: ApiMetadata?) {
-        Log.d(TAG, "listTokens($request)")
+        Log.d(TAG, "listTokens()")
         callbacks.onListTokensResponse(Status.SUCCESS, emptyArray())
     }
 
@@ -253,7 +252,7 @@ class TapAndPayImpl(private val context: Context, private val packageName: Strin
             callbacks?.onStatus(Status.INTERNAL_ERROR)
             return
         }
-        Log.d(TAG, "logUserCurrentScreen($request)")
+        Log.d(TAG, "logUserCurrentScreen()")
         callbacks?.onStatus(Status.SUCCESS)
     }
 
@@ -262,7 +261,7 @@ class TapAndPayImpl(private val context: Context, private val packageName: Strin
             callbacks?.onIsDeviceRecentlyUnlockedResponse(Status.INTERNAL_ERROR, null)
             return
         }
-        Log.d(TAG, "isDeviceRecentlyUnlocked($request) = true")
+        Log.d(TAG, "isDeviceRecentlyUnlocked() = true")
         callbacks?.onIsDeviceRecentlyUnlockedResponse(Status.SUCCESS, IsDeviceRecentlyUnlockedResponse(true))
     }
 

@@ -1,3 +1,7 @@
+/*
+ * Modified by lavin33, 2026-12-04
+ */
+
 package org.microg.gms.cryptauth
 
 import android.content.Context
@@ -109,23 +113,19 @@ private suspend fun Context.cryptAuthQuery(url: String, authToken: String, reque
         setRequestProperty("Content-Type", "application/json")
     }
 
-    Log.d(TAG, "-- Request --\n$requestBody")
+    Log.d(TAG, "Sending CryptAuth request")
     val os = connection.outputStream
     os.write(requestBody.toString().toByteArray())
     os.close()
 
-    if (connection.getResponseCode() != 200) {
-        var error = connection.getResponseMessage()
-        try {
-            error = String(Utils.readStreamToEnd(connection.errorStream))
-        } catch (e: IOException) {
-            // Ignore
-        }
-        throw IOException(error)
+    val result = try {
+        val status = connection.responseCode
+        if (status != 200) throw IOException("CryptAuth request failed: HTTP $status")
+        String(Utils.readStreamToEnd(connection.inputStream))
+    } finally {
+        connection.disconnect()
     }
-
-    val result = String(Utils.readStreamToEnd(connection.inputStream))
-    Log.d(TAG, "-- Response --\n$result")
+    Log.d(TAG, "Received CryptAuth response")
     try {
         JSONObject(result)
 

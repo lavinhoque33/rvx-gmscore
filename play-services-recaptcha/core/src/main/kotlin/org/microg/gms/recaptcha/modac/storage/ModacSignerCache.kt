@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.recaptcha.modac.storage
@@ -27,7 +28,7 @@ internal class ModacSignerCache(private val context: Context) {
         try {
             String(AtomicFile(file).readFully(), StandardCharsets.UTF_8)
         } catch (e: Exception) {
-            Log.w(TAG, "Credential cache read failed", e)
+            Log.w(TAG, "Credential cache read failed")
             null
         }
     }
@@ -42,7 +43,7 @@ internal class ModacSignerCache(private val context: Context) {
             true
         } catch (e: Exception) {
             stream?.let(atomicFile::failWrite)
-            Log.w(TAG, "Credential cache write failed", e)
+            Log.w(TAG, "Credential cache write failed")
             false
         }
     }
@@ -54,7 +55,7 @@ internal class ModacSignerCache(private val context: Context) {
             AtomicFile(file).delete()
             true
         } catch (e: Exception) {
-            Log.w(TAG, "Credential cache delete failed", e)
+            Log.w(TAG, "Credential cache delete failed")
             false
         }
     }

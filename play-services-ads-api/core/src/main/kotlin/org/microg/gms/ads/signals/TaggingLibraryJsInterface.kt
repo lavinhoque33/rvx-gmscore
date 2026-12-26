@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package org.microg.gms.ads.signals
 
@@ -30,7 +31,7 @@ internal class TaggingLibraryJsInterface(view: WebView) {
             try {
                 viewRef.get()?.evaluateJavascript("window.postMessage($message, '*');", null)
             } catch (e: RuntimeException) {
-                Log.w(TAG, "getQueryInfo: WebView rejected the result", e)
+                Log.w(TAG, "getQueryInfo: WebView rejected the result")
             }
         }
         return id

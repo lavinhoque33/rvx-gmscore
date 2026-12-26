@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.signin;
@@ -75,7 +76,7 @@ public class SignInClientImpl extends GmsClient<ISignInService> implements SignI
         try {
             getServiceInterface().clearAccountFromSessionStore(sessionId);
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Sign-in service call failed");
         }
     }
 
@@ -84,7 +85,7 @@ public class SignInClientImpl extends GmsClient<ISignInService> implements SignI
         try {
             getServiceInterface().saveDefaultAccount(accountAccessor, sessionId, crossClient);
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Sign-in service call failed");
         }
     }
 
@@ -100,7 +101,7 @@ public class SignInClientImpl extends GmsClient<ISignInService> implements SignI
             }
             getServiceInterface().signIn(request, callbacks);
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "Sign-in service call failed");
             try {
                 SignInResponse response = new SignInResponse();
                 response.connectionResult = new ConnectionResult(ConnectionResult.INTERNAL_ERROR);

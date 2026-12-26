@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 apply plugin: 'com.android.library'
@@ -10,6 +11,7 @@ apply plugin: 'signing'
 
 dependencies {
     api project(':play-services-basement-ktx')
+    implementation "com.android.volley:volley:$volleyVersion"
 
     implementation "androidx.annotation:annotation:$annotationVersion"
     implementation "androidx.appcompat:appcompat:$appcompatVersion"

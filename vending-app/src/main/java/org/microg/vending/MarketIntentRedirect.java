@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.vending;
@@ -26,7 +27,7 @@ public class MarketIntentRedirect extends Activity {
             try {
                 processIntent(intent);
             } catch (Exception e) {
-                Log.w(TAG, "Failed forwarding", e);
+                Log.w(TAG, "Failed forwarding");
             }
         } else {
             Log.w(TAG, "Intent is null, ignoring");
@@ -40,7 +41,7 @@ public class MarketIntentRedirect extends Activity {
     }
 
     private void processIntent(@NonNull Intent intent) {
-        Log.d(TAG, "Received " + intent);
+        Log.d(TAG, "Received intent");
         Uri uri = intent.getData();
         if (uri == null && "com.android.finsky.APP_DETAILS_DIALOG".equals(intent.getAction())) {
             // Handle docId extra
@@ -55,12 +56,12 @@ public class MarketIntentRedirect extends Activity {
         if ("market".equals(uri.getScheme())) {
             try {
                 if (isNonSelfIntent(newIntent)) {
-                    Log.d(TAG, "Redirect to " + newIntent);
+                    Log.d(TAG, "Redirecting intent");
                     startActivity(newIntent);
                     return;
                 }
             } catch (Exception e) {
-                Log.w(TAG, e);
+                Log.w(TAG, "Failed to redirect intent");
             }
             // Rewrite to market.android.com as there is no handler for market://
             // This allows to always still open in a web browser
@@ -69,7 +70,7 @@ public class MarketIntentRedirect extends Activity {
                     .encodedPath(uri.getAuthority() + uri.getEncodedPath())
                     .build();
             newIntent.setData(uri);
-            Log.d(TAG, "Rewrote as " + newIntent + " (" + newIntent.getDataString() + ")");
+            Log.d(TAG, "Rewrote redirect target");
         }
         if ("market.android.com".equals(uri.getAuthority()) && uri.getPath() != null && uri.getPath().startsWith("/details")) {
             // Rewrite to play.google.com for better compatibility
@@ -78,26 +79,26 @@ public class MarketIntentRedirect extends Activity {
                     .encodedPath("/store/apps" + uri.getEncodedPath())
                     .build();
             newIntent.setData(uri);
-            Log.d(TAG, "Rewrote as " + newIntent + " (" + newIntent.getDataString() + ")");
+            Log.d(TAG, "Rewrote redirect target");
         }
         if ("http".equals(uri.getScheme())) {
             // Rewrite to https
             uri = uri.buildUpon().scheme("https").build();
             newIntent.setData(uri);
-            Log.d(TAG, "Rewrote as " + newIntent + " (" + newIntent.getDataString() + ")");
+            Log.d(TAG, "Rewrote redirect target");
         }
         if ("https".equals(uri.getScheme()) && ("play.google.com".equals(uri.getAuthority()) || "market.android.com".equals(uri.getAuthority()))) {
             try {
                 if (isNonSelfIntent(newIntent)) {
-                    Log.d(TAG, "Redirect to " + newIntent);
+                    Log.d(TAG, "Redirecting intent");
                     startActivity(newIntent);
                     return;
                 }
             } catch (Exception e) {
-                Log.w(TAG, e);
+                Log.w(TAG, "Failed to redirect intent");
                 Toast.makeText(this, "Unable to open", Toast.LENGTH_SHORT).show();
             }
         }
-        Log.w(TAG, "Not forwarded " + intent);
+        Log.w(TAG, "Intent not forwarded");
     }
 }

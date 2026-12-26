@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games.utils
@@ -45,7 +46,7 @@ class AccountPromptManager private constructor(context: Context) {
     }
 
     fun show(username: String, avatarUrl: String) {
-        Log.d(TAG, "show: username=$username, avatarUrl=$avatarUrl")
+        Log.d(TAG, "show")
         if (promptViewRef?.get() != null) return
         val context = appContextRef.get() ?: return
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -79,7 +80,7 @@ class AccountPromptManager private constructor(context: Context) {
         try {
             windowManager.addView(view, layoutParams)
         } catch (e: Exception) {
-            Log.w(TAG, "windowManager addView failed ", e)
+            Log.w(TAG, "windowManager addView failed")
         }
 
         fun prepare() {

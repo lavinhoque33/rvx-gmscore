@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.identitycredentials
@@ -84,7 +85,7 @@ private val FEATURES = arrayOf(
 class IdentityCredentialApiService : BaseService(TAG, GmsService.IDENTITY_CREDENTIALS) {
 
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
-        Log.d(TAG, "handleServiceRequest pkg=${request.packageName}")
+        Log.d(TAG, "handleServiceRequest")
         val clientPackageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
             ?: throw IllegalArgumentException("Missing package name")
         val connectionInfo = ConnectionInfo()
@@ -105,23 +106,23 @@ class IdentityCredentialApiServiceImpl(
 ) : IIdentityCredentialService.Stub(), LifecycleOwner {
 
     override fun getCredential(callback: IIdentityCredentialCallbacks, request: GetCredentialRequest, apiMetadata: ApiMetadata) {
-        Log.d(TAG, "getCredential pkg=$clientPackageName options=${request.credentialOptions.size} origin=${request.origin}")
+        Log.d(TAG, "getCredential options=${request.credentialOptions.size}")
         callback.onGetCredential(Status.SUCCESS, PendingGetCredentialHandle(buildChooserPendingIntent(request)), ApiMetadata.SKIP)
     }
 
     override fun createCredential(callback: IIdentityCredentialCallbacks, request: CreateCredentialRequest, apiMetadata: ApiMetadata) {
-        Log.d(TAG, "createCredential pkg=$clientPackageName type=${request.type} origin=${request.origin}")
+        Log.d(TAG, "createCredential")
         callback.onCreateCredential(Status.SUCCESS, CreateCredentialHandle(buildCreateChooserPendingIntent(request), null), ApiMetadata.SKIP)
     }
 
     override fun clearCredentialState(callback: IIdentityCredentialCallbacks, request: ClearCredentialStateRequest, apiMetadata: ApiMetadata) {
-        Log.d(TAG, "clearCredentialState pkg=$clientPackageName")
+        Log.d(TAG, "clearCredentialState")
         callback.onClearCredentialState(Status.SUCCESS, ClearCredentialStateResponse(), ApiMetadata.SKIP)
     }
 
     override fun getCredentialInformation(callback: IIdentityCredentialCallbacks, request: CredentialInformationRequest, apiMetadata: ApiMetadata) {
         val packageNames = request.packageNames.orEmpty()
-        Log.d(TAG, "getCredentialInformation pkg=$clientPackageName count=${packageNames.size}")
+        Log.d(TAG, "getCredentialInformation count=${packageNames.size}")
         if (Build.VERSION.SDK_INT < 34) {
             callback.onGetCredentialInformation(Status.SUCCESS, CredentialInformationResponse(emptyList()))
             return
@@ -136,7 +137,7 @@ class IdentityCredentialApiServiceImpl(
             }
             val infos = packageNames.filterNotNull().map { resolveCredentialInformation(it) }
             runCatching { callback.onGetCredentialInformation(Status.SUCCESS, CredentialInformationResponse(infos)) }
-                .onFailure { Log.w(TAG, "getCredentialInformation callback failed", it) }
+                .onFailure { Log.w(TAG, "getCredentialInformation callback failed") }
         }
     }
 
@@ -186,7 +187,7 @@ class IdentityCredentialApiServiceImpl(
     }
 
     override fun getCredentialTransferCapabilities(callback: IIdentityCredentialCallbacks, request: GetCredentialTransferCapabilitiesRequest, apiMetadata: ApiMetadata) {
-        Log.d(TAG, "getCredentialTransferCapabilities pkg=$clientPackageName")
+        Log.d(TAG, "getCredentialTransferCapabilities")
         callback.onGetCredentialTransferCapabilities(Status.SUCCESS, CredentialTransferCapabilities(Bundle.EMPTY), ApiMetadata.SKIP)
     }
 

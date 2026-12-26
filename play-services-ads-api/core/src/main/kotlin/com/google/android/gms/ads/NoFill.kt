@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package com.google.android.gms.ads
 
@@ -19,7 +20,7 @@ internal fun postNoFill(tag: String, deliver: (AdErrorParcel) -> Unit) {
                 domain = "com.google.android.gms.ads"
             })
         } catch (e: RemoteException) {
-            Log.w(tag, "Failed to report no-fill", e)
+            Log.w(tag, "Failed to report no-fill")
         }
     }
 }

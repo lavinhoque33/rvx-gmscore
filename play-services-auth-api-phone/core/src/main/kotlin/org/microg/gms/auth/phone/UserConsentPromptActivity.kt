@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.phone
@@ -44,7 +45,7 @@ class UserConsentPromptActivity : AppCompatActivity() {
         try {
             messenger.sendIntent(Intent(ACTION_REQUEST_MESSAGE_BODY).putExtras(bundleOf(EXTRA_REPLY_TO to replyTo)))
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to request message body", e)
+            Log.w(TAG, "Failed to request message body")
             finish()
         }
     }
@@ -75,7 +76,7 @@ class UserConsentPromptActivity : AppCompatActivity() {
             try {
                 messenger?.sendIntent(Intent(ACTION_CONSUME_MESSAGE))
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to consume message", e)
+                Log.w(TAG, "Failed to consume message")
             }
             finish()
         }

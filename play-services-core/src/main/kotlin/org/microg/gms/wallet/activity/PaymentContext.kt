@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.wallet.activity
@@ -67,14 +68,6 @@ class PaymentContext(private val context: Context) {
     companion object {
         private const val TAG = "PaymentContext"
         private const val UI_THEME_BASE64 = "CogCCP3//////////wESHBoKGggSBgj/////DxoOCgIIAhoIEgYIlKbM+A8ox+aLfrq03vAH0wEK0AEI/v//////////ARIKGggaBgoEMgIIAhj+//////////8BKJHpl2aKyb6xBqIBCp0BCP///////////wESdho3GjUKIBoLCAESBwgBFQAAQEIyCwgBEgcIARUAAEBCcgQgAygDIhEKDwjGjpH6DxIHCAEVAACAQBo7CgIIAho1CiAaCwgBEgcIARUAAEBCMgsIARIHCAEVAABAQnIEIAMoAyIRCg8IxY+T/g8SBwgBFQAAgEAY////////////ASjbv9l+2v3L9QcECgIIARABInMIARD9//////////8BIP7//////////wEqIwoLCP7//////////wE4q++/atr6/tMGCwj///////////8BMP///////////wE6KQoYCP///////////wEo7ZPOfuqe8fQHAggCOIa/zn6y+PP0BwQKAhAB"
-
-        private fun dumpBase64(marker: String, bytes: ByteArray) {
-            Log.d(TAG, "===== $marker raw base64 (${bytes.size} bytes) BEGIN =====")
-            Base64.encodeToString(bytes, Base64.NO_WRAP)
-                .chunked(200)
-                .forEach { Log.d(TAG, "[$marker] $it") }
-            Log.d(TAG, "===== $marker END =====")
-        }
     }
 
     private val _paymentState = MutableStateFlow<PaymentState>(PaymentState.Idle)
@@ -113,14 +106,12 @@ class PaymentContext(private val context: Context) {
     val inputTextStateFlow: StateFlow<Map<Long, String>> get() = _inputStateFlow
 
     fun getInputText(cid: Long): String {
-        val text = _inputStateFlow.value[cid] ?: ""
-        Log.d(TAG, "getInputText: cid=$cid, text.len=${text.length}, text=${if (text.length > 20) text.take(20) + "..." else text}")
-        return text
+        return _inputStateFlow.value[cid] ?: ""
     }
 
     fun updateInputText(cid: Long, text: String) {
         _inputStateFlow.value = _inputStateFlow.value.toMutableMap().apply { put(cid, text) }
-        Log.d(TAG, "updateInputText: cid=$cid, text.len=${text.length}")
+        Log.d(TAG, "updateInputText: cid=$cid")
     }
 
     private fun refreshCurrentPageElements() {
@@ -144,9 +135,6 @@ class PaymentContext(private val context: Context) {
             else -> ""
         }
         Log.d(TAG, "State transition: ${_paymentState.value::class.simpleName} -> ${newState::class.simpleName}$detail")
-        if (newState is PaymentState.Error && newState.exception != null) {
-            Log.w(TAG, "  Error cause:", newState.exception)
-        }
         _paymentState.value = newState
     }
     
@@ -162,7 +150,7 @@ class PaymentContext(private val context: Context) {
         try {
             val account = buyFlowConfig.applicationParameters?.buyerAccount
             requireNotNull(account) {
-                "unable to initialize widget. buyFlowConfig:$buyFlowConfig account:$account"
+                "unable to initialize widget: buyer account missing"
             }
 
             _oauthToken = withContext(Dispatchers.IO) {
@@ -170,7 +158,7 @@ class PaymentContext(private val context: Context) {
                     AccountManager.get(context).blockingGetAuthToken(account,
                         OAUTH_SCOPE_SIERRA, false)
                 }
-                    .onFailure { Log.w(TAG, "Failed to acquire OAuth token for ${account.name}", it) }
+                    .onFailure { Log.w(TAG, "Failed to acquire OAuth token") }
                     .getOrNull() ?: ""
             }
             if (_oauthToken.isEmpty()) {
@@ -197,8 +185,6 @@ class PaymentContext(private val context: Context) {
                 .build()
                 .encode()
 
-            dumpBase64("initializeRequest", bodyBytes)
-
             // Send initialize request
             val response = initializeNetwork(_oauthToken, bodyBytes)
 
@@ -209,13 +195,11 @@ class PaymentContext(private val context: Context) {
                 return null
             }
 
-            dumpBase64("initializeResponse", responseBytes)
-
             // Decode response
             val initializeResponse = try {
                 IapCommonResponse.ADAPTER.decode(responseBytes)
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to decode response", e)
+                Log.w(TAG, "Failed to decode initialize response")
                 updateState(PaymentState.Error("Failed to decode response", e))
                 return null
             }
@@ -240,7 +224,7 @@ class PaymentContext(private val context: Context) {
 
             return initializeResponse
         } catch (e: Exception) {
-            updateState(PaymentState.Error("Initialize failed: ${e.message}", e))
+            updateState(PaymentState.Error("Initialize failed", e))
             return null
         }
     }
@@ -268,12 +252,12 @@ class PaymentContext(private val context: Context) {
         runCatching {
             val response = httpClient.newCall(request).execute()
             if (!response.isSuccessful) {
-                Log.w(TAG, "HTTP response not successful: ${response.code}, message: ${response.message}")
+                Log.w(TAG, "HTTP response not successful: ${response.code}")
                 throw RuntimeException("HTTP ${response.code}")
             }
             response
-        }.onFailure { e ->
-            Log.w(TAG, "initializeNetwork failed", e)
+        }.onFailure {
+            Log.w(TAG, "initializeNetwork failed")
         }.getOrNull()
     }
 
@@ -304,7 +288,6 @@ class PaymentContext(private val context: Context) {
                 .build()
 
             val requestBytes = submitRequest.encode()
-            dumpBase64("submitRequest", requestBytes)
 
             // Send submit request
             val response = submitNetwork(token, requestBytes, tokenization)
@@ -315,13 +298,11 @@ class PaymentContext(private val context: Context) {
                 return@withContext null
             }
 
-            dumpBase64("submitResponse", responseBytes)
-
             // Decode response
             val submitResponse = try {
                 IapCommonResponse.ADAPTER.decode(responseBytes)
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to decode response", e)
+                Log.w(TAG, "Failed to decode submit response")
                 return@withContext null
             }
 
@@ -340,7 +321,7 @@ class PaymentContext(private val context: Context) {
             submitResponse
 
         } catch (e: Exception) {
-            Log.w(TAG, "EXCEPTION: ${e::class.simpleName}: ${e.message}")
+            Log.w(TAG, "submit failed")
             null
         }
     }
@@ -375,14 +356,14 @@ class PaymentContext(private val context: Context) {
         runCatching {
             val response = httpClient.newCall(requestHeader.build()).execute()
             if (!response.isSuccessful) {
-                val errorBody = response.body.string()
-                Log.w(TAG, "[Response] HTTP error body = $errorBody")
-                null  // body has been consumed; the response is no longer returned to the caller
+                Log.w(TAG, "[Response] HTTP error: ${response.code}")
+                response.close()
+                null  // the response is closed and no longer returned to the caller
             } else {
                 response
             }
-        }.onFailure { e ->
-            Log.w(TAG, "submitNetwork failed", e)
+        }.onFailure {
+            Log.w(TAG, "submitNetwork failed")
         }.getOrNull()
     }
 
@@ -492,7 +473,7 @@ class PaymentContext(private val context: Context) {
                             DataValue.TextInputDataValueExtension.Builder().text(currentText).build()
                         )
                     }
-                    Log.d(TAG, "  [$index] 217437962 (TextInput) - cid=$cid, submitConfig=$submitConfig, text.len=${currentText.length}")
+                    Log.d(TAG, "  [$index] 217437962 (TextInput) - cid=$cid, submitConfig=$submitConfig")
                 }
 
                 228971049 -> {
@@ -579,9 +560,9 @@ class PaymentContext(private val context: Context) {
 
                             val cid = oldDataValue.componentId ?: 0L
                             val actions = _eventEngine.onComponentCompleted(cid)
-                            Log.d(TAG, "  [$index] 290848974 event engine results: $actions")
+                            Log.d(TAG, "  [$index] 290848974 event engine results: ${actions.size}")
                         } catch (e: GeneralSecurityException) {
-                            Log.w(TAG, "    ERROR - GeneralSecurityException: ${e.message}")
+                            Log.w(TAG, "  [$index] 290848974 (ECDH Key Agreement) - failed")
                             throw IllegalStateException("Error computing shared keys.", e)
                         }
                     }
@@ -600,7 +581,7 @@ class PaymentContext(private val context: Context) {
                         val plainText = resolvePlainText(ext)
                         when {
                             ext.fieldNumber != null ->
-                                Log.d(TAG, "    [$index] AES plainText from cid=${ext.fieldNumber} reference, text.len=${plainText.size}")
+                                Log.d(TAG, "    [$index] AES plainText from cid=${ext.fieldNumber} reference")
                             ext.displayText == null ->
                                 Log.w(TAG, "    [$index] AES plainText source missing — encrypting empty")
                         }
@@ -624,7 +605,7 @@ class PaymentContext(private val context: Context) {
 
                         _eventEngine.setExecutionState(componentId, FunctionalDataExecutionState.FUNCTIONAL_DATA_EXECUTION_STATE_COMPLETED)
                         val broadcastResults = _eventEngine.onComponentCompleted(componentId)
-                        Log.d(TAG, "  [$index] 290848975 completed, broadcast results: $broadcastResults")
+                        Log.d(TAG, "  [$index] 290848975 completed, broadcast results: ${broadcastResults.size}")
                     } else {
                         dataStateInfoBuilder.dataRole(1)
                             .validityState(ValidityState.VALIDITY_VALID)
@@ -667,14 +648,7 @@ class PaymentContext(private val context: Context) {
         val ext = pe.encryptionActionExtension ?: PageElement.EncryptionActionExtension()
 
         val plainText = resolvePlainText(ext)
-        ext.fieldNumber?.let { sourceCid ->
-            val text = String(plainText)
-            Log.d(TAG, "executeEncryptionForComponent: id=$componentId fieldNumber=$sourceCid, inputText.len=${plainText.size}, inputText=${if (text.length > 50) text.take(50) + "..." else text}")
-
-            if (sourceCid == 31L && text.isNotEmpty()) {
-                Log.d(TAG, "executeEncryptionForComponent: id=$componentId CReq template will be formatted with inputText")
-            }
-        }
+        Log.d(TAG, "executeEncryptionForComponent: id=$componentId fieldNumber=${ext.fieldNumber}")
 
         if (plainText.isEmpty()) {
             Log.w(TAG, "executeEncryptionForComponent: id=$componentId skipped — plainText empty")
@@ -705,7 +679,7 @@ class PaymentContext(private val context: Context) {
         _eventEngine.setExecutionState(componentId, FunctionalDataExecutionState.FUNCTIONAL_DATA_EXECUTION_STATE_COMPLETED)
         val broadcastResults = _eventEngine.onComponentCompleted(componentId)
 
-        Log.d(TAG, "executeEncryptionForComponent: id=$componentId encrypted, JWE length=${encryptionValue.length}, broadcast=$broadcastResults")
+        Log.d(TAG, "executeEncryptionForComponent: id=$componentId encrypted, broadcast=${broadcastResults.size}")
     }
 
     private fun updatePartialPageManagers(
@@ -1033,7 +1007,7 @@ class PaymentContext(private val context: Context) {
                 client.dispatcher.executorService.shutdownNow()
                 client.connectionPool.evictAll()
             } catch (e: Exception) {
-                Log.w(TAG, "closeResources: ", e)
+                Log.w(TAG, "closeResources failed")
             }
         }
     }

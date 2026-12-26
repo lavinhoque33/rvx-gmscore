@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth;
@@ -17,6 +18,7 @@ import androidx.annotation.NonNull;
 import org.microg.gms.accountaction.ErrorResolverKt;
 import org.microg.gms.accountaction.Resolution;
 import org.microg.gms.common.NotOkayException;
+import org.microg.gms.common.PackageSpoofUtils;
 import org.microg.gms.common.PackageUtils;
 import org.microg.gms.settings.SettingsContract;
 
@@ -189,7 +191,7 @@ public class AuthManager {
     }
 
     public String peekAuthToken() {
-        Log.d(TAG, "peekAuthToken: " + buildTokenKey());
+        Log.d(TAG, "peekAuthToken");
         return getAccountManager().peekAuthToken(getAccount(), buildTokenKey());
     }
 
@@ -266,8 +268,8 @@ public class AuthManager {
         try {
             return requestAuth(legacy);
         } catch (NotOkayException e) {
-            if (e.getMessage() != null) {
-                Resolution errorResolution = ErrorResolverKt.resolveAuthErrorMessage(context, e.getMessage());
+            if (e.getResponseBody() != null) {
+                Resolution errorResolution = ErrorResolverKt.resolveAuthErrorMessage(context, e.getResponseBody());
                 if (errorResolution != null) {
                     AuthResponse response = ErrorResolverKt.initiateFromBackgroundBlocking(
                             errorResolution,
@@ -292,8 +294,8 @@ public class AuthManager {
         try {
             return requestAuth(legacy);
         } catch (NotOkayException e) {
-            if (e.getMessage() != null) {
-                Resolution errorResolution = ErrorResolverKt.resolveAuthErrorMessage(context, e.getMessage());
+            if (e.getResponseBody() != null) {
+                Resolution errorResolution = ErrorResolverKt.resolveAuthErrorMessage(context, e.getResponseBody());
                 if (errorResolution != null) {
                     AuthResponse response = ErrorResolverKt.initiateFromForegroundBlocking(
                             errorResolution,
@@ -335,8 +337,10 @@ public class AuthManager {
         }
         AuthRequest request = new AuthRequest().fromContext(context)
                 .source("android")
-                .app(packageName, getPackageSignature())
-                .email(accountName)
+                .app(
+                        PackageSpoofUtils.spoofPackageName(context.getPackageManager(), packageName),
+                        PackageSpoofUtils.spoofStringSignature(context.getPackageManager(), packageName, getPackageSignature())
+                ).email(accountName)
                 .token(getAccountManager().getPassword(getAccount()))
                 .service(service)
                 .delegation(delegationType, delegateeUserId)

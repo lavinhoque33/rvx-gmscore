@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.droidguard.core
@@ -27,13 +28,13 @@ class DroidGuardHandleImpl(private val context: Context, private val packageName
     private var handleInitError: Throwable? = null
 
     override fun init(flow: String?) {
-        Log.d(TAG, "init($flow)")
+        Log.d(TAG, "init()")
         initWithRequest(flow, null)
     }
 
     @SuppressLint("SetWorldReadable")
     override fun initWithRequest(flow: String?, request: DroidGuardResultsRequest?): DroidGuardInitReply {
-        Log.d(TAG, "initWithRequest($flow, $request)")
+        Log.d(TAG, "initWithRequest()")
         this.flow = flow
         var handleProxy: HandleProxy? = null
         try {
@@ -44,7 +45,7 @@ class DroidGuardHandleImpl(private val context: Context, private val packageName
                     handleProxy = factory.createLowLatencyHandle(flow, callback, request)
                     Log.d(TAG, "Using low-latency handle")
                 } catch (e: Exception) {
-                    Log.w(TAG, e)
+                    Log.w(TAG, "Low-latency handle unavailable")
                     handleProxy = null
                 }
             }
@@ -57,7 +58,7 @@ class DroidGuardHandleImpl(private val context: Context, private val packageName
                 throw Exception("init failed")
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Error during handle init", e)
+            Log.w(TAG, "Error during handle init")
             this.handleInitError = e
         }
         this.condition.open()
@@ -83,7 +84,7 @@ class DroidGuardHandleImpl(private val context: Context, private val packageName
     }
 
     override fun snapshot(map: MutableMap<Any?, Any?>): ByteArray {
-        Log.d(TAG, "snapshot($map)")
+        Log.d(TAG, "snapshot()")
         condition.block()
         handleInitError?.let { return FallbackCreator.create(flow, context, map, it) }
         val handleProxy = this.handleProxy ?: return FallbackCreator.create(flow, context, map, IllegalStateException())
@@ -104,7 +105,7 @@ class DroidGuardHandleImpl(private val context: Context, private val packageName
         try {
             handleProxy?.close()
         } catch (e: Exception) {
-            Log.w(TAG, "Error during handle close", e)
+            Log.w(TAG, "Error during handle close")
         }
         handleProxy = null
         handleInitError = null

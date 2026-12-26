@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 e foundation
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.crossprofile
@@ -66,7 +67,6 @@ class CrossProfileRequestActivity : Activity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        Log.d(TAG, data?.data.toString())
 
         val uri = data?.data
         if (uri == null) {

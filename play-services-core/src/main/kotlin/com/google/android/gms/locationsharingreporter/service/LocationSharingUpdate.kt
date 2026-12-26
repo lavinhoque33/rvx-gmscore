@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package com.google.android.gms.locationsharingreporter.service
 
@@ -56,7 +57,7 @@ class LocationSharingUpdate {
         }
 
         fun stopUpdateLocation() {
-            Log.d(TAG, "stopUpdateLocation callback: $locationCallback")
+            Log.d(TAG, "stopUpdateLocation: active=${locationCallback != null}")
             if (locationCallback != null) {
                 Log.w(TAG, "stopUpdateLocation remove location callback")
                 LocationServices.getFusedLocationProviderClient(appContext).removeLocationUpdates(locationCallback!!)
@@ -71,7 +72,7 @@ class LocationSharingUpdate {
                 override fun onLocationResult(locationResult: LocationResult?) {
                     locationResult ?: return
                     val location = locationResult.lastLocation ?: return
-                    Log.d(TAG, "Location update: ${location.latitude}, ${location.longitude}}")
+                    Log.d(TAG, "Location update received")
                     if (accountInfo != null && appContext != null) {
                         val locationSharingEnabled = isLocationSharingEnabled(appContext!!, accountInfo!!.name)
                         if (locationSharingEnabled) {

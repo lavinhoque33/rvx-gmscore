@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.family.v2.manage
@@ -37,7 +38,7 @@ class FamilyManagementActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val consistencyToken = result.data?.getStringExtra(EXTRA_KEY_CONSISTENCY_TOKEN)
-        Log.d(TAG, "consistencyToken: $consistencyToken")
+        Log.d(TAG, "delete result received: familyChanged=${consistencyToken != null}")
         if (consistencyToken != null) {
             if (!deleteFamily && backToManagement()) {
                 familyViewModel.refreshData()
@@ -116,7 +117,7 @@ class FamilyManagementActivity : AppCompatActivity() {
                 }
             }
         } catch (e: Exception){
-            Log.d(TAG, "backToManagement: ", e)
+            Log.d(TAG, "backToManagement: failed")
         }
         return false
     }

@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.hybrid.ble
@@ -52,7 +53,6 @@ class HybridClientScan(
             Log.d(TAG, "processDevice: Invalid service data, skipping")
             return
         }
-        Log.d(TAG, "Target device with EID: ${serviceData.joinToString("") { "%02x".format(it) }}")
         if (CryptoHelper.decryptEid(serviceData, seed) == null) {
             Log.d(TAG, "EID verification failed, not matching current session, continuing scan")
             return

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.transport.nfc
@@ -130,7 +131,7 @@ class NfcTransportHandler(private val activity: Activity, callback: TransportHan
                 } catch (e: WrongPinException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, e)
+                    Log.w(TAG, "NFC authenticator request failed")
                     ex = e
                 }
             }

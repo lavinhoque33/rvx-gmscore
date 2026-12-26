@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.utils
@@ -85,11 +86,6 @@ class IntentCacheManager<S : Service, T : Parcelable>(private val context: Conte
             synchronized(lock) {
                 content = intent.getParcelableArrayListExtra(EXTRA_DATA) ?: arrayListOf()
                 id = intent.getStringExtra(EXTRA_ID) ?: UUID.randomUUID().toString()
-                if (!intent.hasExtra(EXTRA_ID)) {
-                    Log.d(TAG, "Created new intent cache with id $id")
-                } else if (intent.hasExtra(EXTRA_DATA)) {
-                    Log.d(TAG, "Recovered data from intent cache with id $id")
-                }
                 pendingActions.forEach { it() }
                 pendingActions.clear()
                 isReady = true

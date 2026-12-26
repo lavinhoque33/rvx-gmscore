@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package org.microg.gms.auth.capabilities
 
@@ -73,8 +74,8 @@ class AccountStateClient(private val context: Context) {
             conn.outputStream.use { it.write(AccountStateRequest.ADAPTER.encode(request)) }
             val code = conn.responseCode
             if (code !in 200..299) {
-                val err = runCatching { conn.errorStream?.bufferedReader()?.readText() }.getOrNull()
-                throw IOException("account_state HTTP $code: $err")
+                Log.w(TAG, "account_state request failed: HTTP $code")
+                throw IOException("account_state HTTP $code")
             }
             val bytes = conn.inputStream.use { it.readBytes() }
             return AccountStateResponse.ADAPTER.decode(bytes)
@@ -89,7 +90,7 @@ class AccountStateClient(private val context: Context) {
             authManager.packageSignature = Constants.GMS_PACKAGE_SIGNATURE_SHA1
             authManager.requestAuth(false).auth
         } catch (e: Exception) {
-            Log.w(TAG, "requestAuth failed: ${e.message}")
+            Log.w(TAG, "requestAuth failed")
             null
         }
     }

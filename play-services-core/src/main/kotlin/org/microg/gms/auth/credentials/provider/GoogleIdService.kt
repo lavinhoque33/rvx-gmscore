@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials.provider
@@ -52,7 +53,7 @@ open class GoogleIdService : CredentialProviderService() {
                     when (option.type) {
                         TYPE_GOOGLE_ID_TOKEN_CREDENTIAL -> handleGoogleIdTokenRequest(option, request)
                         else -> emptyList<CredentialEntry>().also {
-                            Log.d(TAG, "Unsupported credential type: ${option.type}")
+                            Log.d(TAG, "Unsupported credential type")
                         }
                     }
                 }
@@ -63,7 +64,7 @@ open class GoogleIdService : CredentialProviderService() {
                 .also { Log.d(TAG, "Returning ${credentialEntries.size} credential entries") })
 
         }.onFailure { e ->
-            Log.e(TAG, "Error in onBeginGetCredential", e)
+            Log.e(TAG, "Error in onBeginGetCredential")
             callback.onError(GetCredentialUnknownException(e.message))
         }
     }

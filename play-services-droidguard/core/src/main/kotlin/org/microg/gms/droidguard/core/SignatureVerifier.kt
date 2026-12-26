@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.droidguard.core
@@ -24,7 +25,7 @@ object SignatureVerifier {
             sig.update(data)
             return sig.verify(signature)
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Signature verification failed")
             return false
         }
     }

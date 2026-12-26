@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.phone
@@ -24,7 +25,7 @@ class AskPermissionActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val permissions = intent.getStringArrayExtra(EXTRA_PERMISSIONS) ?: arrayOf(Manifest.permission.RECEIVE_SMS)
-        Log.d(TAG, "Requesting permissions: ${permissions.toList()}")
+        Log.d(TAG, "Requesting permissions")
         if (SDK_INT < 23 || permissions.any { it !in ALLOWED_PERMISSIONS }) {
             sendReply(RESULT_CANCELED)
             finish()

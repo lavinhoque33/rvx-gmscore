@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.signin
@@ -9,6 +10,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.gms.BuildConfig
 import com.google.android.gms.R
 import com.google.android.gms.auth.api.identity.BeginSignInRequest
 import com.google.android.gms.auth.api.identity.GetSignInIntentRequest
@@ -20,7 +22,6 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
 import com.google.android.gms.common.internal.safeparcel.SafeParcelableSerializer
 import org.microg.gms.auth.AuthConstants
-import org.microg.gms.common.Constants
 
 const val ACTION_ASSISTED_SIGN_IN = "com.google.android.gms.auth.api.credentials.ASSISTED_SIGNIN"
 const val GET_SIGN_IN_INTENT_REQUEST = "get_sign_in_intent_request"
@@ -64,7 +65,7 @@ class AssistedSignInActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setTheme(R.style.ThemeTranslucentCommon)
-        Log.d(TAG, "onCreate: clientPackageName:$clientPackageName")
+        Log.d(TAG, "onCreate")
         if (clientPackageName == null || (clientPackageName != callingActivity?.packageName && callingActivity?.packageName != this.packageName)) return errorResult(
             Status(
                 CommonStatusCodes.ERROR, "Invalid calling package."
@@ -95,10 +96,10 @@ class AssistedSignInActivity : AppCompatActivity() {
     }
 
     private fun prepareSignIn() {
-        Log.d(TAG, "prepareSignIn options:$googleSignInOptions")
+        Log.d(TAG, "prepareSignIn")
         val signInConfiguration = SignInConfiguration(clientPackageName!!, googleSignInOptions!!)
         val intent = Intent(this, AuthSignInActivity::class.java).apply {
-            `package` = Constants.GMS_PACKAGE_NAME
+            `package` = BuildConfig.APPLICATION_ID
             putExtra("config", signInConfiguration)
             putExtra("nonce", signInIntentRequest?.nonce)
         }
@@ -106,7 +107,7 @@ class AssistedSignInActivity : AppCompatActivity() {
     }
 
     fun errorResult(status: Status) {
-        Log.d(TAG, "errorResult: $status")
+        Log.d(TAG, "errorResult: status code ${status.statusCode}")
         setResult(RESULT_CANCELED, Intent().apply {
             putExtra(AuthConstants.STATUS, SafeParcelableSerializer.serializeToBytes(status))
         })
@@ -118,7 +119,7 @@ class AssistedSignInActivity : AppCompatActivity() {
             errorResult(Status(CommonStatusCodes.CANCELED, "User cancelled."))
             return
         }
-        Log.d(TAG, "loginResult: googleSignInAccount: $googleSignInAccount")
+        Log.d(TAG, "loginResult: success")
         val credential = SignInCredential(
             googleSignInAccount.email,
             googleSignInAccount.displayName,
@@ -149,7 +150,7 @@ class AssistedSignInActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        Log.d(TAG, "onNewIntent intent:$intent")
+        Log.d(TAG, "onNewIntent")
         val fragment = supportFragmentManager.findFragmentByTag(AssistedSignInFragment.TAG)
         if (fragment != null) {
             val assistedSignInFragment = fragment as AssistedSignInFragment

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials
@@ -45,17 +46,17 @@ class CredentialsService : BaseService(TAG, GmsService.AUTH_CREDENTIALS) {
 
 class CredentialsServiceImpl(private val packageName: String) : ICredentialsService.Stub() {
     override fun request(callbacks: ICredentialsCallbacks, request: CredentialRequest) {
-        Log.d(TAG, "request($request)")
+        Log.d(TAG, "request()")
         callbacks.onStatus(Status.CANCELED)
     }
 
     override fun save(callbacks: ICredentialsCallbacks, request: SaveRequest) {
-        Log.d(TAG, "save($request)")
+        Log.d(TAG, "save()")
         callbacks.onStatus(Status.CANCELED)
     }
 
     override fun delete(callbacks: ICredentialsCallbacks, request: DeleteRequest) {
-        Log.d(TAG, "delete($request)")
+        Log.d(TAG, "delete()")
         callbacks.onStatus(Status.CANCELED)
     }
 
@@ -65,7 +66,7 @@ class CredentialsServiceImpl(private val packageName: String) : ICredentialsServ
     }
 
     override fun generatePassword(callbacks: ICredentialsCallbacks, request: GeneratePasswordRequest) {
-        Log.d(TAG, "generatePassword($request)")
+        Log.d(TAG, "generatePassword()")
         callbacks.onStatus(Status.SUCCESS)
     }
 

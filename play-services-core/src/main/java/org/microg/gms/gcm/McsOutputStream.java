@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -74,7 +76,7 @@ public class McsOutputStream extends Thread implements Handler.Callback, Closeab
         switch (msg.what) {
             case MSG_OUTPUT:
                 try {
-                    Log.d(TAG, "Outgoing message: " + msg.obj);
+                    Log.d(TAG, "Sending MCS message");
                     writeInternal((Message) msg.obj, msg.arg1);
                     mainHandler.dispatchMessage(mainHandler.obtainMessage(MSG_OUTPUT_DONE, msg.arg1, msg.arg2, msg.obj));
                 } catch (IOException e) {

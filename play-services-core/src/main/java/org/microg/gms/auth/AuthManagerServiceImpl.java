@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +25,6 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Parcel;
 import android.os.RemoteException;
@@ -32,7 +32,6 @@ import android.util.Base64;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
-import androidx.core.app.PendingIntentCompat;
 
 import com.google.android.auth.IAuthManagerService;
 import com.google.android.gms.R;
@@ -46,16 +45,15 @@ import com.google.android.gms.common.api.Scope;
 
 import org.microg.gms.auth.capabilities.HasCapabilitiesHandler;
 import org.microg.gms.common.GooglePackagePermission;
+import org.microg.gms.common.NotOkayException;
 import org.microg.gms.common.PackageUtils;
 import org.microg.gms.ui.UnpackingRedirectActivity;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import static android.accounts.AccountManager.*;
@@ -128,10 +126,8 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
 
         scope = Objects.equals(AuthConstants.SCOPE_OAUTH2, scope) ? AuthConstants.SCOPE_EM_OP_PRO : scope;
 
-        if (!AuthConstants.SCOPE_GET_ACCOUNT_ID.equals(scope))
-            Log.d(TAG, "getToken: account:" + account.name + " scope:" + scope + " extras:" + extras + ", notify: " + notify);
-
-        scope = Objects.equals(AuthConstants.SCOPE_OAUTH2, scope) ? AuthConstants.SCOPE_EM_OP_PRO : scope;
+        boolean tokenRequest = !AuthConstants.SCOPE_GET_ACCOUNT_ID.equals(scope);
+        if (tokenRequest) Log.d(TAG, "Token requested");
 
         /*
          * TODO: This scope seems to be invalid (according to https://developers.google.com/oauthplayground/),
@@ -148,20 +144,23 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         result.putString(KEY_ACCOUNT_NAME, account.name);
         result.putString(KEY_ACCOUNT_TYPE, authManager.getAccountType());
         if (!authManager.accountExists()) {
+            if (tokenRequest) Log.w(TAG, "Token account unavailable");
             result.putString(KEY_ERROR, "NetworkError");
             return result;
         }
         try {
             AuthResponse res = authManager.requestAuthWithBackgroundResolution(false);
             if (res.auth != null) {
-                if (!AuthConstants.SCOPE_GET_ACCOUNT_ID.equals(scope))
-                    Log.d(TAG, "getToken: " + res);
+                if (tokenRequest) {
+                    Log.d(TAG, "stored".equals(res.issueAdvice) ? "Token returned from cache" : "Token returned");
+                }
                 result.putString(KEY_AUTHTOKEN, res.auth);
                 Bundle details = new Bundle();
                 details.putParcelable("TokenData", new TokenData(res.auth, res.expiry, scope.startsWith("oauth2:"), getScopes(res.grantedScopes != null ? res.grantedScopes : scope)));
                 result.putBundle("tokenDetails", details);
                 result.putString(KEY_ERROR, "OK");
             } else {
+                if (tokenRequest) Log.d(TAG, "Token requires permission");
                 result.putString(KEY_ERROR, "NeedPermission");
                 Intent i = new Intent(context, AskPermissionActivity.class);
                 i.putExtra(KEY_ANDROID_PACKAGE_NAME, packageName);
@@ -176,7 +175,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
                     if (res.consentDataBase64 != null)
                         i.putExtra(EXTRA_CONSENT_DATA, Base64.decode(res.consentDataBase64, Base64.URL_SAFE));
                 } catch (Exception e) {
-                    Log.w(TAG, "Can't decode consent data: ", e);
+                    Log.w(TAG, "Invalid consent data");
                 }
                 PendingIntent pi = UnpackingRedirectActivity.createUniquePendingIntent(context, i);
                 if (notify) {
@@ -192,7 +191,10 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
                 result.putParcelable(KEY_USER_RECOVERY_PENDING_INTENT, pi);
             }
         } catch (IOException e) {
-            Log.w(TAG, e);
+            if (tokenRequest) {
+                boolean rejected = e instanceof NotOkayException || e.getCause() instanceof NotOkayException;
+                Log.w(TAG, rejected ? "Token request rejected" : "Token request failed");
+            }
             result.putString(KEY_ERROR, "NetworkError");
         }
         return result;
@@ -208,7 +210,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
             try {
                 accounts = AccountManager.get(context).getAccountsByTypeAndFeatures(accountType, accountFeatures, null, null).getResult(5, TimeUnit.SECONDS);
             } catch (Exception e) {
-                Log.w(TAG, e);
+                Log.w(TAG, "Account lookup failed");
                 return null;
             }
         } else {
@@ -221,7 +223,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
 
     @Override
     public Bundle removeAccount(Account account) {
-        Log.w(TAG, "Not implemented: removeAccount(" + account + ")");
+        Log.w(TAG, "Not implemented: removeAccount");
         return null;
     }
 
@@ -240,7 +242,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
             res.putString("Error", "Ok");
             return res;
         } else {
-            Log.w(TAG, "Not implemented: requestGoogleAccountsAccess(" + packageName + ")");
+            Log.w(TAG, "Not implemented: requestGoogleAccountsAccess");
         }
         return null;
     }
@@ -248,9 +250,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
     @Override
     public int hasCapabilities(HasCapabilitiesRequest request) throws RemoteException {
         PackageUtils.assertGooglePackagePermission(context, GooglePackagePermission.ACCOUNT);
-        int result = new HasCapabilitiesHandler(context).handle(request);
-        Log.d(TAG, "hasCapabilities(" + request.account + ", " + Arrays.toString(request.capabilities) + ") = " + result);
-        return result;
+        return new HasCapabilitiesHandler(context).handle(request);
     }
 
     @Override
@@ -266,7 +266,6 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         if (packageName == null) packageName = extras.getString(KEY_CLIENT_PACKAGE_NAME);
         packageName = PackageUtils.getAndCheckCallingPackage(context, packageName, extras.getInt(KEY_CALLER_UID, 0), extras.getInt(KEY_CALLER_PID, 0));
 
-        Log.d(TAG, "clearToken: token:" + token + " extras:" + extras);
         AccountManager.get(context).invalidateAuthToken(AuthConstants.DEFAULT_ACCOUNT_TYPE, token);
 
         Bundle res = new Bundle();
@@ -278,7 +277,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         if (super.onTransact(code, data, reply, flags)) return true;
-        Log.d(TAG, "onTransact [unknown]: " + code + ", " + data + ", " + flags);
+        Log.d(TAG, "Unknown transaction");
         return false;
     }
 }

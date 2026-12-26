@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui
@@ -107,7 +108,7 @@ class PicturePickerUtils(private val activity: MainActivity, private val resultC
             photoFile.createNewFile()
             return FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", photoFile)
         } catch (e: Exception) {
-            Log.w(TAG, "createImageUri: ", e)
+            Log.w(TAG, "Failed to create camera image URI")
             return null
         }
     }

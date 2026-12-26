@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,7 +32,7 @@ public class SearchQueriesImpl extends ISearchQueriesService.Stub {
 
     @Override
     public void query(QueryRequest request, ISearchQueriesCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "query: " + request);
+        Log.d(TAG, "query");
         callbacks.onQuery(new QueryResponse(Status.CANCELED, null));
     }
 

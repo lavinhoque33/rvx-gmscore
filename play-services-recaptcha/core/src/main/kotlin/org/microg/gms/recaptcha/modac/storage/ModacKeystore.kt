@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.recaptcha.modac.storage
@@ -37,7 +38,7 @@ internal object ModacKeystore {
                 ?.secretKey
                 ?: generateKey()
         } catch (e: Exception) {
-            Log.w(TAG, "AndroidKeyStore unavailable", e)
+            Log.w(TAG, "AndroidKeyStore unavailable")
             null
         }
 
@@ -54,7 +55,7 @@ internal object ModacKeystore {
             )
             keyGenerator.generateKey()
         } catch (e: Exception) {
-            Log.w(TAG, "AndroidKeyStore key generation failed", e)
+            Log.w(TAG, "AndroidKeyStore key generation failed")
             null
         }
     }

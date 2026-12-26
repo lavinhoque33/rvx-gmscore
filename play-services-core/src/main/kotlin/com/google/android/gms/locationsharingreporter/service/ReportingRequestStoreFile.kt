@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package com.google.android.gms.locationsharingreporter.service
 
@@ -52,7 +53,7 @@ object ReportingRequestStoreFile {
 
                 return ReportingRequestStore.ADAPTER.decode(reportingRequestStoreFile.readBytes())
             } catch (e: IOException) {
-                Log.w(TAG, "Returning empty ReportingRequestStore due to file access error", e)
+                Log.w(TAG, "Returning empty ReportingRequestStore due to file access error")
                 return ReportingRequestStore()
             }
         }
@@ -68,7 +69,7 @@ object ReportingRequestStoreFile {
                     getReportingRequestStoreFile(context).writeBytes(newStore.encode())
                     Log.i(TAG, "ReportingRequestStore updated successfully")
                 } catch (e: IOException) {
-                    Log.w(TAG, "Failed to update ReportingRequestStore", e)
+                    Log.w(TAG, "Failed to update ReportingRequestStore")
                 }
             } else {
                 Log.d(TAG, "No changes detected in ReportingRequestStore")
@@ -101,7 +102,7 @@ object ReportingRequestStoreFile {
 
                 newReportingRequestStore
             } catch (e: IOException) {
-                Log.w(TAG, "Returning empty ReportingRequestStore due to file access error", e)
+                Log.w(TAG, "Returning empty ReportingRequestStore due to file access error")
                 ReportingRequestStore()
             }
         }

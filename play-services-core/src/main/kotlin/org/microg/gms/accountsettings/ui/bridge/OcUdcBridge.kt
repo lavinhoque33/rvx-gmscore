@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui.bridge
@@ -27,25 +28,25 @@ class OcUdcBridge(val webView: WebView) {
 
     @JavascriptInterface
     fun canOpenUlrSettingsUi(account: Account?): Boolean {
-        Log.d(TAG, "canOpenUlrSettingsUi: account: ${account?.name}")
+        Log.d(TAG, "canOpenUlrSettingsUi")
         return account != null
     }
 
     @JavascriptInterface
     fun getDeviceSettingsStates(iArray: IntArray, eventId: Int?) {
-        Log.d(TAG, "getDeviceSettingsStates: eventId: $eventId")
+        Log.d(TAG, "getDeviceSettingsStates")
         ocUdcCallbackError(eventId)
     }
 
     @JavascriptInterface
     fun getSupportedDeviceSettings(eventId: Int?) {
-        Log.d(TAG, "getSupportedDeviceSettings: eventId: $eventId")
+        Log.d(TAG, "getSupportedDeviceSettings")
         ocUdcCallbackError(eventId)
     }
 
     @JavascriptInterface
     fun getUlrDeviceInformation(eventId: Int?) {
-        Log.d(TAG, "getUlrDeviceInformation: eventId: $eventId")
+        Log.d(TAG, "getUlrDeviceInformation")
     }
 
     @JavascriptInterface
@@ -56,7 +57,7 @@ class OcUdcBridge(val webView: WebView) {
 
     @JavascriptInterface
     fun setDeviceSetting(settingId: Int?, flag: Boolean?, eventId: Int?) {
-        Log.d(TAG, "setDeviceSetting: settingId: $settingId, flag: $flag, eventId: $eventId")
+        Log.d(TAG, "setDeviceSetting")
         ocUdcCallbackError(eventId)
     }
 

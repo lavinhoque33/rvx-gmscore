@@ -1,3 +1,7 @@
+/*
+ * Modified by lavin33, 2026-12-04
+ */
+
 package org.microg.vending.billing.core
 
 import android.accounts.AccountManager
@@ -20,14 +24,6 @@ import java.io.IOException
 private const val TAG = "IAPCore"
 
 private val skuDetailsCache = IAPCacheManager(2048)
-
-private fun dumpAcquireBase64(marker: String, bytes: ByteArray) {
-    Log.d(TAG, "===== $marker raw base64 (${bytes.size} bytes) BEGIN =====")
-    Base64.encodeToString(bytes, 11)
-        .chunked(200)
-        .forEach { Log.d(TAG, "[$marker] $it") }
-    Log.d(TAG, "===== $marker END =====")
-}
 
 fun Map<String, Any>.toExtraParamList(): List<ExtraParam> = map { (key, value) ->
     ExtraParam.Builder().apply {
@@ -62,7 +58,7 @@ class IAPCore(
             payload = request,
             adapter = GoogleApiResponse.ADAPTER
         ).payload?.getBillingConfigResponse ?: throw IOException("Missing billing configuration response")
-        Log.d(TAG, "getBillingConfig: $response")
+        Log.d(TAG, "getBillingConfig: response received")
         response.failedResponse?.let { error ->
             return mapOf(
                 "RESPONSE_CODE" to (error.statusCode ?: 0),
@@ -295,8 +291,6 @@ class IAPCore(
                 }.build()
             }
 
-        dumpAcquireBase64("acquireRequest", acquireRequest.encode())
-
         return try {
             val response = HttpClient().post(
                 GooglePlayApi.URL_EES_ACQUIRE,
@@ -305,12 +299,9 @@ class IAPCore(
                 payload = acquireRequest,
                 GoogleApiResponse.ADAPTER
             )
-            response.payload?.acquireResponse?.let {
-                dumpAcquireBase64("acquireResponse", it.encode())
-            }
             AcquireResult.parseFrom(params, acquireRequest, response.payload?.acquireResponse)
         } catch (e: Exception) {
-            Log.e(TAG, "acquireRequest failed: ${e.message}", e)
+            Log.e(TAG, "acquireRequest failed")
             throw RuntimeException("Network request failed. message=${e.message}")
         }
     }

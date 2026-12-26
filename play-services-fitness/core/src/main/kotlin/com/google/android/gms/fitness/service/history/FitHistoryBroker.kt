@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.fitness.service.history
@@ -81,7 +82,7 @@ class FitHistoryBroker : BaseService(TAG, GmsService.FIT_HISTORY) {
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
         val packageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
             ?: throw IllegalArgumentException("Missing package name")
-        Log.d(TAG, "handleServiceRequest: packageName: $packageName")
+        Log.d(TAG, "History service requested")
         callback.onPostInitCompleteWithConnectionInfo(CommonStatusCodes.SUCCESS, FitHistoryBrokerImpl(applicationContext, request.account.fitnessAccountName, packageName).asBinder(),
             ConnectionInfo().apply {
                 features = FITNESS_FEATURES
@@ -99,7 +100,7 @@ class FitHistoryBrokerImpl(
         get() = FitnessDatabase.getInstance(context, accountName)
 
     override fun readData(request: DataReadRequest?) {
-        Log.d(TAG, "readData: $request")
+        Log.d(TAG, "readData")
         if (request == null) return
         val dataTypes = request.dataTypes.orEmpty()
         val dataSources = request.dataSources.orEmpty()
@@ -238,7 +239,7 @@ class FitHistoryBrokerImpl(
         }.toTypedArray()
 
     override fun insertData(request: DataInsertRequest?) {
-        Log.d(TAG, "insertData: $request")
+        Log.d(TAG, "insertData")
         if (request == null) return
         val dataSet = request.dataSet
         if (dataSet != null) {
@@ -249,7 +250,7 @@ class FitHistoryBrokerImpl(
     }
 
     override fun deleteData(request: DataDeleteRequest?) {
-        Log.d(TAG, "deleteData: $request")
+        Log.d(TAG, "deleteData")
         if (request == null) return
         val deletesSteps = request.deleteAllData ||
                 request.dataTypes.orEmpty().any { it.isStepCount } ||
@@ -266,11 +267,11 @@ class FitHistoryBrokerImpl(
     }
 
     override fun getSyncInfo(request: GetSyncInfoRequest) {
-        Log.d(TAG, "Not implemented getSyncInfo: $request")
+        Log.d(TAG, "Not implemented getSyncInfo")
     }
 
     override fun readStats(request: ReadStatsRequest?) {
-        Log.d(TAG, "Not implemented readStats: $request")
+        Log.d(TAG, "Not implemented readStats")
         request?.callback?.onResult(DataStatsResult().apply {
             status = Status.SUCCESS
             dataSourceStatsResultList = emptyList()
@@ -278,7 +279,7 @@ class FitHistoryBrokerImpl(
     }
 
     override fun readRaw(request: ReadRawRequest?) {
-        Log.d(TAG, "Not implemented readRaw: $request")
+        Log.d(TAG, "Not implemented readRaw")
         request?.callback?.onResult(ReadRawResult().apply {
             dataHolder = DataHolder.empty(CommonStatusCodes.SUCCESS)
             dataHolders = emptyList()
@@ -286,7 +287,7 @@ class FitHistoryBrokerImpl(
     }
 
     override fun getDailyTotal(request: DailyTotalRequest?) {
-        Log.d(TAG, "getDailyTotal: $request")
+        Log.d(TAG, "getDailyTotal")
         val dataType = request?.dataType
         if (dataType == null || dataType.name !in SUMMED_DATA_TYPES) {
             request?.callback?.onResult(DailyTotalResult(Status(FitnessStatusCodes.AGGREGATION_NOT_SUPPORTED), null))
@@ -321,41 +322,41 @@ class FitHistoryBrokerImpl(
     }
 
     override fun insertDataPrivileged(request: DataInsertRequest?) {
-        Log.d(TAG, "Not implemented insertDataPrivileged: $request")
+        Log.d(TAG, "Not implemented insertDataPrivileged")
     }
 
     override fun updateData(request: DataUpdateRequest?) {
-        Log.d(TAG, "Not implemented updateData: $request")
+        Log.d(TAG, "Not implemented updateData")
     }
 
     override fun registerDataUpdateListener(request: DataUpdateListenerRegistrationRequest?) {
-        Log.d(TAG, "Not implemented registerDataUpdateListener: $request")
+        Log.d(TAG, "Not implemented registerDataUpdateListener")
     }
 
     override fun unregisterDataUpdateListener(request: DataUpdateListenerUnregistrationRequest?) {
-        Log.d(TAG, "Not implemented unregisterDataUpdateListener: $request")
+        Log.d(TAG, "Not implemented unregisterDataUpdateListener")
     }
 
     override fun getFileUri(request: GetFileUriRequest?) {
-        Log.d(TAG, "Not implemented getFileUri: $request")
+        Log.d(TAG, "Not implemented getFileUri")
     }
 
     override fun getDebugInfo(request: DebugInfoRequest?) {
-        Log.d(TAG, "Not implemented getDebugInfo: $request")
+        Log.d(TAG, "Not implemented getDebugInfo")
     }
 
     override fun getDataPointChanges(request: DataPointChangesRequest?) {
-        Log.d(TAG, "Not implemented getDataPointChanges: $request")
+        Log.d(TAG, "Not implemented getDataPointChanges")
         request?.callback?.onResult(DataPointChangesResult().apply { dataHolder = DataHolder.empty(CommonStatusCodes.SUCCESS) })
     }
 
     override fun getSessionChanges(request: SessionChangesRequest?) {
-        Log.d(TAG, "Not implemented getSessionChanges: $request")
+        Log.d(TAG, "Not implemented getSessionChanges")
         request?.callback?.onResult(SessionChangesResult().apply { dataHolder = DataHolder.empty(CommonStatusCodes.SUCCESS) })
     }
 
     override fun getDataSourceChanges(request: DataSourceChangesRequest?) {
-        Log.d(TAG, "Not implemented getDataSourceChanges: $request")
+        Log.d(TAG, "Not implemented getDataSourceChanges")
         request?.callback?.onResult(DataSourceChangesResult().apply { dataHolder = DataHolder.empty(CommonStatusCodes.SUCCESS) })
     }
 

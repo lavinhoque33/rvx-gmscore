@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.gcm;
@@ -91,7 +93,7 @@ public class GcmReceiver extends WakefulBroadcastReceiver {
         }
         ServiceInfo serviceInfo = resolveInfo.serviceInfo;
         if (!context.getPackageName().equals(serviceInfo.packageName) || serviceInfo.name == null) {
-            Log.e(TAG, "Error resolving target intent service, skipping classname enforcement. Resolved service was: " + serviceInfo.packageName + "/" + serviceInfo.name);
+            Log.e(TAG, "Error resolving target intent service, skipping classname enforcement");
             return;
         }
         intent.setClassName(context, serviceInfo.name.startsWith(".") ? (context.getPackageName() + serviceInfo.name) : serviceInfo.name);
@@ -114,7 +116,7 @@ public class GcmReceiver extends WakefulBroadcastReceiver {
                 setResultCodeIfOrdered(-1);
             }
         } catch (SecurityException e) {
-            Log.e(TAG, "Error while delivering the message to the serviceIntent", e);
+            Log.e(TAG, "Error while delivering the message to the serviceIntent");
             setResultCodeIfOrdered(401);
         }
     }

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package com.google.android.gms.locationsharingreporter.service
 
@@ -91,7 +92,7 @@ fun sendLocationSharingEnable(isChecked: Boolean, account: Account, context: Con
         putIntArray(account.name, issues.toIntArray())
     }
     val periodicLocationReportingIssues = PeriodicLocationReportingIssues(intArrayOf(), issuesByAccount, true)
-    Log.d(TAG, "sendLocationSharingEnable : $periodicLocationReportingIssues")
+    Log.d(TAG, "sendLocationSharingEnable: enabled=$isChecked")
     val intent = Intent("com.google.android.gms.locationsharingreporter.PERIODIC_LOCATION_REPORTING_STATUS_DID_CHANGE")
     intent.putExtra("com.google.android.gms.locationsharingreporter.issues", SafeParcelableSerializer.serializeToBytes(periodicLocationReportingIssues))
     intent.`package` = "com.google.android.apps.maps"
@@ -120,7 +121,7 @@ fun requestReadShares(
         val grpcClient = grpcClient<UserLocationFrontendServiceClient>(account, accountManager)
         return grpcClient.ReadShares().executeBlocking(readSharesRequest)
     } catch (e: Exception) {
-        Log.w(TAG, "Error reading shares from server", e)
+        Log.w(TAG, "Error reading shares from server")
         return null
     }
 }
@@ -165,8 +166,8 @@ fun requestUploadLocation(
     return runCatching {
         val grpcClient: UserLocationFrontendServiceClient = grpcClient(account, AccountManager.get(context))
         grpcClient.UploadLocation().executeBlocking(request)
-    }.onFailure { exception ->
-        Log.e(TAG, "Upload location failed", exception)
+    }.onFailure {
+        Log.e(TAG, "Upload location failed")
     }.getOrNull()
 }
 
@@ -282,7 +283,7 @@ fun refreshAndUploadLocation(context: Context, account: Account, location: Locat
 
 
     val uploadLocationResponse = requestUploadLocation(context, account, uploadLocationRequestBuilder.build())
-    Log.d(TAG, "UploadLocationResponse: $uploadLocationResponse")
+    Log.d(TAG, "UploadLocationResponse: received=${uploadLocationResponse != null}")
 
     if (uploadLocationResponse?.locationReportingParameters?.isReportingEnabled == false) {
         stopUpdateLocation()

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.inappreach
@@ -162,7 +163,7 @@ private suspend fun buildAccountDataResponse(context: Context): ByteArray {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Unable to load storage quota", e)
+            Log.w(TAG, "Unable to load storage quota")
         }
     }
     return AccountDataResponse.ADAPTER.encode(AccountDataResponse(accounts))
@@ -245,7 +246,7 @@ private fun notifySuccess(callback: IStatusCallback?) {
     try {
         callback?.onResult(Status.SUCCESS)
     } catch (e: Exception) {
-        Log.w(TAG, "Unable to notify status callback", e)
+        Log.w(TAG, "Unable to notify status callback")
     }
 }
 
@@ -253,6 +254,6 @@ private fun notifyAccountDataResponse(listener: IOnAccountDataResponseListener, 
     try {
         listener.onAccountDataResponse(response)
     } catch (e: Exception) {
-        Log.w(TAG, "Unable to notify account data response listener", e)
+        Log.w(TAG, "Unable to notify account data response listener")
     }
 }

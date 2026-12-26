@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.droidguard.core
@@ -41,7 +42,7 @@ object ServiceCallProxy {
             @Suppress("UNCHECKED_CAST")
             activeServices = cacheField.get(null) as MutableMap<String, IBinder?>?
         } catch (e: Exception) {
-            Log.w(TAG, "Error configuring DumpBlockingProxy", e)
+            Log.w(TAG, "Error configuring DumpBlockingProxy")
         }
     }
 
@@ -63,7 +64,7 @@ object ServiceCallProxy {
             val originalService = try {
                 getServiceMethod!!.invoke(null, systemServiceName) as IBinder
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "Failed resolving service for dump() blocker")
                 return
             }
             val newService = Proxy.newProxyInstance(

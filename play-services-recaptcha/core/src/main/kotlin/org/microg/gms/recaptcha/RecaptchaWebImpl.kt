@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.recaptcha
@@ -34,6 +35,7 @@ import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okio.ByteString
+import org.microg.gms.common.QuietWebChromeClient
 import org.microg.gms.profile.Build
 import org.microg.gms.profile.ProfileManager
 import org.microg.gms.tasks.TaskImpl
@@ -79,6 +81,7 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
             initFinished.set(false)
             initContinuation = continuation
             webView = WebView(context).apply {
+                webChromeClient = QuietWebChromeClient()
                 settings.javaScriptEnabled = true
                 addJavascriptInterface(RNJavaScriptInterface(this@RecaptchaWebImpl, CodeInterpreter(this@RecaptchaWebImpl)), "RN")
                 webViewClient = object : WebViewClientCompat() {
@@ -157,7 +160,7 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
     }
 
     private fun eval(script: String) {
-        Log.d(TAG, "eval: $script")
+        Log.d(TAG, "eval")
         webView?.let {
             Handler(context.mainLooper).post {
                 it.evaluateJavascript(script, null)
@@ -284,7 +287,7 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                 "android.provider.Settings\$System" -> Class.forName(name)
 
                 else -> {
-                    Log.w(TAG, "Not providing class $name", Exception())
+                    Log.w(TAG, "Not providing requested class")
                     if (DEBUG) Class.forName(name) else null
                 }
             }
@@ -313,7 +316,7 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                 name == "toString" -> cls.getMethod(name, *params)
                 name == "parseLong" -> cls.getMethod(name, *params)
                 else -> {
-                    Log.w(TAG, "Not providing method $name in ${cls.display()}", Exception())
+                    Log.w(TAG, "Not providing requested method")
                     if (DEBUG) cls.getMethod(name, *params) else null
                 }
             }
@@ -326,7 +329,7 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                 cls == AudioManager::class.java && cls.getField(name).modifiers.and(Modifier.STATIC) > 0 -> cls.getField(name)
                 cls == StandardCharsets::class.java && cls.getField(name).modifiers.and(Modifier.STATIC) > 0 -> cls.getField(name)
                 else -> {
-                    Log.w(TAG, "Not providing field $name in ${cls.display()}", Exception())
+                    Log.w(TAG, "Not providing requested field")
                     if (DEBUG) cls.getField(name) else null
                 }
             }
@@ -369,7 +372,7 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                 is Int -> intToClassMap[this]!!
                 is String -> getClass(this)
                 is Class<*> -> this
-                else -> throw UnsupportedOperationException("$this.asClass()")
+                else -> throw UnsupportedOperationException("asClass ${this.javaClass}")
             }
 
             private fun Any?.getClass(): Class<*> = when (this) {
@@ -377,30 +380,6 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                 is Class<*> -> this
                 null -> Unit.javaClass
                 else -> this.javaClass
-            }
-
-            private fun Any?.display(): String = when (this) {
-                is RecaptchaWebCode.Arg -> asObject().display() + if (index != null) " (d[$index])" else ""
-                is Int, is Boolean -> "${this}"
-                is Byte -> "${this}b"
-                is Short -> "${this}s"
-                is Long -> "${this}l"
-                is Double -> "${this}d"
-                is Float -> "${this}f"
-                is String -> if (any { !it.isLetterOrDigit() && it !in listOf('.', '=', '-', '_') }) "<string with complex chars>" else "\"${this}\""
-                is Class<*> -> name
-                is Constructor<*> -> "{new ${declaringClass.name}(${parameterTypes.joinToString { it.name }})}"
-                is Method -> "{${declaringClass.name}.$name(${parameterTypes.joinToString { it.name }})}"
-                is Field -> "{${declaringClass.name}.$name}"
-                is IntArray -> joinToString(prefix = "[", postfix = "]")
-                is ByteArray -> joinToString(prefix = "[", postfix = "]b")
-                is ShortArray -> joinToString(prefix = "[", postfix = "]s")
-                is LongArray -> joinToString(prefix = "[", postfix = "]l")
-                is FloatArray -> joinToString(prefix = "[", postfix = "]f")
-                is DoubleArray -> joinToString(prefix = "[", postfix = "]d")
-                is BooleanArray -> joinToString(prefix = "[", postfix = "]")
-                null -> "null"
-                else -> "@{${this.javaClass.name}}"
             }
 
             private fun RecaptchaWebCode.Arg.asObject(): Any? = when {
@@ -435,27 +414,23 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                     when (op.code) {
                         1 -> {
                             // d[i] = a0
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${op.args[0].display()}")
                             dict[op.arg1!!] = op.args[0].asObject()
                         }
 
                         2 -> {
                             // d[i] = a0 .. a1
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = \"${op.args[0].display()}${op.args[1].display()}\"")
                             dict[op.arg1!!] = "${op.args[0].asObject()}${op.args[1].asObject()}"
                         }
 
                         3 -> {
                             // d[i] = Class(a0)
                             val cls = op.args[0].asObject().deXor()?.asClass()
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = $cls")
                             dict[op.arg1!!] = cls
                         }
 
                         4 -> {
                             // d[i] = Class(a0).getConstructor(a1 ...)
                             val constructor = op.args[0].asClass()!!.getConstructor(*op.args.subList(1, op.args.size).map { it.asClass() }.toTypedArray())
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${constructor.display()}")
                             dict[op.arg1!!] = constructor
                         }
 
@@ -464,7 +439,6 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                             val methodName = (op.args[1].asObject().deXor() as String)
                             val cls = op.args[0].getClass()
                             val method = getMethod(cls, methodName, op.args.subList(2, op.args.size).map { it.asClass() }.toTypedArray())
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${method.display()}")
                             dict[op.arg1!!] = method
                         }
 
@@ -473,30 +447,17 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                             val fieldName = (op.args[1].asObject().deXor() as String)
                             val cls = op.args[0].getClass()
                             val field = getField(cls, fieldName)
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${field.display()}")
                             dict[op.arg1!!] = field
                         }
 
                         7 -> {
                             // d[i] = Constructor(a0).newInstance(a1 ...)
-                            if (DEBUG) Log.d(
-                                TAG,
-                                "d[${op.arg1}] = new ${(op.args[0].asObject() as Constructor<*>).name}(${
-                                    op.args.subList(1, op.args.size).joinToString { it.display() }
-                                })"
-                            )
                             dict[op.arg1!!] =
                                 (op.args[0].asObject() as Constructor<*>).newInstance(*op.args.subList(1, op.args.size).map { it.asObject() }.toTypedArray())
                         }
 
                         8 -> {
                             // d[i] = Method(a0).invoke(a1, a2 ...)
-                            if (DEBUG) Log.d(
-                                TAG,
-                                "d[${op.arg1}] = (${op.args[1].display()}).${(op.args[0].asObject() as Method).name}(${
-                                    op.args.subList(2, op.args.size).joinToString { it.display() }
-                                })"
-                            )
                             dict[op.arg1!!] = (op.args[0].asObject() as Method).invoke(
                                 op.args[1].asObject(),
                                 *op.args.subList(2, op.args.size).map { it.asObject() }.toTypedArray()
@@ -505,43 +466,27 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
 
                         9 -> {
                             // d[i] = Method(a0).invoke(null, a1 ...)
-                            if (DEBUG) Log.d(
-                                TAG,
-                                "d[${op.arg1}] = ${(op.args[0].asObject() as Method).declaringClass.name}.${(op.args[0].asObject() as Method).name}(${
-                                    op.args.subList(
-                                        1,
-                                        op.args.size
-                                    ).joinToString { it.display() }
-                                })"
-                            )
                             dict[op.arg1!!] =
                                 (op.args[0].asObject() as Method).invoke(null, *op.args.subList(1, op.args.size).map { it.asObject() }.toTypedArray())
                         }
 
                         10 -> {
                             // d[i] = Field(a0).get(a1)
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = (${op.args[1].display()}).${(op.args[0].asObject() as Field).name}")
                             dict[op.arg1!!] = (op.args[0].asObject() as Field).get(op.args[1].asObject())
                         }
 
                         11 -> {
                             // d[i] = Field(a0).get(null)
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${(op.args[0].asObject() as Field).declaringClass.name}.${(op.args[0].asObject() as Field).name}")
                             dict[op.arg1!!] = (op.args[0].asObject() as Field).get(null)
                         }
 
                         12 -> {
                             // Field(a0).set(a1, a2)
-                            if (DEBUG) Log.d(TAG, "(${op.args[1].display()}).${(op.args[0].asObject() as Field).name} = ${op.args[2].display()}")
                             (op.args[0].asObject() as Field).set(op.args[1].asObject(), op.args[2].asObject())
                         }
 
                         13 -> {
                             // Field(a0).set(null, a1)
-                            if (DEBUG) Log.d(
-                                TAG,
-                                "(${(op.args[0].asObject() as Field).declaringClass.name}).${(op.args[0].asObject() as Field).name} = ${op.args[1].display()}"
-                            )
                             (op.args[0].asObject() as Field).set(null, op.args[1].asObject())
                         }
 
@@ -552,7 +497,6 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
 
                         17 -> {
                             // d[i] = new a0[a1]
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = new ${op.args[0].asClass()!!.name}[${op.args[1].display()}]")
                             dict[op.arg1!!] = Array.newInstance(op.args[0].asClass(), op.args[1].asObject() as Int)
                         }
 
@@ -563,7 +507,6 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                             val cls = op.args[1].asObject().deXor()?.asClass()
                             val returnValue = op.args[3].asObject()
                             val argsTarget = (if (op.args.size == 5) op.args[4].asObject() as? Int else null) ?: -1
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = new ${cls?.name}() { * ${methodName}(*) { js:$callbackName(*); return ${returnValue.display()}; } }")
                             dict[op.arg1!!] =
                                 Proxy.newProxyInstance(cls!!.classLoader, arrayOf(cls)) { obj: Any, method: Method, args: kotlin.Array<Any>? ->
                                     if (method.name == methodName) {
@@ -606,7 +549,6 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
 
                         20 -> {
                             // unset(d, a0 ...)
-                            if (DEBUG) Log.d(TAG, "d[${op.args.joinToString { it.index.toString() }}] = @@@")
                             for (arg in op.args) {
                                 dict.remove(arg.index)
                             }
@@ -625,19 +567,16 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                         30 -> {
                             // d[i] = encode(a0 ...)
                             val res = RecaptchaWebList(op.args.map { it.asObject()!!.asListValue() }).encode().toBase64(Base64.URL_SAFE, Base64.NO_WRAP)
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${res.display()}")
                             dict[op.arg1!!] = res
                         }
 
                         31 -> {
                             // a0[a1] = a2
-                            if (DEBUG) Log.d(TAG, "d[${op.args[0].index}][${op.args[1].display()}] = ${op.args[2].display()}")
                             Array.set(op.args[0].asObject()!!, op.args[1].asObject() as Int, op.args[2].asObject())
                         }
 
                         32 -> {
                             // d[i] = a0[a1]
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${op.args[0].display()}[${op.args[1].display()}]")
                             val arr = op.args[0].asObject()
                             val idx = op.args[1].asObject() as Int
                             val res = when (arr) {
@@ -650,13 +589,11 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
 
                         34 -> {
                             // d[i] = a0 % a1
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${op.args[0].display()} % ${op.args[1].display()}")
                             dict[op.arg1!!] = op.args[0].asObject() % op.args[1].asObject()
                         }
 
                         35 -> {
                             // d[i] = a0 ^ a1
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${op.args[0].display()} ^ ${op.args[1].display()}")
                             dict[op.arg1!!] = op.args[0].asObject() xor op.args[1].asObject()
                         }
 
@@ -664,7 +601,6 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                             // d[i] = String(a1[*a0])
                             val str = op.args[1].asObject() as String
                             val res = (op.args[0].asObject() as IntArray).map { str[it] }.toCharArray().concatToString()
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${res.display()}")
                             dict[op.arg1!!] = res
                         }
 
@@ -676,12 +612,11 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                         39 -> {
                             // d[i] = join(a0)
                             val res = op.args[0].asObject().join()
-                            if (DEBUG) Log.d(TAG, "d[${op.arg1}] = ${res.display()}")
                             dict[op.arg1!!] = res
                         }
 
                         else -> {
-                            Log.w(TAG, "Op ${op.encode().toBase64(Base64.URL_SAFE, Base64.NO_WRAP)} not implemented (code=${op.code})")
+                            Log.w(TAG, "Requested operation is not implemented")
                         }
                     }
                 }
@@ -693,7 +628,6 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
             @JavascriptInterface
             fun zzoed(input: String) {
                 val result = RecaptchaWebResult.ADAPTER.decode(Base64.decode(input, Base64.URL_SAFE))
-                if (DEBUG) Log.d(TAG, "zzoed: $result")
                 if (!impl.executeFinished.getAndSet(true) && impl.lastRequestToken == result.requestToken) {
                     if (result.code == 1 && result.token != null) {
                         impl.executeContinuation?.resume(result.token)
@@ -706,7 +640,6 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
             @JavascriptInterface
             fun zzoid(input: String) {
                 val status = RecaptchaWebStatusCode.ADAPTER.decode(Base64.decode(input, Base64.URL_SAFE))
-                if (DEBUG) Log.d(TAG, "zzoid: $status")
                 if (!impl.initFinished.getAndSet(true)) {
                     if (status.code != null) {
                         impl.initContinuation?.resume(status.code)
@@ -726,7 +659,6 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
                 }
 
                 val decrypted = callback.data_?.map { Char(it.code xor next()) }?.toCharArray()?.concatToString()
-                if (DEBUG) Log.d(TAG, "zzrp: $decrypted")
                 val code = RecaptchaWebCode.ADAPTER.decode(Base64.decode(decrypted, Base64.URL_SAFE + Base64.NO_PADDING))
                 interpreter.execute(code)
             }

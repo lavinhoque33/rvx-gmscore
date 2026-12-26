@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.fitness.service.config
@@ -35,19 +36,19 @@ class FitConfigBroker : BaseService(TAG, GmsService.FIT_CONFIG) {
 class FitConfigBrokerImpl : IGoogleFitConfigApi.Stub() {
 
     override fun createCustomDataType(request: DataTypeCreateRequest?) {
-        Log.d(TAG, "Not implemented createCustomDataType: $request")
+        Log.d(TAG, "Not implemented createCustomDataType")
     }
 
     override fun readDataType(request: ReadDataTypeRequest?) {
-        Log.d(TAG, "Not implemented readDataType: $request")
+        Log.d(TAG, "Not implemented readDataType")
     }
 
     override fun disableFit(request: DisableFitRequest?) {
-        Log.d(TAG, "Method <disableFit> Called: $request")
+        Log.d(TAG, "Method <disableFit> Called")
         try {
             request?.callback?.onResult(Status.SUCCESS)
         } catch (e: Exception) {
-            Log.w(TAG, "disableFit Error $e")
+            Log.w(TAG, "disableFit callback failed")
         }
     }
 

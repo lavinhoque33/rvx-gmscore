@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.recaptcha.modac
@@ -218,7 +219,7 @@ internal class DefaultRecaptchaClientWorkflow(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Background signal update failed", e)
+                Log.w(TAG, "Background signal update failed")
             }
         }
     }

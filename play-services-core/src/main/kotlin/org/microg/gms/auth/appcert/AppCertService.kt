@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.appcert
@@ -21,7 +22,7 @@ private const val TAG = "AppCertService"
 
 class AppCertService : Service() {
     override fun onBind(intent: Intent): IBinder {
-        Log.d(TAG, "onBind: $intent")
+        Log.d(TAG, "onBind")
         return AppCertServiceImpl(this).asBinder()
     }
 }

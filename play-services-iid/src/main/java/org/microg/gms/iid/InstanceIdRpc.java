@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.iid;
@@ -198,7 +200,7 @@ public class InstanceIdRpc {
             // parse structured response
             String[] split = result.split("\\|");
             if (!"ID".equals(split[1])) {
-                Log.w(TAG, "Unexpected structured response " + result);
+                Log.w(TAG, "Unexpected structured response");
             }
             requestId = split[2];
             if (split.length > 4) {
@@ -226,7 +228,7 @@ public class InstanceIdRpc {
             // parse structured error message
             String[] split = error.split("\\|");
             if (!"ID".equals(split[1])) {
-                Log.w(TAG, "Unexpected structured response " + error);
+                Log.w(TAG, "Unexpected structured error response");
             }
             if (split.length > 2) {
                 requestId = split[2];
@@ -243,7 +245,7 @@ public class InstanceIdRpc {
         if (retryAfter > 0) {
             interval = (int) (retryAfter * 1000);
             nextAttempt = SystemClock.elapsedRealtime() + interval;
-            Log.d(TAG, "Server requested retry delay: " + interval);
+            Log.d(TAG, "Server requested retry delay");
         } else if (ERROR_SERVICE_NOT_AVAILABLE.equals(error) || "AUTHENTICATION_FAILED".equals(error)
                 && GSF_PACKAGE_NAME.equals(getIidPackageName(context))) {
             retryCount++;
@@ -251,7 +253,7 @@ public class InstanceIdRpc {
             if (retryCount == 3) interval = 1000 + new Random().nextInt(1000);
             interval = interval * 2;
             nextAttempt = SystemClock.elapsedRealtime() + interval;
-            Log.d(TAG, "Setting retry delay to " + interval);
+            Log.d(TAG, "Setting retry delay");
         }
     }
 
@@ -271,7 +273,7 @@ public class InstanceIdRpc {
     private void sendRegisterMessage(Bundle data, KeyPair keyPair, String requestId) throws IOException {
         long elapsedRealtime = SystemClock.elapsedRealtime();
         if (nextAttempt != 0 && elapsedRealtime <= nextAttempt) {
-            Log.w(TAG, "Had to wait for " + interval + ", that's still " + (nextAttempt - elapsedRealtime));
+            Log.w(TAG, "Retry delay is still active");
             throw new IOException(ERROR_BACKOFF);
         }
         initialize();
@@ -299,7 +301,7 @@ public class InstanceIdRpc {
         try {
             bytes = TextUtils.join("\n", payload).getBytes("UTF-8");
         } catch (UnsupportedEncodingException e) {
-            Log.e(TAG, "Unable to encode", e);
+            Log.e(TAG, "Unable to encode");
             return null;
         }
         PrivateKey privateKey = keyPair.getPrivate();
@@ -309,7 +311,7 @@ public class InstanceIdRpc {
             signature.update(bytes);
             return base64encode(signature.sign());
         } catch (GeneralSecurityException e) {
-            Log.e(TAG, "Unable to sign", e);
+            Log.e(TAG, "Unable to sign");
             return null;
         }
     }
@@ -321,7 +323,7 @@ public class InstanceIdRpc {
     private void sendRequest(Intent intent, String requestId) {
         intent.putExtra(EXTRA_KID, "|ID|" + requestId + "|");
         intent.putExtra("X-" + EXTRA_KID, "|ID|" + requestId + "|");
-        Log.d(TAG, "Sending " + intent.getExtras());
+        Log.d(TAG, "Sending register request");
         if (messenger != null) {
             intent.putExtra(EXTRA_MESSENGER, myMessenger);
             Message msg = Message.obtain();
@@ -386,7 +388,7 @@ public class InstanceIdRpc {
             } else if (res instanceof String) {
                 throw new IOException((String) res);
             }
-            Log.w(TAG, "No response " + res);
+            Log.w(TAG, "No response before timeout");
             throw new IOException(ERROR_TIMEOUT);
         }
     }
@@ -416,7 +418,7 @@ public class InstanceIdRpc {
             try {
                 ((Messenger) old).send(msg);
             } catch (RemoteException e) {
-                Log.w(TAG, "Failed to send response", e);
+                Log.w(TAG, "Failed to send response");
             }
         }
     }

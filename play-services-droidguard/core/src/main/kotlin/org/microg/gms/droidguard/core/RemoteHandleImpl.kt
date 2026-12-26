@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.droidguard.core
@@ -24,12 +25,12 @@ class RemoteHandleImpl(private val context: Context, private val packageName: St
         get() = DroidGuardPreferences.getNetworkServerUrl(context) ?: throw IllegalStateException("Network URL required")
 
     override fun init(flow: String?) {
-        Log.d(TAG, "init($flow)")
+        Log.d(TAG, "init()")
         this.flow = flow
     }
 
     override fun snapshot(map: Map<Any?, Any?>?): ByteArray {
-        Log.d(TAG, "snapshot($map)")
+        Log.d(TAG, "snapshot()")
         val paramsMap = mutableMapOf("flow" to flow, "source" to packageName)
         for (key in request?.bundle?.keySet().orEmpty()) {
             request?.bundle?.getString(key)?.let { paramsMap["x-request-$key"] = it }
@@ -37,7 +38,7 @@ class RemoteHandleImpl(private val context: Context, private val packageName: St
         val params = paramsMap.map { Uri.encode(it.key) + "=" + Uri.encode(it.value) }.joinToString("&")
         val connection = URL("$url?$params").openConnection() as HttpURLConnection
         val payload = map.orEmpty().map { Uri.encode(it.key as String) + "=" + Uri.encode(it.value as String) }.joinToString("&")
-        Log.d(TAG, "POST ${connection.url}: $payload")
+        Log.d(TAG, "Requesting remote DroidGuard result")
         connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
         connection.requestMethod = "POST"
         connection.doInput = true
@@ -54,7 +55,7 @@ class RemoteHandleImpl(private val context: Context, private val packageName: St
     }
 
     override fun initWithRequest(flow: String?, request: DroidGuardResultsRequest?): DroidGuardInitReply? {
-        Log.d(TAG, "initWithRequest($flow, $request)")
+        Log.d(TAG, "initWithRequest()")
         this.flow = flow
         this.request = request
         return null

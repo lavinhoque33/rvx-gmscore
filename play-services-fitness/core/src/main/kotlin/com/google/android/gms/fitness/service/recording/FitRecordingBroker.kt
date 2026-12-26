@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.fitness.service.recording
@@ -36,7 +37,7 @@ class FitRecordingBroker : BaseService(TAG, GmsService.FIT_RECORDING) {
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
         val packageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
             ?: throw IllegalArgumentException("Missing package name")
-        Log.d(TAG, "handleServiceRequest: packageName: $packageName")
+        Log.d(TAG, "Recording service requested")
         FitnessStepRecorder.resume(this)
         callback.onPostInitCompleteWithConnectionInfo(CommonStatusCodes.SUCCESS, FitRecordingBrokerImpl(applicationContext, request.account.fitnessAccountName, packageName),
             ConnectionInfo().apply {
@@ -53,7 +54,7 @@ class FitRecordingBrokerImpl(
 ) : IGoogleFitRecordingApi.Stub() {
 
     override fun subscribe(request: SubscribeRequest) {
-        Log.d(TAG, "subscribe request: $request")
+        Log.d(TAG, "subscribe request")
         val dataType = request.subscription.dataType ?: request.subscription.dataSource?.dataType
         val status = if (dataType?.name == DataType.TYPE_STEP_COUNT_DELTA.name) {
             context.enforceActivityRecognitionPermission(packageName)
@@ -69,13 +70,13 @@ class FitRecordingBrokerImpl(
     }
 
     override fun unsubscribe(request: UnsubscribeRequest) {
-        Log.d(TAG, "unsubscribe request: $request")
+        Log.d(TAG, "unsubscribe request")
         FitnessStepRecorder.unsubscribe(context, accountName, packageName, request.dataType, request.dataSource)
         request.callback.onResult(Status.SUCCESS)
     }
 
     override fun listSubscriptions(request: ListSubscriptionsRequest) {
-        Log.d(TAG, "listSubscriptions request: $request")
+        Log.d(TAG, "listSubscriptions request")
         return request.callback.onListSubscriptions(ListSubscriptionsResult(
             FitnessStepRecorder.subscriptions(context, accountName, packageName, request.dataType), Status.SUCCESS
         ))

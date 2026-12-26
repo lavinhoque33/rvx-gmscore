@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games.ui
@@ -27,6 +28,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.gms.BuildConfig
 import com.google.android.gms.R
 import com.google.android.gms.common.Scopes
 import com.google.android.gms.games.snapshot.SnapshotMetadataEntity
@@ -38,7 +40,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.microg.gms.auth.AuthManager
-import org.microg.gms.common.Constants
 import org.microg.gms.games.ACTION_VIEW_ACHIEVEMENTS
 import org.microg.gms.games.ACTION_VIEW_LEADERBOARDS
 import org.microg.gms.games.ACTION_VIEW_LEADERBOARDS_SCORES
@@ -207,7 +208,7 @@ class GamesUiFragment : BottomSheetDialogFragment() {
                     else -> showErrorMsg("Not yet implemented")
                 }
             }.onFailure {
-                Log.d(TAG, "show error: ", it)
+                Log.d(TAG, "loadData failed")
                 activity?.finish()
             }
         }
@@ -331,7 +332,7 @@ class GamesUiFragment : BottomSheetDialogFragment() {
             }
         }?.adapter = LeaderboardsAdapter(context, loadLeaderboards) { leaderboard ->
             val intent = Intent(ACTION_VIEW_LEADERBOARDS_SCORES)
-            intent.setPackage(Constants.GMS_PACKAGE_NAME)
+            intent.setPackage(BuildConfig.APPLICATION_ID)
             intent.putExtra(EXTRA_GAME_PACKAGE_NAME, clientPackageName)
             intent.putExtra(EXTRA_ACCOUNT_KEY, Integer.toHexString(account.name.hashCode()))
             intent.putExtra(EXTRA_LEADERBOARD_ID, leaderboard.id)

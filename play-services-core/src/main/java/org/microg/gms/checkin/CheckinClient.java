@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.checkin;
@@ -22,7 +24,6 @@ import android.util.Log;
 import org.microg.gms.common.DeviceConfiguration;
 import org.microg.gms.common.DeviceIdentifier;
 import org.microg.gms.common.PhoneInfo;
-import org.microg.gms.common.Utils;
 import org.microg.gms.profile.Build;
 import org.microg.gms.profile.ProfileManager;
 
@@ -59,17 +60,15 @@ public class CheckinClient {
         connection.setRequestProperty("Accept-Encoding", "gzip");
         connection.setRequestProperty("User-Agent", "Android-Checkin/2.0 (vbox86p JLS36G); gzip");
 
-        Log.d(TAG, "-- Request --\n" + request);
+        Log.d(TAG, "Sending check-in request");
         OutputStream os = new GZIPOutputStream(connection.getOutputStream());
         os.write(request.encode());
         os.close();
 
-        if (connection.getResponseCode() != 200) {
-            try {
-                throw new IOException(new String(Utils.readStreamToEnd(new GZIPInputStream(connection.getErrorStream()))));
-            } catch (Exception e) {
-                throw new IOException(connection.getResponseMessage(), e);
-            }
+        int responseCode = connection.getResponseCode();
+        if (responseCode != 200) {
+            connection.disconnect();
+            throw new IOException("Check-in rejected with HTTP status " + responseCode);
         }
 
         InputStream is = connection.getInputStream();

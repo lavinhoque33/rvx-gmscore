@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.safetynet
@@ -23,6 +24,7 @@ import androidx.webkit.WebViewClientCompat
 import com.google.android.gms.droidguard.DroidGuardClient
 import com.google.android.gms.safetynet.SafetyNetStatusCodes.*
 import com.google.android.gms.tasks.await
+import org.microg.gms.common.QuietWebChromeClient
 import org.microg.gms.profile.Build
 import org.microg.gms.profile.ProfileManager
 import org.microg.gms.safetynet.core.R
@@ -70,6 +72,7 @@ class ReCaptchaActivity : AppCompatActivity() {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         setContentView(R.layout.recaptcha_window)
         webView?.apply {
+            webChromeClient = QuietWebChromeClient()
             webViewClient = object : WebViewClientCompat() {
                 fun String.isRecaptchaUrl() = startsWith("https://www.gstatic.com/recaptcha/") || startsWith("https://www.google.com/recaptcha/") || startsWith("https://www.google.com/js/bg/")
 
@@ -136,7 +139,7 @@ class ReCaptchaActivity : AppCompatActivity() {
         val dg = try {
             DroidGuardClient.getResults(this, flow, map).await()
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "DroidGuard result unavailable")
             Base64.encodeToString("ERROR : IOException".toByteArray(), Base64.NO_WRAP + Base64.URL_SAFE + Base64.NO_PADDING)
         }
         if (SDK_INT >= 19) {
@@ -152,7 +155,7 @@ class ReCaptchaActivity : AppCompatActivity() {
         val dg = try {
             DroidGuardClient.getResults(this, "recaptcha-android-frame", map).await()
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "DroidGuard result unavailable")
             Base64.encodeToString("ERROR : IOException".toByteArray(), Base64.NO_WRAP + Base64.URL_SAFE + Base64.NO_PADDING)
         }
         webView?.postUrl(MFRAME_URL, "mav=1&dg=${URLEncoder.encode(dg, "UTF-8")}&mp=${URLEncoder.encode(params, "UTF-8")}".toByteArray())
@@ -178,7 +181,7 @@ class ReCaptchaActivity : AppCompatActivity() {
 
             @JavascriptInterface
             fun onError(errorCode: Int, finish: Boolean) {
-                Log.d(TAG, "onError($errorCode, $finish)")
+                Log.d(TAG, "onError()")
                 when (errorCode) {
                     1 -> activity.sendErrorResult(ERROR, "Invalid Input Argument")
                     2 -> activity.sendErrorResult(TIMEOUT, "Session Timeout")
@@ -192,7 +195,7 @@ class ReCaptchaActivity : AppCompatActivity() {
 
             @JavascriptInterface
             fun onResize(width: Int, height: Int) {
-                Log.d(TAG, "onResize($width, $height)")
+                Log.d(TAG, "onResize()")
                 if (activity.webView?.visibility == View.VISIBLE) {
                     activity.runOnUiThread { activity.setWebViewSize(width, height, true) }
                 } else {
@@ -202,7 +205,7 @@ class ReCaptchaActivity : AppCompatActivity() {
 
             @JavascriptInterface
             fun onShow(visible: Boolean, width: Int, height: Int) {
-                Log.d(TAG, "onShow($visible, $width, $height)")
+                Log.d(TAG, "onShow()")
                 if (width <= 0 && height <= 0) {
                     activity.runOnUiThread { activity.webView?.loadUrl("javascript: RecaptchaMFrame.shown($width, $height, $visible);") }
                 } else {
@@ -216,7 +219,7 @@ class ReCaptchaActivity : AppCompatActivity() {
 
             @JavascriptInterface
             fun requestToken(s: String, b: Boolean) {
-                Log.d(TAG, "requestToken($s, $b)")
+                Log.d(TAG, "requestToken()")
                 activity.runOnUiThread {
                     val cert = activity.webView?.certificate?.let { Base64.encodeToString(SslCertificate.saveState(it).getByteArray("x509-certificate"), Base64.URL_SAFE + Base64.NO_PADDING + Base64.NO_WRAP) }
                         ?: ""
@@ -230,7 +233,7 @@ class ReCaptchaActivity : AppCompatActivity() {
 
             @JavascriptInterface
             fun verifyCallback(token: String) {
-                Log.d(TAG, "verifyCallback($token)")
+                Log.d(TAG, "verifyCallback()")
                 activity.sendResult(0) { putString("token", token) }
                 activity.resultSent = true
                 activity.finish()

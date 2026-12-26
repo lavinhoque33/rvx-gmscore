@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.accountsettings.ui
@@ -28,6 +29,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
+import com.google.android.gms.BuildConfig
 import com.google.android.gms.R
 import org.microg.gms.accountsettings.ui.bridge.OcAdvertisingIdBridge
 import org.microg.gms.accountsettings.ui.bridge.OcAndroidIdBridge
@@ -182,8 +184,7 @@ class MainActivity : AppCompatActivity() {
     })
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val extras = intent?.extras?.also { it.keySet() }
-        Log.d(TAG, "Invoked with ${intent.action} and extras $extras")
+        Log.d(TAG, "Account settings invoked")
         super.onCreate(savedInstanceState)
 
         val screenId = ACTION_TO_SCREEN_ID[intent.action] ?: intent?.getIntExtra(EXTRA_SCREEN_ID, -1)?.takeIf { it > 0 } ?: 1
@@ -331,10 +332,10 @@ class MainActivity : AppCompatActivity() {
     
     fun updateVerifyNotification(accountName: String) {
         val notificationId = intent.getIntExtra(KEY_NOTIFICATION_ID, -1)
-        Log.d(TAG, "updateVerifyNotification: notificationId: $notificationId")
+        Log.d(TAG, "updateVerifyNotification")
         if (notificationId == -1) return
         Intent(ACTION_GCM_NOTIFY_COMPLETE).apply {
-            setPackage(GMS_PACKAGE_NAME)
+            setPackage(BuildConfig.APPLICATION_ID)
             putExtra(EXTRA_NOTIFICATION_ACCOUNT, accountName)
         }.let { sendBroadcast(it) }
     }

@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.wallet.activity
@@ -129,7 +130,7 @@ class PaymentController(private val paymentContext: PaymentContext) {
 
         Log.d(TAG, "triggerButtonAction: button=$buttonComponentId → dataId=$dataId → event engine")
         val results = paymentContext.eventEngine.onButtonClick(listOf(dataId))
-        Log.d(TAG, "triggerButtonAction: results=$results")
+        Log.d(TAG, "triggerButtonAction: results=${results.size}")
 
         for (result in results) {
             when (result) {
@@ -269,8 +270,8 @@ class PaymentController(private val paymentContext: PaymentContext) {
 
             handleResponseDecision(nextResponse, delta)
         } catch (e: Exception) {
-            Log.e(TAG, "continueToNextSubmit failed", e)
-            paymentContext.updateState(PaymentState.Error("Submit failed: ${e.message}", e))
+            Log.e(TAG, "continueToNextSubmit failed")
+            paymentContext.updateState(PaymentState.Error("Submit failed", e))
         } finally {
             val state = paymentContext.paymentState.value
             if (state is PaymentState.Error || state is PaymentState.Completed) {

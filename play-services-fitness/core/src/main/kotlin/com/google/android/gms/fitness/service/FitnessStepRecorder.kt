@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.fitness.service
@@ -27,7 +28,8 @@ import java.util.Collections
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "FitnessStepRecorder"
-private const val LEGACY_ACTIVITY_RECOGNITION_PERMISSION = "com.google.android.gms.permission.ACTIVITY_RECOGNITION"
+private const val LEGACY_ACTIVITY_RECOGNITION_PERMISSION =
+    "${Constants.VENDOR_GROUP_ID}.android.gms.permission.ACTIVITY_RECOGNITION"
 
 @Volatile
 private var stepCounterDataSource: DataSource? = null
@@ -58,7 +60,7 @@ internal fun Context.enforceActivityRecognitionPermission(packageName: String) {
         LEGACY_ACTIVITY_RECOGNITION_PERMISSION
     }
     if (packageManager.checkPermission(permission, packageName) != PackageManager.PERMISSION_GRANTED) {
-        throw SecurityException("$packageName does not hold $permission")
+        throw SecurityException("Caller does not hold $permission")
     }
 }
 
@@ -109,7 +111,7 @@ private class StepEventListener(
                     ) { startTimeNanos, endTimeNanos -> canCoalesce(startTimeNanos, endTimeNanos, bootTimeNanos, nowNanos) }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to record step counter event for ${database.accountName}", e)
+                Log.w(TAG, "Failed to record step counter event")
             }
         }
     }
@@ -169,7 +171,7 @@ internal object FitnessStepRecorder {
                 }
             }
         } catch (e: SecurityException) {
-            Log.w(TAG, "Activity recognition permission is missing", e)
+            Log.w(TAG, "Activity recognition permission is missing")
             sensorThread?.quitSafely()
             sensorThread = null
             false

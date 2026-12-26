@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.hybrid.controller
@@ -20,7 +21,6 @@ import org.microg.gms.fido.core.RequestHandlingException
 import org.microg.gms.fido.core.hybrid.HandshakePhase
 import org.microg.gms.fido.core.hybrid.ble.HybridBleAdvertiser
 import org.microg.gms.fido.core.hybrid.generateEcKeyPair
-import org.microg.gms.fido.core.hybrid.hex
 import org.microg.gms.fido.core.hybrid.model.QrCodeData
 import org.microg.gms.fido.core.hybrid.transport.AuthenticatorTunnelTransport
 import org.microg.gms.fido.core.hybrid.transport.TunnelCallback
@@ -57,12 +57,12 @@ class HybridAuthenticatorController(context: Context) {
     @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
     fun release() {
         runCatching { bleAdvertiser?.stopAdvertising() }.onFailure {
-            Log.w(TAG, "release: stopAdvertising failed", it)
+            Log.w(TAG, "release: stopAdvertising failed")
         }
         bleAdvertiser = null
 
         runCatching { transport?.stopConnecting() }.onFailure {
-            Log.w(TAG, "release: websocket close failed", it)
+            Log.w(TAG, "release: websocket close failed")
         }
         transport = null
     }
@@ -149,7 +149,7 @@ class HybridAuthenticatorController(context: Context) {
         state.mixKey(pcEphemeralPubKey)
         val decryptedPayload = state.decryptAndHash(clientHelloPayload)
         if (decryptedPayload.isNotEmpty()) {
-            Log.w(TAG, "ClientHello has non-empty payload: ${decryptedPayload.hex()}")
+            Log.w(TAG, "ClientHello has non-empty payload")
         }
         val ephemeralKeyPair: Pair<ECPublicKey, ECPrivateKey> = generateEcKeyPair()
         val phoneEphemeralPubKey = CryptoHelper.uncompress(ephemeralKeyPair.first)
@@ -192,7 +192,6 @@ class HybridAuthenticatorController(context: Context) {
         ).encodePayload()
 
         Log.d(TAG, "GetInfo response size: ${getInfoBytes.size} bytes")
-        Log.d(TAG, "GetInfo response (hex): ${getInfoBytes.hex()}")
 
         val getInfoByteString = CBORObject.FromObject(getInfoBytes)
 
@@ -206,7 +205,6 @@ class HybridAuthenticatorController(context: Context) {
 
         val messageBytes = postHandshakeMessage.EncodeToBytes()
         Log.d(TAG, "Post-handshake message size: ${messageBytes.size} bytes")
-        Log.d(TAG, "Post-handshake message (hex): ${messageBytes.hex()}")
         return crypter.encrypt(messageBytes)
     }
 
@@ -220,17 +218,6 @@ class HybridAuthenticatorController(context: Context) {
         val frameType = decrypted[0].toInt() and 0xFF
         if (frameType == 0x00) {
             Log.d(TAG, "Received post-handshake response from initiator")
-            if (decrypted.size > 1) {
-                try {
-                    val payload = decrypted.copyOfRange(1, decrypted.size)
-                    val cbor = CBORObject.DecodeFromBytes(payload)
-                    Log.d(TAG, "Post-handshake payload: $cbor")
-                } catch (e: Exception) {
-                    Log.w(TAG, "Could not parse post-handshake payload (may be empty)", e)
-                }
-            } else {
-                Log.d(TAG, "Post-handshake response has no payload (acknowledgment only)")
-            }
             return null
         }
         if (frameType == 0x01) {
@@ -248,13 +235,13 @@ class HybridAuthenticatorController(context: Context) {
                     Log.d(TAG, "CBOR size: ${decrypted.size - 2} bytes")
                     CBORObject.Read(ByteArrayInputStream(decrypted, 2, decrypted.size - 2))
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed to parse CBOR parameters", e)
+                    Log.e(TAG, "Failed to parse CBOR parameters")
                     null
                 }
             } else {
                 null
             }
-            Log.d(TAG, "Command: $commandCode, parameters: $params")
+            Log.d(TAG, "Command: $commandCode")
             val request = when (commandCode) {
                 Ctap2CommandCode.AuthenticatorMakeCredential -> {
                     if (params == null) {
@@ -283,8 +270,6 @@ class HybridAuthenticatorController(context: Context) {
             }
             try {
                 val response = handleAuthenticator(request)
-                Log.d(TAG, "Request: $request")
-                Log.d(TAG, "Response: $response")
                 if (response == null) {
                     ws?.sendCtapResponse(byteArrayOf(CtapStatus.CTAP1_ERR_OTHER.code))
                     return null
@@ -293,30 +278,17 @@ class HybridAuthenticatorController(context: Context) {
                 ws?.sendCtapResponse(responseBytes)
                 return responseBytes
             } catch (e: Exception) {
-                Log.w(TAG, "error handling request: ", e)
+                Log.w(TAG, "Error handling CTAP request")
                 ws?.sendCtapResponse(byteArrayOf(CtapStatus.CTAP1_ERR_OTHER.code))
                 return null
             }
         }
         if (frameType == 0x02) {
             Log.d(TAG, "Received UPDATE message")
-            if (decrypted.size > 1) {
-                val payload = decrypted.copyOfRange(1, decrypted.size)
-                Log.d(TAG, "UPDATE payload: ${payload.hex()}")
-            }
             return null
         }
         if (frameType == 0x03) {
             Log.d(TAG, "Received JSON message")
-            if (decrypted.size > 1) {
-                val payload = decrypted.copyOfRange(1, decrypted.size)
-                try {
-                    val jsonString = String(payload, Charsets.UTF_8)
-                    Log.d(TAG, "JSON: $jsonString")
-                } catch (e: Exception) {
-                    Log.w(TAG, "Could not parse JSON payload", e)
-                }
-            }
             return null
         }
         return null
@@ -330,7 +302,7 @@ class HybridAuthenticatorController(context: Context) {
             Log.d(TAG, "Sending encrypted CTAP response: ${encrypted.size} bytes (framed)")
             send(encrypted)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to send CTAP response", e)
+            Log.e(TAG, "Failed to send CTAP response")
         }
     }
 }

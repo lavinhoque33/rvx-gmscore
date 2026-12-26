@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.ui
@@ -35,7 +36,7 @@ fun formatSummaryForSafetyNetResult(context: Context, result: String?, status: S
                     )
                 }
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "Invalid verification response")
                 return context.getString(
                     R.string.pref_test_summary_failed,
                     context.getString(R.string.pref_safetynet_test_invalid_json)
@@ -81,7 +82,7 @@ fun formatSummaryForSafetyNetResult(context: Context, result: String?, status: S
                         it.optJSONArray("error-codes")?.map { getString(it) }.orEmpty()
                 }
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "Invalid verification response")
                 true to emptyList()
             }
             return when {
@@ -114,7 +115,7 @@ fun formatSummaryForSafetyNetResult(context: Context, result: String?, status: S
                             it.optJSONObject("tokenProperties")?.optString("invalidReason"))
                 }
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "Invalid verification response")
                 Triple(true, "unknown", null)
             }
             return when {

@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.ui.hybrid
@@ -65,11 +66,10 @@ class HybridAuthenticateActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val fidoUrl = intent.dataString
         if (fidoUrl == null || !fidoUrl.startsWith(QrCodeData.PREFIX_FIDO, ignoreCase = true)) {
-            Log.w(TAG, "Invalid FIDO URL: $fidoUrl")
+            Log.w(TAG, "Invalid FIDO URL")
             finishWithError("Invalid FIDO URL: $fidoUrl")
             return
         }
-        Log.d(TAG, "onCreate: $fidoUrl")
         qrCodeData = QrCodeData.parse(fidoUrl)
         if (qrCodeData == null) {
             Log.w(TAG, "Failed to parse QR code data")
@@ -133,7 +133,7 @@ class HybridAuthenticateActivity : AppCompatActivity() {
                     if (it) finishWithSuccess() else finishWithError("auth error")
                 })
             } catch (e: Exception) {
-                Log.w(TAG, "startHybridConnectionFlow: ", e)
+                Log.w(TAG, "Hybrid connection flow failed")
                 bottomSheet?.showError()
             } finally {
                 hybridAuthenticatorController?.release()
@@ -278,7 +278,7 @@ class HybridAuthenticateActivity : AppCompatActivity() {
     }
 
     private fun finishWithError(message: String) {
-        Log.d(TAG, "Finishing with error: $message")
+        Log.d(TAG, "Finishing with error")
         bottomSheet?.dismiss()
         bottomSheet = null
         setResult(RESULT_CANCELED, Intent().apply {

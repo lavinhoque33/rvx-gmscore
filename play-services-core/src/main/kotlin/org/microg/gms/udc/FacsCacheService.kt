@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.udc
@@ -24,7 +25,7 @@ private const val TAG = "GmsFacsCache"
 
 class FacsCacheService : BaseService(TAG, GmsService.FACS_CACHE) {
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest?, service: GmsService?) {
-        Log.d(TAG, "handleServiceRequest request=${request} ")
+        Log.d(TAG, "handleServiceRequest")
         val packageName = PackageUtils.getAndCheckCallingPackage(this, request?.packageName)
             ?: throw IllegalArgumentException("Missing package name")
         callback.onPostInitComplete(0, FacsCacheServiceImpl(this, packageName).asBinder(), null)
@@ -44,7 +45,7 @@ class FacsCacheServiceImpl(val context: Context, val packageName: String) : IFac
     }
 
     override fun getActivityControlsSettings(callbacks: IFacsCacheCallbacks, options: FacsCacheCallOptions) {
-        Log.d(TAG, "getActivityControlsSettings requestPackageName: $packageName, options: $options")
+        Log.d(TAG, "getActivityControlsSettings")
         getAllowControlsByPackage(packageName)?.let {
             callbacks.onGetActivityControlsSettingsResult(Status.SUCCESS, GetActivityControlsSettingsResult(it))
         } ?: callbacks.onGetActivityControlsSettingsResult(Status.CANCELED, null)

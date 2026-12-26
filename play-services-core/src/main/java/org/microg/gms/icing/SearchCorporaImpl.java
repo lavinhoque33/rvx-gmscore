@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,7 +43,7 @@ public class SearchCorporaImpl extends ISearchCorporaService.Stub {
 
     @Override
     public void requestIndexing(RequestIndexingRequest request, ISearchCorporaCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "requestIndexing: " + request);
+        Log.d(TAG, "requestIndexing");
         corpusSequenceNumbers.put(request.packageName + "/" + request.corpus, request.sequenceNumber);
         callbacks.onRequestIndexing(new RequestIndexingResponse(Status.SUCCESS, true));
     }
@@ -54,7 +55,7 @@ public class SearchCorporaImpl extends ISearchCorporaService.Stub {
 
     @Override
     public void getCorpusStatus(GetCorpusStatusRequest request, ISearchCorporaCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "getCorpusStatus: " + request);
+        Log.d(TAG, "getCorpusStatus");
         CorpusStatus status = new CorpusStatus();
         String numIndex = request.packageName + "/" + request.corpus;
         if (corpusSequenceNumbers.containsKey(numIndex)) {

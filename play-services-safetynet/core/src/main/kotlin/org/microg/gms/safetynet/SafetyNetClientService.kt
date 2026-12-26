@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package org.microg.gms.safetynet
 
@@ -169,7 +170,6 @@ class SafetyNetClientServiceImpl(
             .appendUrlEncodedParam("gm", "260")
             .appendUrlEncodedParam("as", packageFileDigest)
         for (signature in packageSignatures) {
-            Log.d(TAG, "Sig: $signature")
             params.appendUrlEncodedParam("ac", signature)
         }
         params.appendUrlEncodedParam("ip", "com.android.vending")

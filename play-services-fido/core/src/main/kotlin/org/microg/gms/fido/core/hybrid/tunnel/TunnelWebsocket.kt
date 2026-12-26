@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.hybrid.tunnel
@@ -91,12 +92,10 @@ class TunnelWebsocket(val url: String, val callback: TunnelWebCallback) {
                             Log.d(TAG, "runReader() called when websocket is disconnected")
                             close()
                         } catch (e: IOException) {
-                            Log.w(TAG, "connect: Socket failed to close", e)
+                            Log.w(TAG, "connect: Socket failed to close")
                         }
                     } else {
                         val request = Request.Builder().url(url).header("Sec-WebSocket-Protocol", "fido.cable").build()
-
-                        Log.d(TAG, "connect: request: $request")
 
                         socket = client.newWebSocket(request, object : WebSocketListener() {
                             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
@@ -104,7 +103,7 @@ class TunnelWebsocket(val url: String, val callback: TunnelWebCallback) {
                             }
 
                             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                                Log.e(TAG, "Tunnel failure: ${t.message}", t)
+                                Log.e(TAG, "Tunnel failure")
                                 callback.error(TunnelException("Websocket failed", t))
                             }
 
@@ -121,7 +120,7 @@ class TunnelWebsocket(val url: String, val callback: TunnelWebCallback) {
                     }
                 }
             } catch (e: Exception) {
-                Log.d(TAG, "connect: ", e)
+                Log.d(TAG, "connect failed")
                 callback.error(TunnelException("Websocket connect failed", e))
             }
         }

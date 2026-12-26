@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package com.google.android.gms.measurement.internal
 
@@ -67,7 +68,7 @@ class AppMeasurementDynamiteService : IAppMeasurementDynamiteService.Stub() {
     }
 
     private fun setUserProperty(origin: String?, name: String?, value: Any?, z: Boolean, eventTimeMillis: Long) {
-        Log.d(TAG, "Not yet implemented: setUserProperty($origin, $name, $value, $z)")
+        Log.d(TAG, "Setting user property")
         if (name == null) return  // Skip if name is null
         when (value) {
             null -> savedUserProperties.remove(name)
@@ -83,7 +84,7 @@ class AppMeasurementDynamiteService : IAppMeasurementDynamiteService.Stub() {
 
     override fun getUserProperties(origin: String?, prefix: String?, includeInternal: Boolean, receiver: IBundleReceiver?) {
         requireInitialized()
-        Log.d(TAG, "Not yet implemented: getUserProperties($origin, $prefix, $includeInternal)")
+        Log.d(TAG, "Getting user properties")
         returnBundle(receiver, savedUserProperties)
     }
 
@@ -96,7 +97,6 @@ class AppMeasurementDynamiteService : IAppMeasurementDynamiteService.Stub() {
         if (userId != null && userId.isEmpty()) {
             Log.w(TAG, "User ID must be non-empty or null")
         } else {
-            Log.d(TAG, "Not yet implemented: setUserId($userId)")
             setUserProperty(null, "_id", userId, true, eventTimeMillis)
         }
     }
@@ -106,11 +106,11 @@ class AppMeasurementDynamiteService : IAppMeasurementDynamiteService.Stub() {
     }
 
     override fun clearConditionalUserProperty(name: String?, eventName: String?, bundle: Bundle?) {
-        Log.d(TAG, "Not yet implemented: clearConditionalUserProperty($name, $eventName)")
+        Log.d(TAG, "Not yet implemented: clearConditionalUserProperty")
     }
 
     override fun getConditionalUserProperties(origin: String?, prefix: String?, receiver: IBundleReceiver?) {
-        Log.d(TAG, "Not yet implemented: getConditionalUserProperties($origin, $prefix)")
+        Log.d(TAG, "Not yet implemented: getConditionalUserProperties")
         returnResult(receiver, arrayListOf<Bundle>())
     }
 
@@ -135,7 +135,7 @@ class AppMeasurementDynamiteService : IAppMeasurementDynamiteService.Stub() {
     }
 
     override fun setCurrentScreen(obj: IObjectWrapper?, screenName: String?, className: String?, eventTimeMillis: Long) {
-        Log.d(TAG, "Not yet implemented: setCurrentScreen($screenName, $className)")
+        Log.d(TAG, "Not yet implemented: setCurrentScreen")
     }
 
     override fun getCurrentScreenName(receiver: IBundleReceiver?) {

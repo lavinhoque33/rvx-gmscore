@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games.ui
@@ -108,7 +109,7 @@ class GameDeletePlayAccountFragment : Fragment() {
                 individualGameRecyclerView.visibility = View.VISIBLE
                 loadingBar.visibility = View.GONE
             } catch (e: Exception) {
-                Log.w(TAG, "loadIndividualGames: ", e)
+                Log.w(TAG, "loadIndividualGames failed")
                 loadingBar.visibility = View.GONE
             }
         }
@@ -132,7 +133,7 @@ class GameDeletePlayAccountFragment : Fragment() {
                 loadIndividualGames()
             }
         } catch (e: Exception) {
-            Log.d(TAG, "deleteGameDataByGameId: ", e)
+            Log.d(TAG, "deleteGameDataByGameId failed")
             Toast.makeText(requireContext(), requireContext().getString(R.string.games_delete_profile_fail), Toast.LENGTH_SHORT).show()
         }
     }
@@ -196,7 +197,7 @@ class GameDeletePlayAccountFragment : Fragment() {
                 initPlayers()
                 loadIndividualGames()
             } catch (e: Exception) {
-                Log.d(TAG, "deleteAccountData: ", e)
+                Log.d(TAG, "deleteAccountData failed")
                 Toast.makeText(requireContext(), requireContext().getString(R.string.games_delete_profile_fail), Toast.LENGTH_SHORT).show()
             }
         }

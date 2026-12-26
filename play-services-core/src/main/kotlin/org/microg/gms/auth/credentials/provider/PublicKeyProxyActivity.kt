@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials.provider
@@ -36,7 +37,7 @@ class PublicKeyProxyActivity : CredentialProviderActivity() {
     override fun onProviderGetCredentialRequest(request: ProviderGetCredentialRequest) {
         val option = request.credentialOptions.firstOrNull() as? GetPublicKeyCredentialOption ?: throw IllegalArgumentException()
 
-        Log.d(TAG, "get request json: ${option.requestJson}")
+        Log.d(TAG, "Handling passkey get request")
 
         val isBrowserRequest = request.callingAppInfo.origin.isHttpsUrl()
 
@@ -63,11 +64,9 @@ class PublicKeyProxyActivity : CredentialProviderActivity() {
         val isBrowserRequest = origin.isHttpsUrl()
         val publicKeyRequest = request.callingRequest as CreatePublicKeyCredentialRequest
 
-        Log.d(TAG, "Creating passkey for: $callingPackage, browser=$isBrowserRequest")
+        Log.d(TAG, "Handling passkey create request, browser=$isBrowserRequest")
 
         val options = JSONObject(publicKeyRequest.requestJson).parsePublicKeyCredentialCreationOptions()
-
-        Log.d(TAG, "handlePasskeyCreate: options: $options")
 
         val (optionsBytes, source) = buildCreationOptions(options, isBrowserRequest, origin, publicKeyRequest.clientDataHash)
         val fidoIntent = buildFidoAuthenticateIntent(source, optionsBytes, callingPackage, TYPE_REGISTER)
@@ -101,36 +100,36 @@ class PublicKeyProxyActivity : CredentialProviderActivity() {
             val publicKeyCredential = PublicKeyCredential.deserializeFromBytes(credentialBytes)
 
             (publicKeyCredential.response as? AuthenticatorErrorResponse)?.let { error ->
-                Log.e(TAG, "FIDO error: ${error.errorMessage}")
+                Log.e(TAG, "FIDO authenticator returned an error")
                 return@runCatching finishWithException(error.errorMessage)
             }
 
             handleFidoSuccess(publicKeyCredential)
         }.onFailure { e ->
-            Log.e(TAG, "Error processing FIDO result", e)
+            Log.e(TAG, "Error processing FIDO result")
             finishWithException(e.localizedMessage)
         }
     }
 
     private fun handleFidoSuccess(publicKeyCredential: PublicKeyCredential) = runCatching {
-        when (val response = publicKeyCredential.response) {
+        when (publicKeyCredential.response) {
             is AuthenticatorAttestationResponse -> {
                 val responseJson = publicKeyCredential.toJson()
-                Log.d(TAG, "Passkey created successfully: $responseJson")
+                Log.d(TAG, "Passkey created successfully")
                 finishWithSuccess(CreatePublicKeyCredentialResponse(responseJson))
             }
             is AuthenticatorAssertionResponse -> {
                 val responseJson = publicKeyCredential.toJson()
-                Log.d(TAG, "Passkey authentication successful: $responseJson")
+                Log.d(TAG, "Passkey authentication successful")
                 finishWithSuccess(GetCredentialResponse(androidx.credentials.PublicKeyCredential(responseJson)))
             }
             else -> {
-                Log.e(TAG, "Unknown response type: ${response.javaClass.simpleName}")
+                Log.e(TAG, "Unknown FIDO response type")
                 finishWithException()
             }
         }
     }.onFailure { e ->
-        Log.e(TAG, "Error handling FIDO success", e)
+        Log.e(TAG, "Error handling FIDO success")
         finishWithException(e.localizedMessage)
     }
 }

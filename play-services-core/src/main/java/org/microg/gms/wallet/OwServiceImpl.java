@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.wallet;
@@ -39,28 +41,28 @@ public class OwServiceImpl extends IOwService.Stub {
 
     @Override
     public void isReadyToPay(IsReadyToPayRequest request, Bundle args, IWalletServiceCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "isReadyToPay: " + request.toJson());
+        Log.d(TAG, "isReadyToPay");
         try {
             callbacks.onIsReadyToPayResponse(Status.SUCCESS, false, Bundle.EMPTY);
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "isReadyToPay callback failed");
         }
     }
 
     @Override
     public void getClientToken(GetClientTokenRequest getClientTokenRequest, Bundle options, IWalletServiceCallbacks callbacks) throws RemoteException {
-        Log.d(TAG, "getClientToken: " + options);
+        Log.d(TAG, "getClientToken");
         try {
             callbacks.onClientTokenReceived(Status.INTERNAL_ERROR, new GetClientTokenResponse(), Bundle.EMPTY);
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "getClientToken callback failed");
         }
     }
 
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         if (super.onTransact(code, data, reply, flags)) return true;
-        Log.d(TAG, "onTransact [unknown]: " + code + ", " + data + ", " + flags);
+        Log.d(TAG, "onTransact [unknown]: " + code + ", " + flags);
         return false;
     }
 }

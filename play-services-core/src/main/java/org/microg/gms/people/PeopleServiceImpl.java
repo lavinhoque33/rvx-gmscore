@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,7 +53,7 @@ public class PeopleServiceImpl extends IPeopleService.Stub {
     @SuppressWarnings("MissingPermission")
     @Override
     public void loadOwners(final IPeopleCallbacks callbacks, boolean var2, boolean var3, final String accountName, String var5, int sortOrder) {
-        Log.d(TAG, "loadOwners: " + var2 + ", " + var3 + ", " + accountName + ", " + var5 + ", " + sortOrder);
+        Log.d(TAG, "loadOwners");
         PackageUtils.assertGooglePackagePermission(context, GooglePackagePermission.OWNER);
         AccountManager accountManager = AccountManager.get(context);
         Bundle accountMetadata = new Bundle();
@@ -67,30 +68,30 @@ public class PeopleServiceImpl extends IPeopleService.Stub {
         try {
             DatabaseHelper databaseHelper = new DatabaseHelper(context);
             DataHolder dataHolder = new DataHolder(databaseHelper.getOwners(), 0, extras);
-            Log.d(TAG, "loadOwners[result]: " + dataHolder);
+            Log.d(TAG, "loadOwners: result ready");
             callbacks.onDataHolder(0, extras, dataHolder);
             databaseHelper.close();
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "loadOwners failed");
         }
     }
 
     @Override
     public void loadPeopleForAggregation(IPeopleCallbacks callbacks, String account, String var3, String filter, int var5, boolean var6, int var7, int var8, String var9, boolean var10, int var11, int var12) throws RemoteException {
-        Log.d(TAG, "loadPeopleForAggregation: " + account + ", " + var3 + ", " + filter + ", " + var5 + ", " + var6 + ", " + var7 + ", " + var8 + ", " + var9 + ", " + var10 + ", " + var11 + ", " + var12);
+        Log.d(TAG, "loadPeopleForAggregation");
         callbacks.onDataHolder(0, new Bundle(), null);
     }
 
     @Override
     public Bundle registerDataChangedListener(IPeopleCallbacks callbacks, boolean register, String var3, String var4, int scopes) throws RemoteException {
-        Log.d(TAG, "registerDataChangedListener: " + register + ", " + var3 + ", " + var4 + ", " + scopes);
+        Log.d(TAG, "registerDataChangedListener: register=" + register);
         callbacks.onDataHolder(0, new Bundle(), null);
         return null;
     }
 
     @Override
     public void loadCircles(IPeopleCallbacks callbacks, String account, String pageGaiaId, String circleId, int type, String var6, boolean var7) throws RemoteException {
-        Log.d(TAG, "loadCircles: " + account + ", " + pageGaiaId + ", " + circleId + ", " + type + ", " + var6 + ", " + var7);
+        Log.d(TAG, "loadCircles");
         PackageUtils.assertGooglePackagePermission(context, GooglePackagePermission.PEOPLE);
         try {
             DatabaseHelper databaseHelper = new DatabaseHelper(context);
@@ -105,19 +106,19 @@ public class PeopleServiceImpl extends IPeopleService.Stub {
             callbacks.onDataHolder(0, new Bundle(), dataHolder);
             databaseHelper.close();
         } catch (Exception e) {
-            Log.w(TAG, e);
+            Log.w(TAG, "loadCircles failed");
         }
     }
 
     @Override
     public Bundle requestSync(String account, String var2, long var3, boolean var5, boolean var6) throws RemoteException {
-        Log.d(TAG, "requestSync: " + account + ", " + var2 + ", " + var3 + ", " + var5 + ", " + var6);
+        Log.d(TAG, "requestSync");
         return null;
     }
 
     @Override
     public ICancelToken loadOwnerAvatar(final IPeopleCallbacks callbacks, final String account, String pageId, int size, int flags) {
-        Log.d(TAG, "loadOwnerAvatar: " + account + ", " + pageId + ", " + size + ", " + flags);
+        Log.d(TAG, "loadOwnerAvatar");
         PackageUtils.assertGooglePackagePermission(context, GooglePackagePermission.OWNER);
         final Thread thread = new Thread(new Runnable() {
             @Override
@@ -134,7 +135,7 @@ public class PeopleServiceImpl extends IPeopleService.Stub {
                     }
                     callbacks.onParcelFileDescriptor(0, extras, fileDescriptor, extras);
                 } catch (Exception e) {
-                    Log.w(TAG, e);
+                    Log.w(TAG, "loadOwnerAvatar failed");
                 }
             }
         });
@@ -149,7 +150,7 @@ public class PeopleServiceImpl extends IPeopleService.Stub {
 
     @Override
     public ICancelToken loadAutocompleteList(IPeopleCallbacks callbacks, String account, String pageId, boolean directorySearch, String var5, String query, int autocompleteType, int var8, int numberOfResults, boolean var10) throws RemoteException {
-        Log.d(TAG, "loadAutocompleteList: " + account + ", " + pageId + ", " + directorySearch + ", " + var5 + ", " + query + ", " + autocompleteType + ", " + var8 + ", " + numberOfResults + ", " + var10);
+        Log.d(TAG, "loadAutocompleteList");
         callbacks.onDataHolder(0, new Bundle(), null);
         return new NonCancelToken();
     }

@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.common
@@ -20,7 +21,6 @@ class PersistentTrustedReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
-        Log.d(TAG, "Package changed: $intent")
         val action = intent?.action ?: return
         val pkg = intent.data?.schemeSpecificPart ?: return
 
@@ -30,7 +30,7 @@ class PersistentTrustedReceiver : BroadcastReceiver() {
             || Intent.ACTION_PACKAGE_FULLY_REMOVED == action
             || Intent.ACTION_PACKAGE_DATA_CLEARED == action
         ) {
-            Log.d(TAG, "Package removed or data cleared: $pkg")
+            Log.d(TAG, "Scheduling client cleanup")
             val data = Data.Builder()
                 .putString(PackageIntentOpWorker.PACKAGE_NAME, pkg)
                 .build()

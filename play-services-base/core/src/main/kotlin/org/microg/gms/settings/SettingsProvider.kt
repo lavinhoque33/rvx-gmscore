@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.settings
@@ -197,7 +198,7 @@ class SettingsProvider : ContentProvider() {
     private fun queryGcm(p: Array<out String>): Cursor = MatrixCursor(p).addRow(p) { key ->
         when (key) {
             Gcm.ENABLE_GCM -> getSettingsBoolean(key, false)
-            Gcm.FULL_LOG -> getSettingsBoolean(key, true)
+            Gcm.FULL_LOG -> getSettingsBoolean(key, false)
             Gcm.CONFIRM_NEW_APPS -> getSettingsBoolean(key, false)
 
             Gcm.LAST_PERSISTENT_ID -> preferences.getString(key, "") ?: ""

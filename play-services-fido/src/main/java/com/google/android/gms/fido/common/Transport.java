@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  * Notice: Portions of this file are reproduced from work created and shared by Google and used
  *         according to terms described in the Creative Commons 4.0 Attribution License.
  *         See https://developers.google.com/readme/policies for details.
@@ -75,7 +76,7 @@ public enum Transport implements Parcelable {
                 try {
                     set.add(fromString(transport));
                 } catch (UnsupportedTransportException e) {
-                    Log.w("Transport", "Ignoring unrecognized transport " + transport);
+                    Log.w("Transport", "Ignoring unrecognized transport");
                 }
             }
         }

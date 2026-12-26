@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core
@@ -12,13 +13,13 @@ import android.util.Log
 import androidx.core.net.toUri
 import com.android.volley.toolbox.JsonArrayRequest
 import com.android.volley.toolbox.JsonObjectRequest
-import com.android.volley.toolbox.Volley
 import com.google.android.gms.fido.fido2.api.common.*
 import com.google.android.gms.fido.fido2.api.common.ErrorCode.*
 import com.google.common.net.InternetDomainName
 import kotlinx.coroutines.CompletableDeferred
 import org.json.JSONArray
 import org.json.JSONObject
+import org.microg.gms.common.PrivateVolley
 import org.microg.gms.fido.core.RequestOptionsType.REGISTER
 import org.microg.gms.fido.core.RequestOptionsType.SIGN
 import org.microg.gms.fido.core.transport.Transport
@@ -82,12 +83,12 @@ fun topDomainOf(string: String?) =
 
 fun <T> JSONArray.map(fn: JSONArray.(Int) -> T): List<T> = (0 until length()).map { fn(this, it) }
 
-private suspend fun isFacetIdTrusted(context: Context, facetIds: Set<String>, appId: String): Boolean {
+private suspend fun isFacetIdTrusted(facetIds: Set<String>, appId: String): Boolean {
     val trustedFacets = try {
         val deferred = CompletableDeferred<JSONObject>()
         HttpURLConnection.setFollowRedirects(false)
-        singleInstanceOf { Volley.newRequestQueue(context.applicationContext) }
-            .add(JsonObjectRequest(appId, { deferred.complete(it) }, { deferred.completeExceptionally(it) }))
+        PrivateVolley.add(appId, JsonObjectRequest(PrivateVolley.REDACTED_URL,
+            { deferred.complete(it) }, { deferred.completeExceptionally(it) }))
         val obj = deferred.await()
         val arr = obj.getJSONArray("trustedFacets")
         if (arr.length() > 1) {
@@ -107,13 +108,13 @@ private val ASSET_LINK_REL = listOf(
     "delegate_permission/common.get_login_creds",
     "delegate_permission/common.handle_all_urls"
 )
-private suspend fun isAssetLinked(context: Context, rpId: String, fp: String, packageName: String?): Boolean {
+private suspend fun isAssetLinked(rpId: String, fp: String, packageName: String?): Boolean {
     try {
         val deferred = CompletableDeferred<JSONArray>()
         HttpURLConnection.setFollowRedirects(true)
         val url = "https://$rpId/.well-known/assetlinks.json"
-        singleInstanceOf { Volley.newRequestQueue(context.applicationContext) }
-            .add(JsonArrayRequest(url, { deferred.complete(it) }, { deferred.completeExceptionally(it) }))
+        PrivateVolley.add(url, JsonArrayRequest(PrivateVolley.REDACTED_URL,
+            { deferred.complete(it) }, { deferred.completeExceptionally(it) }))
         val arr = deferred.await()
         for (obj in arr.map(JSONArray::getJSONObject)) {
             if (obj.getJSONArray("relation").map(JSONArray::getString).none { ASSET_LINK_REL.contains(it) }) continue
@@ -127,13 +128,13 @@ private suspend fun isAssetLinked(context: Context, rpId: String, fp: String, pa
         Log.w(TAG, "No matching asset link")
         return false
     } catch (e: Exception) {
-        Log.w(TAG, "Failed fetching asset link", e)
+        Log.w(TAG, "Failed fetching asset link")
         return false
     }
 }
 
 // Note: This assumes the RP ID is allowed
-private suspend fun isAppIdAllowed(context: Context, appId: String, facetIds: Set<String>, rpId: String): Boolean {
+private suspend fun isAppIdAllowed(appId: String, facetIds: Set<String>, rpId: String): Boolean {
     return try {
         when {
             topDomainOf(Uri.parse(appId).host) == topDomainOf(rpId) -> {
@@ -145,7 +146,7 @@ private suspend fun isAppIdAllowed(context: Context, appId: String, facetIds: Se
                 // This is gonna save us a ton of requests
                 true
             }
-            isFacetIdTrusted(context, facetIds, appId) -> {
+            isFacetIdTrusted(facetIds, appId) -> {
                 // Valid: Allowed by TrustedFacets list
                 true
             }
@@ -187,7 +188,7 @@ suspend fun RequestOptions.checkIsValid(context: Context, origin: String, packag
         val sha256facetId = allApplicableFacetIds.firstOrNull { it.startsWith("android:apk-key-hash-sha256:") }
             ?: throw RequestHandlingException(NOT_ALLOWED_ERR, "RP ID $rpId not allowed from origin $origin")
         val fp = Base64.decode(sha256facetId.substring(28), HASH_BASE64_FLAGS).toHexString(":")
-        if (!isAssetLinked(context, rpId, fp, packageName)) {
+        if (!isAssetLinked(rpId, fp, packageName)) {
             throw RequestHandlingException(NOT_ALLOWED_ERR, "RP ID $rpId not allowed from origin $origin (expected fingerprint $fp)")
         }
     } else {
@@ -201,7 +202,7 @@ suspend fun RequestOptions.checkIsValid(context: Context, origin: String, packag
         if (Uri.parse(appId).host.isNullOrEmpty()) {
             throw RequestHandlingException(NOT_ALLOWED_ERR, "AppId $appId must have a valid hostname")
         }
-        if (!isAppIdAllowed(context, appId, allApplicableFacetIds, rpId)) {
+        if (!isAppIdAllowed(appId, allApplicableFacetIds, rpId)) {
             throw RequestHandlingException(NOT_ALLOWED_ERR, "AppId $appId not allowed from facets [${allApplicableFacetIds.joinToString()}]")
         }
     }

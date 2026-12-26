@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.gcm;
@@ -133,8 +135,7 @@ public abstract class GcmListenerService extends Service {
                     }
                 }.execute();
             } else {
-                Log.w(TAG, "Unknown intent action: " + intent.getAction());
-
+                Log.w(TAG, "Unknown intent action");
             }
 
             return START_REDELIVER_INTENT;
@@ -161,7 +162,7 @@ public abstract class GcmListenerService extends Service {
             } else if (MESSAGE_TYPE_SEND_ERROR.equals(messageType)) {
                 onSendError(intent.getStringExtra(EXTRA_MESSAGE_ID), intent.getStringExtra(EXTRA_ERROR));
             } else {
-                Log.w(TAG, "Unknown message type: " + messageType);
+                Log.w(TAG, "Unknown message type");
             }
             finishCounter();
         } finally {
@@ -175,7 +176,7 @@ public abstract class GcmListenerService extends Service {
             try {
                 pendingIntent.send();
             } catch (PendingIntent.CanceledException e) {
-                Log.w(TAG, "Notification cancelled", e);
+                Log.w(TAG, "Notification cancelled");
             }
         } else {
             Log.w(TAG, "Notification was null");

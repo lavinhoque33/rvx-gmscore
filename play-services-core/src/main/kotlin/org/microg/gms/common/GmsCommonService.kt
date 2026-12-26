@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.common
@@ -23,14 +24,13 @@ private const val TAG = "GmsCommonService"
 class GmsCommonService : BaseService(TAG, GmsService.COMMON) {
     override fun handleServiceRequest(callback: IGmsCallbacks?, request: GetServiceRequest, service: GmsService?) {
         val packageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName) ?: throw IllegalArgumentException("Missing package name")
-        Log.d(TAG, "handleServiceRequest: start: $packageName")
         callback?.onPostInitComplete(ConnectionResult.SUCCESS, GmsCommonServiceImpl(this, packageName, lifecycle).asBinder(), null)
     }
 }
 
 class GmsCommonServiceImpl(val context: Context, val packageName: String, override val lifecycle: Lifecycle) : ICommonService.Stub(), LifecycleOwner {
     override fun clearDefaultAccount(callbacks: ICommonCallbacks?) {
-        Log.d(TAG, "clearDefaultAccount: packageName: $packageName")
+        Log.d(TAG, "Clearing default account")
         lifecycleScope.launchWhenStarted {
             AccountUtils.get(context).removeSelectedAccount(packageName)
             SignInConfigurationService.setAuthInfo(context, packageName, null, null)

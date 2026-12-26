@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.signin
@@ -133,7 +134,7 @@ suspend fun performSignIn(context: Context, packageName: String, options: Google
         }
     }
     if (authResponse.auth == null) return Pair(null, null)
-    Log.d(TAG, "id token requested: ${options?.isIdTokenRequested == true}, serverClientId = ${options?.serverClientId}, permitted = ${authManager.isPermitted}")
+    Log.d(TAG, "id token requested: ${options?.isIdTokenRequested == true}")
     val idTokenResponse = getIdTokenManager(context, packageName, options, account, includeGrantedScopes)?.let {
         if (idNonce != null) {
             it.setTokenRequestOptions(Base64.encodeToString(RequestOptions.build {
@@ -197,9 +198,8 @@ suspend fun performSignIn(context: Context, packageName: String, options: Google
 }
 
 suspend fun performConsentView(context: Context, packageName: String, account: Account, dataBase64: String): String? {
-    Log.d(TAG, "performConsentView: $dataBase64")
+    Log.d(TAG, "performConsentView: decoding consent request")
     val consentResponse = ConsentUrlResponse.ADAPTER.decode(Base64.decode(dataBase64, Base64.URL_SAFE))
-    Log.d(TAG, "performConsentView: consentResponse -> $consentResponse ")
     val response = getCookiesManager(context, packageName, account).let {
         it.isGmsApp = true
         withContext(Dispatchers.IO) { it.requestAuth(true) }
@@ -217,7 +217,7 @@ suspend fun performConsentView(context: Context, packageName: String, account: A
             putExtra(CONSENT_MESSENGER, Messenger(object : Handler(Looper.getMainLooper()) {
                 override fun handleMessage(msg: Message) {
                     val content = msg.data.getString(CONSENT_RESULT)
-                    Log.d(TAG, "performConsentView: ConsentSignInActivity deferred content: $content")
+                    Log.d(TAG, "performConsentView: ConsentSignInActivity replied")
                     deferred.complete(content)
                 }
             }))

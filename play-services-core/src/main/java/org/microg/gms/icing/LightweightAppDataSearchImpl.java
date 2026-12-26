@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,13 +25,11 @@ import com.google.android.gms.appdatasearch.UsageInfo;
 import com.google.android.gms.appdatasearch.internal.ILightweightAppDataSearch;
 import com.google.android.gms.appdatasearch.internal.ILightweightAppDataSearchCallbacks;
 
-import java.util.Arrays;
-
 public class LightweightAppDataSearchImpl extends ILightweightAppDataSearch.Stub {
     private static final String TAG = "GmsIcingLightSearchImpl";
 
     public void view(ILightweightAppDataSearchCallbacks callbacks, String packageName, UsageInfo[] usageInfos) {
-        Log.d(TAG, "view: " + Arrays.toString(usageInfos));
+        Log.d(TAG, "view");
     }
 
     @Override

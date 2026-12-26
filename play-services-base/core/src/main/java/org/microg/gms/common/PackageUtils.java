@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,6 +52,9 @@ public class PackageUtils {
     @Deprecated
     public static boolean isGooglePackage(@NonNull Context context, @Nullable String packageName) {
         if (packageName == null) return false;
+
+        packageName = PackageSpoofUtils.spoofPackageName(context.getPackageManager(), packageName);
+
         return new ExtendedPackageInfo(context, packageName).isGoogleOrPlatformPackage();
     }
 
@@ -59,7 +63,7 @@ public class PackageUtils {
      */
     @Deprecated
     public static boolean callerHasExtendedAccessPermission(@NonNull Context context) {
-        return context.checkCallingPermission("org.microg.gms.EXTENDED_ACCESS") == PackageManager.PERMISSION_GRANTED;
+        return context.checkCallingPermission(Constants.VENDOR_GROUP_ID + ".org.microg.gms.EXTENDED_ACCESS") == PackageManager.PERMISSION_GRANTED;
     }
 
     public static void assertGooglePackagePermission(@NonNull Context context, GooglePackagePermission permission) {
@@ -67,14 +71,27 @@ public class PackageUtils {
             if (!callerHasGooglePackagePermission(context, permission))
                 throw new SecurityException("Access denied, missing google package permission for " + permission.name());
         } catch (SecurityException e) {
-            Log.w("ExtendedAccess", e);
+            Log.w("ExtendedAccess", "Caller permission denied");
             throw e;
         }
     }
 
     public static boolean callerHasGooglePackagePermission(@NonNull Context context, GooglePackagePermission permission) {
         for (String packageCandidate : getCallingPackageCandidates(context)) {
-            if (new ExtendedPackageInfo(context, packageCandidate).hasGooglePackagePermission(permission)) {
+            if (PackageSpoofUtils.spoofedPackageHasPermission(context.getPackageManager(), packageCandidate, permission)) {
+                return true;
+            }
+            String packageName = PackageSpoofUtils.spoofPackageName(
+                    context.getPackageManager(),
+                    packageCandidate
+            );
+
+            // See https://github.com/ReVanced/GmsCore/issues/10.
+            ExtendedPackageInfo extendedPackageInfo = new ExtendedPackageInfo(context, packageName);
+            if (!extendedPackageInfo.isInstalled())
+                return true;
+
+            if (new ExtendedPackageInfo(context, packageName).hasGooglePackagePermission(permission)) {
                 return true;
             }
         }
@@ -162,7 +179,7 @@ public class PackageUtils {
                 for (Signature sig : info.signingInfo.getSigningCertificateHistory()) {
                     byte[] digest = sha1bytes(sig.toByteArray());
                     if (digest != null) {
-                        return digest;
+                        return PackageSpoofUtils.spoofBytesSignature(packageManager, packageName, digest);
                     }
                 }
             }
@@ -171,7 +188,7 @@ public class PackageUtils {
             for (Signature sig : info.signatures) {
                 byte[] digest = sha1bytes(sig.toByteArray());
                 if (digest != null) {
-                    return digest;
+                    return PackageSpoofUtils.spoofBytesSignature(packageManager, packageName, digest);
                 }
             }
         }
@@ -185,7 +202,7 @@ public class PackageUtils {
         if (packageName == null) {
             packageName = firstPackageFromUserId(context, callingUid);
         }
-        return packageName;
+        return PackageSpoofUtils.spoofPackageName(context.getPackageManager(), packageName);
     }
 
     public static String[] getCallingPackageCandidates(@NonNull Context context) {

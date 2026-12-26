@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.db.backup
@@ -53,7 +54,7 @@ object BackupRestoreHandler {
             return emptyList()
         }
 
-        Log.d(TAG, "fetchBackupSummaries_allMutations: $allMutations")
+        Log.d(TAG, "fetchBackupSummaries: received ${allMutations.size} mutations")
 
         val deviceMap = mutableMapOf<Long, BackupSnapshotData>()
         var decryptedCount = 0
@@ -84,10 +85,12 @@ object BackupRestoreHandler {
             return emptyList()
         }
 
-        Log.d(TAG, "fetchBackupSummaries: found ${deviceMap.size} devices (decrypted=$decryptedCount, fallback=$fallbackCount), localDatabaseId=$localDatabaseId")
+        Log.d(
+            TAG, "fetchBackupSummaries: found ${deviceMap.size} devices " +
+                    "(decrypted=$decryptedCount, fallback=$fallbackCount)"
+        )
 
         return deviceMap.map { (databaseId, info) ->
-            Log.d(TAG, "fetchBackupSummaries_info: $info")
             OdlhBackupSummary(
                 databaseId,
                 info.deviceModel,
@@ -173,7 +176,7 @@ object BackupRestoreHandler {
             val snapshot = dbSync.snapshot ?: return null
             Pair(snapshot, externalDbSyncBytes.size)
         } catch (e: Exception) {
-            Log.w(TAG, "tryParseSnapshot: failed for key=${entry.elementId}: ${e.message}")
+            Log.w(TAG, "tryParseSnapshot: failed")
             null
         }
     }
@@ -231,11 +234,6 @@ object BackupRestoreHandler {
             try {
                 val segments = OdlhSyncProcessor.processMutation(context, accountName, entry, localDatabaseId)
                 for (segment in segments) {
-                    Log.d(
-                        TAG, "restoreBackups: segment segmentId=${segment.segmentId}, type=${segment.segmentType}, " +
-                                "start=${segment.startTimestamp}, end=${segment.endTimestamp}, " +
-                                "hierarchy=${segment.hierarchyLevel}, dataSize=${segment.data.size}"
-                    )
                     val rowId = storageManager.insertOrUpdateSegment(gaiaId, segment)
                     if (rowId >= 0) {
                         restoredCount++
@@ -243,28 +241,25 @@ object BackupRestoreHandler {
                         maxEnd = maxOf(maxEnd, segment.endTimestamp)
                     } else {
                         failedCount++
-                        Log.w(TAG, "restoreBackups: insertOrUpdateSegment returned $rowId for segmentId=${segment.segmentId}")
+                        Log.w(TAG, "restoreBackups: insertOrUpdateSegment failed")
                     }
                 }
             } catch (e: Exception) {
                 failedCount++
-                Log.e(TAG, "restoreBackups: failed to process entry key=$key", e)
+                Log.e(TAG, "restoreBackups: failed to process entry")
             }
         }
 
         if (restoredCount > 0 && minStart != Long.MAX_VALUE) {
             val clearedEdits = storageManager.deleteEditedSegmentsByTimeRange(gaiaId, minStart, maxEnd)
             if (clearedEdits > 0) {
-                Log.d(TAG, "restoreBackups: cleared $clearedEdits stale edits in restored time range [$minStart, $maxEnd]")
+                Log.d(TAG, "restoreBackups: cleared $clearedEdits stale edits in restored time range")
             }
         }
 
         cachedAllMutations = null
 
-        Log.d(
-            TAG, "restoreBackups: restored=$restoredCount, failed=$failedCount, " +
-                    "timeRange=[$minStart, $maxEnd] for databaseIds=$databaseIds"
-        )
+        Log.d(TAG, "restoreBackups: restored=$restoredCount, failed=$failedCount")
         return RestoreResult(restoredCount, minStart, maxEnd)
     }
 
@@ -310,7 +305,7 @@ object BackupRestoreHandler {
             }
         }
 
-        Log.d(TAG, "deleteBackups: found ${latestEntryByKey.size} unique keys to delete for databaseIds=$databaseIds, syncToken=${syncToken?.take(16)}...")
+        Log.d(TAG, "deleteBackups: found ${latestEntryByKey.size} unique keys to delete")
 
         if (latestEntryByKey.isEmpty()) return
 
@@ -321,7 +316,7 @@ object BackupRestoreHandler {
             deletions = latestEntryByKey.values.toList()
         )
 
-        Log.d(TAG, "deleteBackups: deleteOdlh response=$deleteResponse")
+        Log.d(TAG, "deleteBackups: deleteOdlh responseReceived=${deleteResponse != null}")
 
         if (storageManager.getDatabaseId() in databaseIdSet) {
             storageManager.clearSyncToken(GellerDataType.ENCRYPTED_ONDEVICE_LOCATION_HISTORY.value)

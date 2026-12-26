@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.wallet.pm
@@ -95,7 +96,7 @@ class PurchaseManagerActivity : ComponentActivity() {
         return try {
             PaymentManagerConfig.ADAPTER.decode(payload).o2ActionToken?.toByteArray()
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to decode PaymentManagerConfig", e)
+            Log.w(TAG, "Failed to decode PaymentManagerConfig")
             null
         }
     }

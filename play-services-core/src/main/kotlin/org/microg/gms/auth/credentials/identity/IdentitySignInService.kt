@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials.identity
@@ -77,7 +78,6 @@ class IdentitySignInServiceImpl(private val context: Context, private val client
 
     override fun beginSignIn(callback: IBeginSignInCallback, request: BeginSignInRequest) {
         Log.d(TAG, "method 'beginSignIn' called")
-        Log.d(TAG, "request-> $request")
         if (request.googleIdTokenRequestOptions.isSupported) {
             if (request.googleIdTokenRequestOptions.serverClientId.isNullOrEmpty()) {
                 Log.d(TAG, "serverClientId is empty, return CANCELED ")
@@ -133,7 +133,7 @@ class IdentitySignInServiceImpl(private val context: Context, private val client
     }
 
     override fun signOut(callback: IStatusCallback, requestTag: String) {
-        Log.d(TAG, "method signOut called, requestTag=$requestTag")
+        Log.d(TAG, "method 'signOut' called")
         lifecycleScope.launch {
             val signInAccount = SignInConfigurationService.getDefaultAccount(context, clientPackageName)
             val authOptions = SignInConfigurationService.getAuthOptions(context, clientPackageName).plus(requestMap[requestTag])
@@ -152,7 +152,6 @@ class IdentitySignInServiceImpl(private val context: Context, private val client
         callback: IGetSignInIntentCallback, request: GetSignInIntentRequest
     ) {
         Log.d(TAG, "method 'getSignInIntent' called")
-        Log.d(TAG, "request-> $request")
         if (request.serverClientId.isNullOrEmpty()) {
             Log.d(TAG, "serverClientId is empty, return CANCELED ")
             callback.onResult(Status.CANCELED, null)

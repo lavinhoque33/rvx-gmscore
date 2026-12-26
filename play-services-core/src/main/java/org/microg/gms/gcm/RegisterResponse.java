@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -30,13 +32,4 @@ public class RegisterResponse {
     public String deleted;
     @ResponseStatusText
     public String responseText;
-
-    @Override
-    public String toString() {
-        return "RegisterResponse{" +
-                "token='" + token + '\'' +
-                ", retryAfter='" + retryAfter + '\'' +
-                ", deleted='" + deleted + '\'' +
-                '}';
-    }
 }

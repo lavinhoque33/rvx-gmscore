@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm
@@ -46,7 +47,7 @@ class ServiceInfoReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_SERVICE_INFO, info)
             }, null)
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Failed to send service info")
         }
     }
 }
@@ -64,7 +65,7 @@ private suspend fun sendToServiceInfoReceiver(intent: Intent, context: Context):
             try {
                 it.resume(serviceInfo)
             } catch (e: Exception) {
-                Log.w(TAG, e)
+                Log.w(TAG, "Failed to deliver service info")
             }
         }
     }, IntentFilter(ACTION_SERVICE_INFO_RESPONSE), ContextCompat.RECEIVER_NOT_EXPORTED)

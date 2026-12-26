@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package org.microg.gms.ads.signals
 
@@ -27,11 +28,11 @@ private const val TAG = "AdsSignalGenerator"
 
 internal class SignalGeneratorImpl : ISignalGenerator.Stub() {
     override fun generateSignals(context: IObjectWrapper?, configuration: SignalConfigurationParcel?, callback: ISignalCallback?) {
-        Log.d(TAG, "generateSignals: format=${configuration?.adFormat}")
+        Log.d(TAG, "generateSignals")
         try {
             callback?.onFailure(SIGNALS_UNSUPPORTED)
         } catch (e: RemoteException) {
-            Log.w(TAG, "generateSignals: callback failed", e)
+            Log.w(TAG, "generateSignals: callback failed")
         }
     }
 
@@ -57,7 +58,7 @@ internal class SignalGeneratorImpl : ISignalGenerator.Stub() {
         try {
             if (urls == null) callback?.onFailure("Internal error.") else callback?.onSuccess(urls)
         } catch (e: RemoteException) {
-            Log.w(TAG, "$method: callback failed", e)
+            Log.w(TAG, "$method: callback failed")
         }
     }
 
@@ -79,7 +80,7 @@ internal class SignalGeneratorImpl : ISignalGenerator.Stub() {
                 view.addJavascriptInterface(TaggingLibraryJsInterface(view), "gmaSdk")
                 registeredViews.add(view)
             } catch (e: RuntimeException) {
-                Log.w(TAG, "registerWebView: WebView rejected the interface", e)
+                Log.w(TAG, "registerWebView: WebView rejected the interface")
             }
         }
     }

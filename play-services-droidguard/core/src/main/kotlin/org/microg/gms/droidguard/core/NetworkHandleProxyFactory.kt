@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.droidguard.core
@@ -9,14 +10,13 @@ import android.content.Context
 import com.android.volley.NetworkResponse
 import com.android.volley.VolleyError
 import com.android.volley.toolbox.RequestFuture
-import com.android.volley.toolbox.Volley
 import com.google.android.gms.droidguard.internal.DroidGuardResultsRequest
 import okio.ByteString.Companion.decodeHex
 import okio.ByteString.Companion.of
 import org.microg.gms.droidguard.*
 import org.microg.gms.profile.Build
 import org.microg.gms.profile.ProfileManager
-import org.microg.gms.utils.singleInstanceOf
+import org.microg.gms.common.PrivateVolley
 import java.io.File
 import java.util.*
 import com.android.volley.Request as VolleyRequest
@@ -25,7 +25,6 @@ import com.android.volley.Response as VolleyResponse
 class NetworkHandleProxyFactory(private val context: Context) : HandleProxyFactory(context) {
     private val dgDb: DgDatabaseHelper = DgDatabaseHelper(context)
     private val version = VersionUtil(context)
-    private val queue = singleInstanceOf { Volley.newRequestQueue(context.applicationContext) }
 
     fun createHandle(packageName: String, flow: String?, callback: GuardCallback, request: DroidGuardResultsRequest?): HandleProxy {
         if (!DroidGuardPreferences.isLocalAvailable(context)) throw IllegalAccessException("DroidGuard should not be available locally")
@@ -110,7 +109,9 @@ class NetworkHandleProxyFactory(private val context: Context) : HandleProxyFacto
     fun fetchFromServer(flow: String?, request: Request): Triple<String, ByteArray, ByteArray> {
         ProfileManager.ensureInitialized(context)
         val future = RequestFuture.newFuture<SignedResponse>()
-        queue.add(object : VolleyRequest<SignedResponse>(Method.POST, SERVER_URL, future) {
+        PrivateVolley.add(SERVER_URL, object : VolleyRequest<SignedResponse>(
+            Method.POST, PrivateVolley.REDACTED_URL, future
+        ) {
             override fun parseNetworkResponse(response: NetworkResponse): VolleyResponse<SignedResponse> {
                 return try {
                     VolleyResponse.success(SignedResponse.ADAPTER.decode(response.data), null)

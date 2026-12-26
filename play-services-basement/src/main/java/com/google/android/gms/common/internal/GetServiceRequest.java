@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -82,15 +83,7 @@ public class GetServiceRequest extends AbstractSafeParcelable {
     public String toString() {
         return ToStringHelper.name("GetServiceRequest")
                 .value(GmsService.nameFromServiceId(serviceId))
-                .field("packageName", packageName)
                 .field("gmsVersion", gmsVersion)
-                .field("scopes", scopes)
-                .field("extras", extras)
-                .field("account", account)
-                .field("defaultFeatures", defaultFeatures)
-                .field("apiFeatures", apiFeatures)
-                .field("supportsConnectionInfo", supportsConnectionInfo)
-                .field("attributionTag", attributionTag)
                 .end();
     }
 

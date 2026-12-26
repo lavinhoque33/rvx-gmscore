@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.fido.core.transport.hybrid
@@ -60,7 +61,7 @@ class HybridTransportHandler(private val context: Context, callback: TransportHa
 
             val (clientData, clientDataHash) = getClientDataAndHash(context, options, callerPackage)
             val tunnelResp = hybridClientController.startClientTunnel(eid, options.challenge) {
-                Log.d(TAG, "start: options: $options")
+                Log.d(TAG, "Building hybrid request")
                 val request = when (options.type) {
                     RequestOptionsType.REGISTER -> {
                         val reqOptions = options.registerOptions.authenticatorSelection?.let {
@@ -95,7 +96,7 @@ class HybridTransportHandler(private val context: Context, callback: TransportHa
 
             return parseResponse(options, tunnelResp, clientData)
         } catch (e: Throwable) {
-            Log.w(TAG, "startHybrid error", e)
+            Log.w(TAG, "startHybrid error")
             throw e
         } finally {
             hybridClientController.release()

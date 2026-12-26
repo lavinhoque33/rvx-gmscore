@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.signin
@@ -61,7 +62,7 @@ class AuthSignInActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setResult(CommonStatusCodes.CANCELED)
 
-        Log.d(TAG, "Request: $config")
+        Log.d(TAG, "Sign-in requested")
 
         val packageName = config?.packageName
         if (packageName == null || (packageName != callingActivity?.packageName && callingActivity?.packageName != this.packageName))
@@ -146,7 +147,7 @@ class AuthSignInActivity : AppCompatActivity() {
                     try {
                         signIn(accounts[position])
                     } catch (e: Exception) {
-                        Log.w(TAG, e)
+                        Log.w(TAG, "Sign-in with picked account failed")
                         finishResult(CommonStatusCodes.INTERNAL_ERROR)
                     }
                 }
@@ -170,7 +171,7 @@ class AuthSignInActivity : AppCompatActivity() {
                 try {
                     signIn(account)
                 } catch (e: Exception) {
-                    Log.w(TAG, e)
+                    Log.w(TAG, "Sign-in with confirmed account failed")
                     finishResult(CommonStatusCodes.INTERNAL_ERROR)
                 }
             }
@@ -228,7 +229,7 @@ class AuthSignInActivity : AppCompatActivity() {
             bundle.putByteArray(AuthConstants.STATUS, SafeParcelableSerializer.serializeToBytes(Status.CANCELED))
         }
         data.putExtras(bundle)
-        Log.d(TAG, "Result: ${data.extras?.also { it.keySet() }}")
+        Log.d(TAG, "Result status code: $statusCode")
         setResult(RESULT_OK, data)
         finish()
     }

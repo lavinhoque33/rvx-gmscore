@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.vending.billing
@@ -231,7 +232,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         type: String?,
         skusBundle: Bundle?
     ): Bundle {
-        Log.d(TAG, "getSkuDetails(apiVersion=$apiVersion, packageName=$packageName, type=$type, skusBundle=$skusBundle)")
+        Log.d(TAG, "getSkuDetails")
         return getSkuDetailsExtraParams(apiVersion, packageName, type, skusBundle, null)
     }
 
@@ -253,7 +254,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         type: String?,
         continuationToken: String?
     ): Bundle {
-        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "getPurchases(apiVersion=$apiVersion, packageName=$packageName, type=$type, continuationToken=$continuationToken)")
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "getPurchases")
         return getPurchasesExtraParams(apiVersion, packageName, type, continuationToken, null)
     }
 
@@ -452,7 +453,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         }
         val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         extraParams?.size()
-        Log.d(TAG, "getPurchasesExtraParams(apiVersion=$apiVersion, packageName=$packageName, type=$type, continuationToken=$continuationToken, extraParams=$extraParams)")
+        Log.d(TAG, "getPurchasesExtraParams")
         if (apiVersion < 7 && extraParams != null) {
             return resultBundle(BillingResponseCode.DEVELOPER_ERROR, "Parameter check error.")
         }
@@ -550,7 +551,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
         val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
         extraParams?.size()
         skuBundle?.size()
-        Log.d(TAG, "getSkuDetailsExtraParams(apiVersion=$apiVersion, packageName=$packageName, type=$type, skusBundle=$skuBundle, extraParams=$extraParams)")
+        Log.d(TAG, "getSkuDetailsExtraParams")
         val account = try {
             getPreferredAccount(extraParams)
         } catch (e: RuntimeException) {
@@ -587,10 +588,10 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
             }
             runBlocking { deferred.await() }
         } catch (e: RuntimeException) {
-            Log.e(TAG, "getSkuDetailsExtraParams", e)
+            Log.e(TAG, "getSkuDetailsExtraParams failed")
             return resultBundle(BillingResponseCode.DEVELOPER_ERROR, e.message)
         } catch (e: Exception) {
-            Log.e(TAG, "getSkuDetailsExtraParams", e)
+            Log.e(TAG, "getSkuDetailsExtraParams failed")
             return resultBundle(BillingResponseCode.DEVELOPER_ERROR, "Internal error.")
         }
 
@@ -669,7 +670,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
 
     override fun getBillingConfig(apiVersion: Int, packageName: String?, bundle: Bundle?, callback: IInAppBillingGetBillingConfigCallback) {
         val packageName = PackageUtils.getAndCheckCallingPackage(context, packageName)!!
-        Log.d(TAG, "getBillingConfig apiVersion:$apiVersion packageName:$packageName bundle:$bundle")
+        Log.d(TAG, "getBillingConfig")
         val result = try {
             val deferred = CoroutineScope(Dispatchers.IO).async {
                 val account = getPreferredAccount(bundle)
@@ -683,7 +684,7 @@ class InAppBillingServiceImpl(private val context: Context) : IInAppBillingServi
                 "BILLING_CONFIG" to JSONObject().apply { put("countryCode", Locale.getDefault().country) }.toString()
             ))
         }
-        Log.d(TAG, "getBillingConfig result:$result")
+        Log.d(TAG, "getBillingConfig: delivering result")
         try {
             callback.callback(result)
         } catch (e: Exception) {

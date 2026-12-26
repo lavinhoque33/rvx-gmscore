@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package org.microg.gms.gcm
 
@@ -70,17 +71,17 @@ suspend fun ensureAppRegistrationAllowed(context: Context, database: GcmDatabase
             context.startActivity(i)
         }
         if (!accepted) {
-            throw RuntimeException("Push permission not granted to $packageName")
+            throw RuntimeException("Push permission not granted")
         }
     } else if (app?.allowRegister == false) {
-        throw RuntimeException("Push permission not granted to $packageName")
+        throw RuntimeException("Push permission not granted")
     }
 }
 
 suspend fun completeRegisterRequest(context: Context, database: GcmDatabase, request: RegisterRequest, requestId: String? = null): Bundle = suspendCoroutine { continuation ->
     PushRegisterManager.completeRegisterRequest(context, database, requestId, request) {
         val errorMsg = it.getString(EXTRA_ERROR)
-        Log.w(TAG, "completeRegisterRequest error: $errorMsg")
+        if (errorMsg != null) Log.w(TAG, "completeRegisterRequest: request returned an error")
         if (errorMsg == PushRegisterManager.attachRequestId(ERROR_INVALID_FID, requestId) && !request.delete) {
             Log.d(TAG, "completeRegisterRequest register error, You need to call delete first before you can re-register")
             request.delete = true
@@ -128,7 +129,7 @@ class PushRegisterService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent != null) {
             WakefulBroadcastReceiver.completeWakefulIntent(intent)
-            Log.d(TAG, "onStartCommand: $intent")
+            Log.d(TAG, "onStartCommand")
             lifecycleScope.launchWhenStarted {
                 handleIntent(intent)
             }
@@ -145,7 +146,7 @@ class PushRegisterService : LifecycleService() {
                 register(intent)
             }
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Failed to handle registration intent")
             replyNotAvailable(intent)
         }
     }
@@ -159,7 +160,7 @@ class PushRegisterService : LifecycleService() {
     private suspend fun register(intent: Intent) {
         val packageName = intent.appPackageName ?: throw RuntimeException("No package provided")
         ensureAppRegistrationAllowed(this, database, packageName)
-        Log.d(TAG, "register[req]: " + intent.toString() + " extras=" + intent!!.extras)
+        Log.d(TAG, "register: request")
         val bundle = completeRegisterRequest(this, database,
                 RegisterRequest()
                         .build(this)
@@ -170,13 +171,13 @@ class PushRegisterService : LifecycleService() {
 
         val outIntent = Intent(ACTION_C2DM_REGISTRATION)
         outIntent.putExtras(bundle)
-        Log.d(TAG, "register[res]: " + outIntent.toString() + " extras=" + outIntent.extras)
+        Log.d(TAG, "register: response")
         sendReply(intent, packageName, outIntent)
     }
 
     private suspend fun unregister(intent: Intent) {
         val packageName = intent.appPackageName ?: throw RuntimeException("No package provided")
-        Log.d(TAG, "unregister[req]: " + intent.toString() + " extras=" + intent.extras)
+        Log.d(TAG, "unregister: request")
         val bundle = completeRegisterRequest(this, database, RegisterRequest()
                 .delete(true)
                 .build(this)
@@ -187,7 +188,7 @@ class PushRegisterService : LifecycleService() {
         )
         val outIntent = Intent(ACTION_C2DM_REGISTRATION)
         outIntent.putExtras(bundle)
-        Log.d(TAG, "unregister[res]: " + outIntent.toString() + " extras=" + outIntent.extras)
+        Log.d(TAG, "unregister: response")
         sendReply(intent, packageName, outIntent)
     }
 
@@ -205,13 +206,13 @@ class PushRegisterService : LifecycleService() {
             messenger.send(message)
             return true
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Failed to reply to messenger")
             return false
         }
     }
 
     override fun onBind(intent: Intent): IBinder? {
-        Log.d(TAG, "onBind: $intent")
+        Log.d(TAG, "onBind")
         super.onBind(intent)
         if (ACTION_C2DM_REGISTER == intent.action) {
             val messenger = Messenger(PushRegisterHandler(this, database, lifecycle))
@@ -237,7 +238,7 @@ internal class PushRegisterHandler(private val context: Context, private val dat
         try {
             replyTo.send(response)
         } catch (e: RemoteException) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Failed to send message reply")
         }
     }
 
@@ -247,7 +248,7 @@ internal class PushRegisterHandler(private val context: Context, private val dat
         try {
             replyTo.send(message)
         } catch (e: RemoteException) {
-            Log.w(TAG, e)
+            Log.w(TAG, "Failed to send intent reply")
         }
     }
 
@@ -313,10 +314,10 @@ internal class PushRegisterHandler(private val context: Context, private val dat
         try {
             PackageUtils.checkPackageUid(context, packageName, callingUid)
         } catch (e: SecurityException) {
-            Log.w(TAG, e)
+            Log.w(TAG, "handleMessage: caller verification failed")
             return
         }
-        Log.d(TAG, "handleMessage: package=$packageName what=$what id=$id")
+        Log.d(TAG, "handleMessage: caller verified")
         val oneWay = data.getBoolean("oneWay", false)
         when (what) {
             0, 1 -> {
@@ -336,14 +337,13 @@ internal class PushRegisterHandler(private val context: Context, private val dat
                                         .extraParams(subdata))
                         sendReply(what, id, replyTo, bundle, oneWay)
                     } catch (e: Exception) {
-                        Log.w(TAG, e)
+                        Log.w(TAG, "Failed to handle registration message")
                         replyNotAvailable(what, id, replyTo)
                     }
                 }
             }
             2 -> {
-                val messageId = subdata!!.getString("google.message_id")
-                Log.d(TAG, "Ack $messageId for $packageName")
+                Log.d(TAG, "handleMessage: ack")
                 val i = Intent(context, McsService::class.java)
                 i.action = McsConstants.ACTION_ACK
                 i.putExtra(EXTRA_APP, selfAuthIntent)

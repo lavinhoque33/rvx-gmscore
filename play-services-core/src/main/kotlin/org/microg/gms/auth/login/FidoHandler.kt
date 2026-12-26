@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2022 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.login
@@ -42,7 +43,7 @@ class FidoHandler(private val activity: LoginActivity) : TransportHandlerCallbac
     }
 
     override fun onStatusChanged(transport: Transport, status: String, extras: Bundle?) {
-        Log.d(TAG, "onStatusChanged: $transport, $status")
+        Log.d(TAG, "onStatusChanged")
     }
 
     private fun sendEvent(type: String, data: JSONObject, extras: JSONObject? = null) {
@@ -63,7 +64,7 @@ class FidoHandler(private val activity: LoginActivity) : TransportHandlerCallbac
     }
 
     private fun sendErrorResult(errorCode: ErrorCode, errorMessage: String?) {
-        Log.d(TAG, "Finish with error: $errorMessage ($errorCode)")
+        Log.d(TAG, "Finish with error: ${errorCode.code}")
         sendResult(JSONObject().apply {
             put("errorCode", errorCode.code)
             if (errorMessage != null) put("errorMessage", errorMessage)
@@ -71,7 +72,7 @@ class FidoHandler(private val activity: LoginActivity) : TransportHandlerCallbac
     }
 
     private fun sendSuccessResult(response: AuthenticatorResponse, transport: Transport) {
-        Log.d(TAG, "Finish with success response: $response")
+        Log.d(TAG, "Finish with success response")
         if (response is AuthenticatorAssertionResponse) {
             sendResult(JSONObject().apply {
                 val base64Flags = Base64.NO_PADDING + Base64.NO_WRAP + Base64.URL_SAFE
@@ -124,19 +125,19 @@ class FidoHandler(private val activity: LoginActivity) : TransportHandlerCallbac
                 }
                 requestObject.getIntOrNull("requestId")?.let { setRequestId(it) }
             }.build()
-            Log.d(TAG, "sign: $requestOptions")
+            Log.d(TAG, "sign: request parsed")
             sendSelectView("multiple_transports", JSONObject().apply {
                 put("transports", JSONArray(availableTransports))
             })
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "sign: invalid request")
         }
     }
 
     fun onEvent(event: String) {
         try {
             val eventObject = JSONObject(event)
-            Log.d(TAG, "event: $eventObject")
+            Log.d(TAG, "event: parsed")
             when (eventObject.getString("type")) {
                 "user_selected_view_for_transport" -> {
                     val transport = when (eventObject.getJSONObject("data").getString("transport")) {
@@ -153,13 +154,13 @@ class FidoHandler(private val activity: LoginActivity) : TransportHandlerCallbac
                         try {
                             sendSuccessResult(transportHandler.start(options, activity.packageName).response, transport)
                         } catch (e: CancellationException) {
-                            Log.w(TAG, e)
+                            Log.w(TAG, "sign: cancelled")
                             // Ignoring cancellation here
                         } catch (e: RequestHandlingException) {
-                            Log.w(TAG, e)
+                            Log.w(TAG, "sign: request handling failed")
                             sendErrorResult(e.errorCode, e.message)
                         } catch (e: Exception) {
-                            Log.w(TAG, e)
+                            Log.w(TAG, "sign: unexpected failure")
                             sendErrorResult(ErrorCode.UNKNOWN_ERR, e.message)
                         }
                     }
@@ -180,7 +181,7 @@ class FidoHandler(private val activity: LoginActivity) : TransportHandlerCallbac
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, e)
+            Log.w(TAG, "event: handling failed")
         }
     }
 

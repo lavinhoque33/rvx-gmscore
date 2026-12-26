@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials.provider
@@ -31,7 +32,7 @@ abstract class CredentialProviderActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.d(TAG, "onCreate: intent: ${intent?.extras?.keySet()}")
+        Log.d(TAG, "onCreate")
         runCatching {
             val createRequest = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
             if (createRequest != null) {
@@ -45,7 +46,7 @@ abstract class CredentialProviderActivity : AppCompatActivity() {
             }
             finishWithException("Unknown request")
         }.onFailure { e ->
-            Log.e(TAG, "Error handling passkey", e)
+            Log.e(TAG, "Error handling credential request")
             finishWithException(e.localizedMessage)
         }
     }
@@ -98,7 +99,7 @@ abstract class CredentialProviderActivity : AppCompatActivity() {
             }
 
             else -> {
-                if (message != null) Log.w(TAG, message)
+                if (message != null) Log.w(TAG, "Finishing without a valid credential request")
                 setResult(RESULT_CANCELED)
             }
         }

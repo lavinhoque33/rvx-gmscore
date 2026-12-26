@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm
@@ -43,7 +44,7 @@ abstract class ReceiverService(private val tag: String): Service() {
                 try {
                     receiver(intent)
                 } catch (e: Exception) {
-                    Log.w(tag, "handleMessage: ", e)
+                    Log.w(tag, "handleMessage: failed")
                 } finally {
                     release()
                 }

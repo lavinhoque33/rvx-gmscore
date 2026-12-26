@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.credentials.provider
@@ -70,7 +71,7 @@ open class RemoteService : CredentialProviderService() {
 
             callback.onResult(responseBuilder.build())
         }.onFailure { e ->
-            Log.e(TAG, "Error in onBeginGetCredential", e)
+            Log.e(TAG, "Error in onBeginGetCredential")
             callback.onError(GetCredentialUnknownException(e.message))
         }
     }
@@ -102,7 +103,7 @@ open class RemoteService : CredentialProviderService() {
             callback.onResult(responseBuilder.build())
 
         }.onFailure { e ->
-            Log.e(TAG, "Error in onBeginCreateCredential", e)
+            Log.e(TAG, "Error in onBeginCreateCredential")
             callback.onError(CreateCredentialUnknownException(e.message))
         }
     }

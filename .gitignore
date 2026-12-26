@@ -6,6 +6,16 @@ build/
 .idea/
 user.gradle
 local.properties
+.kotlin/
+.omp/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.pass
+*.pem
+dist/
 .directory
 
 .settings

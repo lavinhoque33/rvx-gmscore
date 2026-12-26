@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.gcm
@@ -22,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
 import androidx.legacy.content.WakefulBroadcastReceiver
+import com.google.android.gms.BuildConfig
 import com.google.android.gms.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -72,7 +74,7 @@ class GcmReceiver : WakefulBroadcastReceiver() {
             Log.d(TAG, "onReceive: <Two-Step> Switch not allowed ")
             return
         }
-        Log.d(TAG, "onReceive: action: ${intent.action}")
+        Log.d(TAG, "onReceive: starting service")
         val callIntent = Intent(context, GcmReceiverService::class.java)
         callIntent.action = intent.action
         intent.extras?.let { callIntent.putExtras(it) }
@@ -99,8 +101,7 @@ class GcmReceiverService : ReceiverService(TAG) {
     override fun allowed(): Boolean = AuthPrefs.shouldReceiveTwoStepVerification(this)
 
     override fun receiver(intent: Intent) {
-        Log.d(TAG, "receiver: run thread -> ${Thread.currentThread().name}")
-        Log.d(TAG, "receiver: action: ${intent.action} data: ${intent.extras}")
+        Log.d(TAG, "receiver: start")
         val accountManager = getSystemService(ACCOUNT_SERVICE) as AccountManager? ?: return run { Log.w(TAG, "receiver: accountManager is null") }
         val data = intent.extras ?: return run { Log.w(TAG, "receiver: intent.extras is null") }
         if (intent.action == ACTION_GCM_NOTIFY_COMPLETE) {
@@ -112,24 +113,23 @@ class GcmReceiverService : ReceiverService(TAG) {
                 val notificationData = it.second
                 updateNotificationReadState(accountManager, accountName, notificationData, NOTIFICATION_STATUS_COMPLETE)
                 NotificationManagerCompat.from(this).cancel(notificationId)
-                Log.d(TAG, "Notification with $accountName updateNotificationReadState <$notificationId> to Completed.")
+                Log.d(TAG, "receiver: notification completed")
             }
             accountNotificationMap.remove(accountName)
             return
         }
-        Log.d(TAG, "notifyVerificationInfo: from: ${data.getString(GcmConstants.EXTRA_FROM)} data: $data")
         val gcmBodyType = data.getString(GcmConstants.EXTRA_GCM_BODY) ?: return run { Log.w(TAG, "receiver: EXTRA_GCM_BODY is null!") }
         if (GMS_GCM_NOTIFICATIONS != gcmBodyType) return run { Log.w(TAG, "receiver: gcmBodyType is not notifications") }
         val payloadData = data.getString(GcmConstants.EXTRA_GMS_GNOTS_PAYLOAD) ?: return run { Log.w(TAG, "receiver: payloadData is null!") }
         val notificationData = NotificationData.ADAPTER.decode(Base64.decode(payloadData, DEFAULT_FLAGS))
-        Log.w(TAG, "notifyVerificationInfo: $notificationData")
+        Log.d(TAG, "notifyVerificationInfo: payload decoded")
         if (notificationData.isActive == true) return run { Log.w(TAG, "receiver: notification isActive!") }
         val account = notificationData.userInfo?.userId?.let { id ->
             accountManager.getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE).find {
                 accountManager.getUserData(it, AuthConstants.GOOGLE_USER_ID) == id
             }
         } ?: return run { Log.w(TAG, "receiver: account not matched!") }
-        Log.d(TAG, "notifyVerificationInfo: account: ${account.name}")
+        Log.d(TAG, "notifyVerificationInfo: account matched")
         val identifierResponse = runBlocking {
             repeat(NOTIFICATION_REPEAT_NUM) { attempt ->
                 try {
@@ -139,16 +139,15 @@ class GcmReceiverService : ReceiverService(TAG) {
                     }
                     return@runBlocking notificationInfo
                 } catch (e: Exception) {
-                    Log.w(TAG, "Attempt ${attempt + 1} failed: ${e.message}")
+                    Log.w(TAG, "Attempt ${attempt + 1} failed")
                 }
                 delay(NOTIFICATION_DELAY_TIME)
             }
             return@runBlocking null
         }
-        Log.d(TAG, "notifyVerificationInfo: identifierResponse: $identifierResponse")
         val notifications = identifierResponse?.notifications?.notificationDataList ?: return run { Log.w(TAG, "receiver: notifications is null!") }
-        notifications.forEachIndexed { index, it ->
-            Log.d(TAG, "notifyVerificationInfo: notifications: index:$index it: $it")
+        Log.d(TAG, "notifyVerificationInfo: notifications: ${notifications.size}")
+        notifications.forEach {
             updateNotificationReadState(accountManager, account.name, it, NOTIFICATION_STATUS_READY)
             sendNotification(account, notificationIdGenerator.incrementAndGet(), it)
             updateNotificationReadState(accountManager, account.name, it, NOTIFICATION_STATUS_COMPLETE)
@@ -160,7 +159,7 @@ class GcmReceiverService : ReceiverService(TAG) {
         val content = notificationData.content ?: return
         val intentExtras = notificationData.intentActions?.primaryPayload?.extras ?: return
         val intent = Intent(this, MainActivity::class.java).apply {
-            `package` = Constants.GMS_PACKAGE_NAME
+            `package` = BuildConfig.APPLICATION_ID
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
             intentExtras.forEach { putExtra(it.key, it.value_) }
             putExtra(KEY_NOTIFICATION_ID, notificationId)
@@ -256,9 +255,9 @@ class GcmReceiverService : ReceiverService(TAG) {
                 }
             }
             sendNotificationReadState(accountManager, accountName, ReadStateList.Builder().apply { items = readStateList }.build())
-            Log.i(TAG, "Notification read state updated successfully for account: $accountName")
+            Log.i(TAG, "Notification read state updated successfully")
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to update the notification(s) read state.", e)
+            Log.w(TAG, "Failed to update the notification(s) read state.")
         }
     }
 

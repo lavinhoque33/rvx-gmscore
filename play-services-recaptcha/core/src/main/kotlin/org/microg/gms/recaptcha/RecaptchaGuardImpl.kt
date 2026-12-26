@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.recaptcha
@@ -57,7 +58,7 @@ class RecaptchaGuardImpl(private val context: Context, private val packageName: 
                 throw Exception("AdditionalArgs key[ \"$key\" ] is not accepted by reCATPCHA server")
             additionalArgs.put(key, value)
         }
-        Log.d(TAG, "Additional arguments: $additionalArgs")
+        Log.d(TAG, "Additional arguments: ${additionalArgs.size}")
         if (lastToken == null) {
             init(InitParams().apply { siteKey = params.handle.siteKey; version = params.version })
         }
@@ -115,7 +116,7 @@ class ProtobufPostRequest<I : Message<I, *>, O>(url: String, private val i: I, p
     }
 
     override fun deliverResponse(response: O) {
-        Log.d(TAG, "Got response: $response")
+        Log.d(TAG, "Got response")
         deferred.complete(response)
     }
 
@@ -126,7 +127,7 @@ class ProtobufPostRequest<I : Message<I, *>, O>(url: String, private val i: I, p
     suspend fun await(): O = deferred.await()
 
     suspend fun sendAndAwait(queue: RequestQueue): O {
-        Log.d(TAG, "Sending request: $i")
+        Log.d(TAG, "Sending request")
         queue.add(this)
         return await()
     }

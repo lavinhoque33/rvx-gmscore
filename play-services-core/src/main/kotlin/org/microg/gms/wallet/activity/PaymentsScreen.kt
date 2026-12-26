@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.wallet.activity
@@ -332,7 +333,7 @@ fun InputFieldComponent(
     OutlinedTextField(
         value = currentText,
         onValueChange = { newText ->
-            Log.d(TAG, "InputFieldComponent[cid=$cid] onValueChange: newText.len=${newText.length}")
+            Log.d(TAG, "InputFieldComponent[cid=$cid] onValueChange")
             onTextChange?.invoke(cid, newText)
         },
         label = if (label.isNotEmpty()) { { Text(label) } } else null,

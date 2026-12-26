@@ -1,6 +1,7 @@
 /**
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm.registeration
@@ -12,6 +13,7 @@ import android.os.LocaleList
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
+import com.google.android.gms.BuildConfig
 import google.internal.notifications.v1.AppBlockState
 import google.internal.notifications.v1.AppRegistration
 import google.internal.notifications.v1.AppRegistrationContainer
@@ -40,7 +42,6 @@ import org.microg.gms.gcm.GMS_NOTS_OAUTH_SERVICE
 import org.microg.gms.gcm.createGrpcClient
 import org.microg.gms.profile.Build
 import org.microg.gms.profile.Build.VERSION.SDK_INT
-import org.microg.gms.utils.toBase64
 import java.util.Locale
 import java.util.TimeZone
 
@@ -52,13 +53,13 @@ class ChimeGmsRegistrationHelper(val context: Context) {
     private val chimeAccountsStore = context.getSharedPreferences("chime_gms_accounts", Context.MODE_PRIVATE)
 
     suspend fun handleRegistration(regId: String, reason: RegistrationReason = RegistrationReason.ACCOUNT_CHANGED): List<Account> {
-        Log.d(TAG, "handle Account Registration regId:$regId")
+        Log.d(TAG, "handleRegistration: start")
         clearDeletedAccountRegistration()
         val accounts = AccountManager.get(context).getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE).filter {
             val accountRegistration = getAccountRegistration(it.name)
             accountRegistration == null || accountRegistration.registrationStatus != RegistrationStatus.STATUS_REGISTERED
         }
-        Log.d(TAG, "handleRegistration: needRegistration: ${accounts.joinToString("|") { it.name }}")
+        Log.d(TAG, "handleRegistration: accounts to register: ${accounts.size}")
         if (accounts.isEmpty()) return emptyList()
         val authTokens = withContext(Dispatchers.IO) {
             accounts.mapNotNull {
@@ -66,20 +67,18 @@ class ChimeGmsRegistrationHelper(val context: Context) {
                 if (authToken != null) Pair(it.name, authToken) else null
             }
         }
-        Log.d(TAG, "authTokens: $authTokens")
+        Log.d(TAG, "handleRegistration: authorized accounts: ${authTokens.size}")
         if (authTokens.isEmpty()) return emptyList()
         val response = withContext(Dispatchers.IO) {
             val request = buildRegistrationRequest(authTokens, reason, regId)
-            Log.d(TAG, "Registration request: ${request.encode().toBase64()}")
             val api = createGrpcClient<NotificationsApiServiceClient>(
                 baseUrl = GMS_NOTS_BASE_URL,
                 interceptor = AuthHeaderInterceptor(authTokens.first().second)
             )
             runCatching { api.MultiLoginUpdate().executeBlocking(request) }.onFailure {
-                Log.d(TAG, "handleRegistration: failed!", it)
+                Log.d(TAG, "handleRegistration: failed!")
             }.getOrNull()
         }
-        Log.d(TAG, "Registration response: $response")
         if (response == null) return emptyList()
         accounts.map {
             val accountId = it.name.hashCode().toString()
@@ -92,7 +91,7 @@ class ChimeGmsRegistrationHelper(val context: Context) {
                 obfuscatedGaiaId = result?.obfuscatedGaiaId
             )
         }.forEach { saveAccountRegistration(it) }
-        Log.d(TAG, "Registration success : ${accounts.joinToString("|") { it.name }}")
+        Log.d(TAG, "handleRegistration: response processed")
         return accounts
     }
 
@@ -130,7 +129,7 @@ class ChimeGmsRegistrationHelper(val context: Context) {
     private fun buildDeviceContext() = GmsDeviceContext.build {
         languageTag = if (SDK_INT >= 24) LocaleList.getDefault().get(0).toLanguageTag() else Locale.getDefault().language
         gmsDeviceProfile = GmsDeviceProfile.build {
-            val packageInfo = context.packageManager.getPackageInfo(Constants.GMS_PACKAGE_NAME, 0)
+            val packageInfo = context.packageManager.getPackageInfo(BuildConfig.APPLICATION_ID, 0)
             density = context.resources.displayMetrics.density
             versionName = packageInfo.versionName
             release = Build.VERSION.RELEASE

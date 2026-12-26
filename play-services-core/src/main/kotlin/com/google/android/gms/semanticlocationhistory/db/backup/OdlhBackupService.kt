@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package com.google.android.gms.semanticlocationhistory.db.backup
@@ -89,7 +90,7 @@ class OdlhBackupService : LifecycleService() {
             try {
                 performBackupForAllAccounts()
             } catch (e: Exception) {
-                Log.e(TAG, "onStartCommand: backup failed", e)
+                Log.e(TAG, "onStartCommand: backup failed")
             } finally {
                 stopSelf(startId)
             }
@@ -111,11 +112,14 @@ class OdlhBackupService : LifecycleService() {
 
         for (account in accounts) {
             try {
-                Log.d(TAG, "performBackupForAllAccounts: starting for ${account.name}")
+                Log.d(TAG, "performBackupForAllAccounts: starting account backup")
                 val result = OdlhBackupProcessor.performIncrementalBackup(this, account)
-                Log.d(TAG, "performBackupForAllAccounts: ${account.name} result=$result")
+                Log.d(
+                    TAG, "performBackupForAllAccounts: success=${result.success}, " +
+                            "uploadedShards=${result.uploadedShards}"
+                )
             } catch (e: Exception) {
-                Log.e(TAG, "performBackupForAllAccounts: failed for ${account.name}", e)
+                Log.e(TAG, "performBackupForAllAccounts: account backup failed")
             }
         }
     }

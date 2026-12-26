@@ -1,6 +1,7 @@
 ﻿/*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games
@@ -44,19 +45,18 @@ class GamesSignInActivity : AppCompatActivity() {
 
         window.setGravity(popupGravity)
         startActivityForResult(Intent(this, AuthSignInActivity::class.java).apply {
-            Log.d(TAG, "Sign in for $gamePackageName account:${account?.name} scopes:$scopes")
             putExtra("config", SignInConfiguration(gamePackageName!!, GoogleSignInOptions.Builder().apply {
                 for (scope in scopes) {
                     requestScopes(scope)
                 }
                 account?.name?.takeIf { it != AuthConstants.DEFAULT_ACCOUNT }?.let { setAccountName(it) }
             }.build()))
-            Log.d(TAG, "Redirect to GOOGLE_SIGN_IN using $this")
+            Log.d(TAG, "Redirect to GOOGLE_SIGN_IN")
         }, REQUEST_CODE_GOOGLE_SIGN_IN)
     }
 
     private suspend fun signIn(account: Account) {
-        Log.d(TAG, "Sign in as ${account.name}")
+        Log.d(TAG, "Sign in with selected account")
         if (performGamesSignIn(this, gamePackageName!!, account, permitted = true, scopes = scopes)) {
             if (GameProfileSettings.getAllowUploadGamePlayed(this)) {
                 runCatching { notifyGamePlayed(this, gamePackageName!!, account) }
@@ -81,7 +81,7 @@ class GamesSignInActivity : AppCompatActivity() {
                         try {
                             signIn(account)
                         } catch (e: Exception) {
-                            Log.w(TAG, "signIn failed", e)
+                            Log.w(TAG, "signIn failed")
                             finish()
                         }
                     }

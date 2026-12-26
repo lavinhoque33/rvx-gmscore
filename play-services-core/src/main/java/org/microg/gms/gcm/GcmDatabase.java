@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2016, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -13,15 +14,18 @@ import android.database.sqlite.SQLiteOpenHelper;
 import android.text.TextUtils;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static android.os.Build.VERSION.SDK_INT;
 
 public class GcmDatabase extends SQLiteOpenHelper {
     private static final String TAG = GcmDatabase.class.getSimpleName();
     public static final String DB_NAME = "gcmstatus";
-    private static int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
     private static final String CREATE_TABLE_APPS = "CREATE TABLE apps (" +
             "package_name TEXT," +
             "last_error TEXT DEFAULT ''," +
@@ -50,6 +54,21 @@ public class GcmDatabase extends SQLiteOpenHelper {
     private static final String FIELD_SIGNATURE = "signature";
     private static final String FIELD_TIMESTAMP = "timestamp";
     private static final String FIELD_REGISTER_ID = "register_id";
+
+    private static final String ERROR_CATEGORY_UNKNOWN = "UNKNOWN_ERROR";
+    private static final Set<String> KNOWN_ERRORS = new HashSet<>(Arrays.asList(
+            GcmConstants.ERROR_SERVICE_NOT_AVAILABLE,
+            GcmConstants.ERROR_INVALID_FID,
+            "ACCOUNT_MISSING",
+            "AUTHENTICATION_FAILED",
+            "DEPRECATED_ENDPOINT",
+            "INTERNAL_SERVER_ERROR",
+            "INVALID_PARAMETERS",
+            "INVALID_SENDER",
+            "PHONE_REGISTRATION_ERROR",
+            "QUOTA_EXCEEDED",
+            "TOO_MANY_REGISTRATIONS"
+    ));
 
     private Context context;
 
@@ -173,8 +192,18 @@ public class GcmDatabase extends SQLiteOpenHelper {
     public synchronized void noteAppRegistrationError(String packageName, String error) {
         SQLiteDatabase db = getWritableDatabase();
         ContentValues cv = new ContentValues();
-        cv.put(FIELD_LAST_ERROR, error);
+        cv.put(FIELD_LAST_ERROR, toErrorCategory(error));
         db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
+    }
+
+    /**
+     * Only fixed categories are stored, never raw server responses.
+     */
+    private static String toErrorCategory(String error) {
+        if (TextUtils.isEmpty(error)) return error;
+
+        String trimmedError = error.trim();
+        return KNOWN_ERRORS.contains(trimmedError) ? trimmedError : ERROR_CATEGORY_UNKNOWN;
     }
 
     public synchronized void noteAppKnown(String packageName, boolean allowRegister) {
@@ -311,7 +340,11 @@ public class GcmDatabase extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        throw new IllegalStateException("Upgrades not supported");
+        if (oldVersion < 2) {
+            // Earlier builds stored arbitrary server text. Keep the failure flag, never the old body.
+            db.execSQL("UPDATE apps SET last_error = ? WHERE last_error <> ''",
+                    new Object[]{ERROR_CATEGORY_UNKNOWN});
+        }
     }
 
 }

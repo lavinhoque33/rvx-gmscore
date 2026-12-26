@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2015, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.safeparcel;
@@ -62,7 +63,7 @@ public final class SafeParcelReflectionUtil {
             try {
                 writeField(object, parcel, flags, fieldDescriptor);
             } catch (Exception e) {
-                Log.w(TAG, "Error writing field: " + e);
+                Log.w(TAG, "Error writing parcel field");
             }
         }
         SafeParcelWriter.finishObjectHeader(parcel, start);
@@ -93,7 +94,7 @@ public final class SafeParcelReflectionUtil {
                 try {
                     readField(object, parcel, header, fieldDescriptor);
                 } catch (Exception e) {
-                    Log.w(TAG, String.format("Error reading field: %d of type %s in %s, skipping.", fieldId, fieldDescriptor.type, descriptor.tClass.getName()), e);
+                    Log.w(TAG, "Skipping unreadable parcel field");
                     SafeParcelReader.skip(parcel, header);
                 }
             }

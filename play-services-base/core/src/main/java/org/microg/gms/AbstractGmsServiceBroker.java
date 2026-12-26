@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2013-2017 microG Project Team
+ * Modified by lavin33, 2026-12-04
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -255,7 +256,7 @@ public abstract class AbstractGmsServiceBroker extends IGmsServiceBroker.Stub {
         if ((supportedServices.contains(gmsService)) || supportedServices.contains(GmsService.ANY)) {
             handleServiceRequest(callback, request, gmsService);
         } else {
-            Log.d(TAG, "Service not supported: " + request);
+            Log.d(TAG, "Unsupported service request");
             throw new IllegalArgumentException("Service not supported: " + request.serviceId);
         }
     }
@@ -270,7 +271,7 @@ public abstract class AbstractGmsServiceBroker extends IGmsServiceBroker.Stub {
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         if (super.onTransact(code, data, reply, flags)) return true;
-        Log.d(TAG, "onTransact [unknown]: " + code + ", " + data + ", " + flags);
+        Log.d(TAG, "Unknown service transaction");
         return false;
     }
 }

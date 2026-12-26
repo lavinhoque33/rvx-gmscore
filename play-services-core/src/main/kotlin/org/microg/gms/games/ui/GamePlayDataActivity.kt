@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2025 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games.ui
@@ -30,7 +31,7 @@ class GamePlayDataActivity : AppCompatActivity() {
     @SuppressLint("CommitTransaction")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.d(TAG, "onCreate: operationType: $operationType")
+        Log.d(TAG, "onCreate: operation specified=${operationType != null}")
         if (operationType == null) {
             finish()
             return

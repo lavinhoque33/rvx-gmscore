@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2021, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.droidguard;
@@ -33,7 +34,7 @@ public class GuardCallback {
     }
 
     public final String a(final byte[] array) {
-        Log.d(TAG, "a[?](" + array + ")");
+        Log.d(TAG, "a[?]");
         return new String(FallbackCreator.create(new HashMap<>(), array, "", context, null));
     }
 
@@ -41,25 +42,24 @@ public class GuardCallback {
     public final String b() {
         try {
             long androidId = SettingsContract.INSTANCE.getSettings(context, SettingsContract.CheckIn.INSTANCE.getContentUri(context), new String[]{SettingsContract.CheckIn.ANDROID_ID}, cursor -> cursor.getLong(0));
-            Log.d(TAG, "b[getAndroidId]() = " + androidId);
+            Log.d(TAG, "b[getAndroidId]");
             return String.valueOf(androidId);
         } catch (Throwable e) {
-            Log.w(TAG, "Failed to get Android ID, fallback to random", e);
+            Log.w(TAG, "Failed to get Android ID, fallback to random");
         }
         long androidId = (long) (Math.random() * Long.MAX_VALUE);
-        Log.d(TAG, "b[getAndroidId]() = " + androidId + " (random)");
         return String.valueOf(androidId);
     }
 
     // getPackageName
     public final String c() {
-        Log.d(TAG, "c[getPackageName]() = " + packageName);
+        Log.d(TAG, "c[getPackageName]");
         return packageName;
     }
 
     // closeMediaDrmSession
     public final void d(final Object mediaDrm, final byte[] sessionId) {
-        Log.d(TAG, "d[closeMediaDrmSession](" + mediaDrm + ", " + sessionId + ")");
+        Log.d(TAG, "d[closeMediaDrmSession]");
         synchronized (MediaDrmLock.LOCK) {
             if (SDK_INT >= 18) {
                 ((MediaDrm) mediaDrm).closeSession(sessionId);
@@ -68,7 +68,7 @@ public class GuardCallback {
     }
 
     public final void e(final int task) {
-        Log.d(TAG, "e[?](" + task + ")");
+        Log.d(TAG, "e[?]");
         // TODO: Open database
         if (task == 1) {
             // TODO
