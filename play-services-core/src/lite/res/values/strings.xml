@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-License-Identifier: Apache-2.0
+  ~ Modified by lavin33, 2026-12-04
+  -->
+<resources>
+    <string name="rvx_companion_information">Lite supports QR and barcode scanning. For face detection or document
+        scanning, install the full edition. Both editions use the same account and settings.
+        Use a test account only. Diagnostic logs may contain sensitive data. Do not share them.</string>
+</resources>

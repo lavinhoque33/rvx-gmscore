@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2026 lavin33
+  ~ SPDX-License-Identifier: Apache-2.0
+  ~ Modified by lavin33, 2026-12-04
+  -->
+<resources>
+    <!-- App flavors without OpenCV override this with false. -->
+    <bool name="rvx_opencv_features">true</bool>
+</resources>

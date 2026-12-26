@@ -13,6 +13,8 @@ configurations {
     vtmRuntimeOnly
     if (hasModule("hms", true)) hmsRuntimeOnly
     defaultRuntimeOnly
+    userImplementation
+    liteImplementation
 }
 
 dependencies {
@@ -43,7 +45,7 @@ dependencies {
     implementation project(':play-services-identity-credentials-core')
     implementation project(':play-services-location-core')
     implementation project(':play-services-location-core-base')
-    implementation project(':play-services-mlkit-document-scanner-core')
+    userImplementation project(':play-services-mlkit-document-scanner-core')
     implementation project(':play-services-oss-licenses-core')
     implementation project(':play-services-panorama-core')
     implementation project(':play-services-pay-core')
@@ -51,7 +53,8 @@ dependencies {
     implementation project(':play-services-safetynet-core')
     implementation project(':play-services-tapandpay-core')
     implementation project(':play-services-threadnetwork-core')
-    implementation project(':play-services-vision-core')
+    userImplementation project(':play-services-vision-core')
+    liteImplementation project(':play-services-vision-barcode')
     implementation project(':play-services-wearable-core')
 
     implementation project(':play-services-core-proto')
@@ -116,9 +119,9 @@ dependencies {
     implementation "io.coil-kt:coil-compose:2.4.0"
 }
 
-// Only build the side-by-side target. The system and Huawei targets are not RVX products.
+// Both editions install as the same side-by-side broker, not as system Play services.
 androidComponents.beforeVariants(androidComponents.selector().all()) { variant ->
-    variant.enable = variant.productFlavors.any { it.first == 'target' && it.second == 'user' }
+    variant.enable = variant.productFlavors.any { it.first == 'target' && it.second in ['user', 'lite'] }
 }
 
 // Dynamite modules also run inside clients. Mixed 32/64-bit clients need both native ABIs.
@@ -154,7 +157,6 @@ android {
         multiDexKeepProguard file('multidex-keep.pro')
 
         manifestPlaceholders = [appLabel: "@string/rvx_companion_name", vendorGroupId: vendorGroupId]
-        resValue "string", "rvx_companion_name", "RVX GmsCore"
         resValue "string", "package_id", "${vendorGroupId}.android.gms"
         resValue "string", "account_type", vendorGroupId
 
@@ -210,6 +212,14 @@ android {
         "user" {
             dimension 'target'
             versionNameSuffix "-rvx.1"
+            resValue "string", "rvx_companion_name", "RVX GmsCore"
+            matchingFallbacks = ['default']
+        }
+        "lite" {
+            dimension 'target'
+            versionNameSuffix "-rvx.1-lite"
+            resValue "string", "rvx_companion_name", "RVX GmsCore Lite"
+            resValue "bool", "rvx_opencv_features", "false"
             matchingFallbacks = ['default']
         }
         "hms" {
