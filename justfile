@@ -4,6 +4,6 @@ gradle := "flock --close ~/.rvx-build.lock ./gradlew --no-daemon -Dorg.gradle.jv
 check:
     {{ gradle }} :play-services-core:assembleMapboxUserDebug
 
-# Local unsigned APK only. Signing and publication are outside this development fork.
-release:
-    {{ gradle }} :play-services-core:assembleMapboxUserRelease
+# Local unsigned APKs. Use arm or intel for mixed 32/64-bit clients, split for individual ABIs plus universal.
+release profile="universal":
+    {{ gradle }} :play-services-core:assembleMapboxUserRelease -PrvxNative={{quote(profile)}}

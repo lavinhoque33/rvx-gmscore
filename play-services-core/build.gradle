@@ -95,7 +95,7 @@ dependencies {
     def composeBom = platform('androidx.compose:compose-bom:2024.04.00')
     implementation composeBom
     implementation 'androidx.compose.material3:material3'
-    implementation 'androidx.compose.ui:ui-tooling-preview'
+    debugImplementation 'androidx.compose.ui:ui-tooling-preview'
     debugImplementation 'androidx.compose.ui:ui-tooling'
     implementation 'androidx.activity:activity-compose:1.8.2'
 
@@ -119,6 +119,14 @@ dependencies {
 // Only build the side-by-side target. The system and Huawei targets are not RVX products.
 androidComponents.beforeVariants(androidComponents.selector().all()) { variant ->
     variant.enable = variant.productFlavors.any { it.first == 'target' && it.second == 'user' }
+}
+
+// Dynamite modules also run inside clients. Mixed 32/64-bit clients need both native ABIs.
+def nativeFamilies = [arm: ['armeabi-v7a', 'arm64-v8a'], intel: ['x86', 'x86_64']]
+def supportedAbis = nativeFamilies.values().flatten()
+def nativeProfile = providers.gradleProperty('rvxNative').getOrElse('universal')
+if (!(nativeProfile in ['universal', 'split']) && !nativeFamilies.containsKey(nativeProfile)) {
+    throw new GradleException('rvxNative must be universal, split, arm or intel')
 }
 
 android {
@@ -158,8 +166,17 @@ android {
         buildConfigField "String", "RECAPTCHA_ENTERPRISE_SITE_KEY", "\"${localProperties.get("recaptchaEnterpreise.siteKey", "")}\""
         buildConfigField "String", "RECAPTCHA_ENTERPRISE_API_KEY", "\"${localProperties.get("recaptchaEnterpreise.apiKey", "")}\""
 
-        ndk {
-            abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+        if (nativeProfile != 'split') {
+            ndk.abiFilters.addAll(nativeFamilies.getOrDefault(nativeProfile, supportedAbis))
+        }
+    }
+
+    splits {
+        abi {
+            enable = nativeProfile == 'split'
+            reset()
+            include(*supportedAbis)
+            universalApk true
         }
     }
 
@@ -229,6 +246,9 @@ if (file('user.gradle').exists()) {
 
 android.applicationVariants.all { variant ->
     variant.outputs.each { output ->
-        output.outputFileName = variant.applicationId + "-" + variant.versionCode + variant.versionName.substring(version.length()) + ".apk"
+        def arch = output.getFilter(com.android.build.OutputFile.ABI)
+        if (nativeFamilies.containsKey(nativeProfile)) arch = nativeProfile
+        def suffix = variant.versionName.substring(version.length()) + (arch ? "-$arch" : '')
+        output.outputFileName = "${variant.applicationId}-${variant.versionCode}${suffix}.apk"
     }
 }

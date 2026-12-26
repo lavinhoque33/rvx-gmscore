@@ -1,3 +1,4 @@
+// Modified by lavin33, 2026-12-04
 package org.microg.gms.accountaction
 
 import android.accounts.Account
@@ -24,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.R
 
@@ -108,18 +108,4 @@ fun Content(accountName: String, taskMap: Map<Requirement, Boolean>, finish: () 
             }
         }
     }
-}
-
-@Preview
-@Composable
-fun Preview() {
-    Content(
-        "admin@example.com",
-        mapOf(
-            Requirement.ENABLE_CHECKIN to true,
-            Requirement.ENABLE_GCM to true,
-            Requirement.ALLOW_MICROG_GCM to false,
-            Requirement.ENABLE_LOCKSCREEN to false
-        )
-    ) {}
 }
