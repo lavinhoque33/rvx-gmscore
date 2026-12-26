@@ -38,7 +38,7 @@ class ServiceInfoReceiver : BroadcastReceiver() {
                 val prefs = GcmPrefs.get(context)
                 val info = ServiceInfo(
                     configuration = prefs.toConfiguration(),
-                    connected = McsService.isConnected(context),
+                    connected = McsService.isLoggedIn(context),
                     startTimestamp = McsService.getStartTimestamp(),
                     learntMobileInterval = prefs.learntMobileInterval,
                     learntWifiInterval = prefs.learntWifiInterval,

@@ -32,8 +32,8 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
-import android.os.Looper;
 import android.os.Messenger;
 import android.os.Parcelable;
 import android.os.PowerManager;
@@ -124,18 +124,16 @@ public class McsService extends Service implements Handler.Callback {
 
     private PendingIntent heartbeatIntent;
 
-    private static HandlerThread handlerThread;
-    private static Handler rootHandler;
+    private final HandlerThread handlerThread = new HandlerThread("McsHandler");
+    private Handler rootHandler;
+    private static volatile boolean loggedIn;
 
     private GcmDatabase database;
 
     private AlarmManager alarmManager;
-    private PowerManager powerManager;
-    private static PowerManager.WakeLock wakeLock;
+    private PowerManager.WakeLock wakeLock;
 
     private static long currentDelay = 0;
-
-    private Intent connectIntent;
 
     private static int maxTtl = 24 * 60 * 60;
 
@@ -152,28 +150,6 @@ public class McsService extends Service implements Handler.Callback {
     @RequiresApi(31)
     private Method addToTemporaryAllowListMethod;
 
-    private class HandlerThread extends Thread {
-
-        public HandlerThread() {
-            setName("McsHandler");
-        }
-
-        @Override
-        public void run() {
-            Looper.prepare();
-            wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mcs");
-            wakeLock.setReferenceCounted(false);
-            synchronized (McsService.class) {
-                rootHandler = new Handler(Looper.myLooper(), McsService.this);
-                if (connectIntent != null) {
-                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_CONNECT));
-                    WakefulBroadcastReceiver.completeWakefulIntent(connectIntent);
-                }
-            }
-            Looper.loop();
-        }
-    }
-
     private static void logd(Context context, String msg) {
         if (context == null || GcmPrefs.get(context).isGcmLogEnabled()) Log.d(TAG, msg);
     }
@@ -186,7 +162,9 @@ public class McsService extends Service implements Handler.Callback {
         database = new GcmDatabase(this);
         heartbeatIntent = PendingIntentCompat.getService(this, 0, new Intent(ACTION_HEARTBEAT, null, this, McsService.class), 0, false);
         alarmManager = (AlarmManager) getSystemService(ALARM_SERVICE);
-        powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mcs");
+        wakeLock.setReferenceCounted(false);
         if (SDK_INT >= 23 && checkSelfPermission("android.permission.CHANGE_DEVICE_IDLE_TEMP_WHITELIST") == PackageManager.PERMISSION_GRANTED) {
             try {
                 if (SDK_INT >= 31) {
@@ -215,22 +193,19 @@ public class McsService extends Service implements Handler.Callback {
                 Log.w(TAG, "Power allowlist API is unavailable");
             }
         }
-        synchronized (McsService.class) {
-            if (handlerThread == null) {
-                handlerThread = new HandlerThread();
-                handlerThread.start();
-            }
-        }
+        // A restarted service must not dispatch through a handler bound to the old, closed database.
+        handlerThread.start();
+        rootHandler = new Handler(handlerThread.getLooper(), this);
     }
 
     public static void stop(Context context) {
         context.stopService(new Intent(context, McsService.class));
-        closeAll();
     }
 
     @Override
     public void onDestroy() {
         Log.d(TAG, "onDestroy");
+        handlerThread.quit();
         alarmManager.cancel(heartbeatIntent);
         closeAll();
         database.close();
@@ -240,6 +215,10 @@ public class McsService extends Service implements Handler.Callback {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    public static boolean isLoggedIn(Context context) {
+        return loggedIn && isConnected(context);
     }
 
     public synchronized static boolean isConnected(Context context) {
@@ -320,26 +299,18 @@ public class McsService extends Service implements Handler.Callback {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         ForegroundServiceContext.completeForegroundService(this, intent, TAG);
-        synchronized (McsService.class) {
-            if (rootHandler != null) {
-                if (intent == null) return START_REDELIVER_INTENT;
-                wakeLock.acquire(WAKELOCK_TIMEOUT);
-                if (ACTION_CONNECT.equals(intent.getAction())) {
-                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_CONNECT));
-                } else if (ACTION_HEARTBEAT.equals(intent.getAction())) {
-                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_HEARTBEAT));
-                } else if (ACTION_SEND.equals(intent.getAction())) {
-                    handleSendMessage(intent);
-                } else if (ACTION_ACK.equals(intent.getAction())) {
-                    rootHandler.sendMessage(rootHandler.obtainMessage(MSG_ACK));
-                }
-                WakefulBroadcastReceiver.completeWakefulIntent(intent);
-            } else if (connectIntent == null) {
-                connectIntent = intent;
-            } else if (intent != null) {
-                WakefulBroadcastReceiver.completeWakefulIntent(intent);
-            }
+        if (intent == null) return START_REDELIVER_INTENT;
+        wakeLock.acquire(WAKELOCK_TIMEOUT);
+        if (ACTION_CONNECT.equals(intent.getAction())) {
+            rootHandler.sendEmptyMessage(MSG_CONNECT);
+        } else if (ACTION_HEARTBEAT.equals(intent.getAction())) {
+            rootHandler.sendEmptyMessage(MSG_HEARTBEAT);
+        } else if (ACTION_SEND.equals(intent.getAction())) {
+            handleSendMessage(intent);
+        } else if (ACTION_ACK.equals(intent.getAction())) {
+            rootHandler.sendEmptyMessage(MSG_ACK);
         }
+        WakefulBroadcastReceiver.completeWakefulIntent(intent);
         return START_REDELIVER_INTENT;
     }
 
@@ -516,7 +487,8 @@ public class McsService extends Service implements Handler.Callback {
     private void handleLoginResponse(LoginResponse loginResponse) {
         if (loginResponse.error == null) {
             GcmPrefs.clearLastPersistedId(this);
-            logd(this, "Logged in");
+            loggedIn = true;
+            Log.i(TAG, "MCS login accepted");
             notifyGcmConnected();
             wakeLock.release();
         } else {
@@ -575,9 +547,12 @@ public class McsService extends Service implements Handler.Callback {
     }
 
     private void handleAppMessage(DataMessageStanza msg) {
-        String packageName = msg.category;
-        database.noteAppMessage(packageName, DataMessageStanza.ADAPTER.encodedSize(msg));
-        GcmDatabase.App app = database.getApp(packageName);
+        // Internal registrations use Google's server identity, not the package of a co-installed broker.
+        String category = msg.category;
+        String packageName = Constants.GMS_PACKAGE_NAME.equals(category) ? getPackageName() : category;
+        database.noteAppMessage(category, DataMessageStanza.ADAPTER.encodedSize(msg));
+        GcmDatabase.App app = database.getApp(category);
+        Log.d(TAG, "Received downstream message");
 
         Intent intent = new Intent();
         intent.setAction(ACTION_C2DM_RECEIVE);
@@ -819,6 +794,7 @@ public class McsService extends Service implements Handler.Callback {
     }
 
     private static void closeAll() {
+        loggedIn = false;
         logd(null, "Closing all sockets...");
         tryClose(inputStream);
         tryClose(outputStream);

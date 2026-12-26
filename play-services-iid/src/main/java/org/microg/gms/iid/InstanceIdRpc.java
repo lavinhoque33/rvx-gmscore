@@ -21,9 +21,7 @@ package org.microg.gms.iid;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.os.ConditionVariable;
 import android.os.Handler;
@@ -58,8 +56,9 @@ import static com.google.android.gms.iid.InstanceID.ERROR_MISSING_INSTANCEID_SER
 import static com.google.android.gms.iid.InstanceID.ERROR_SERVICE_NOT_AVAILABLE;
 import static com.google.android.gms.iid.InstanceID.ERROR_TIMEOUT;
 import static org.microg.gms.common.Constants.GMS_PACKAGE_NAME;
-import static org.microg.gms.common.Constants.GSF_PACKAGE_NAME;
 import static org.microg.gms.common.Constants.GMS_VERSION_CODE;
+import static org.microg.gms.common.Constants.GSF_PACKAGE_NAME;
+import static org.microg.gms.common.Constants.USER_MICROG_PACKAGE_NAME;
 import static org.microg.gms.gcm.GcmConstants.ACTION_C2DM_REGISTER;
 import static org.microg.gms.gcm.GcmConstants.ACTION_C2DM_REGISTRATION;
 import static org.microg.gms.gcm.GcmConstants.ACTION_INSTANCE_ID;
@@ -81,6 +80,7 @@ import static org.microg.gms.gcm.GcmConstants.EXTRA_SIGNATURE;
 import static org.microg.gms.gcm.GcmConstants.EXTRA_UNREGISTERED;
 import static org.microg.gms.gcm.GcmConstants.EXTRA_USE_GSF;
 import static org.microg.gms.gcm.GcmConstants.PERMISSION_RECEIVE;
+import static org.microg.gms.gcm.GcmConstants.PERMISSION_SEND;
 
 public class InstanceIdRpc {
     private static final String TAG = "InstanceID/Rpc";
@@ -109,23 +109,16 @@ public class InstanceIdRpc {
             return iidPackageName;
         }
         PackageManager packageManager = context.getPackageManager();
-        for (ResolveInfo resolveInfo : packageManager.queryIntentServices(new Intent(ACTION_C2DM_REGISTER), 0)) {
-            if (packageManager.checkPermission(PERMISSION_RECEIVE, resolveInfo.serviceInfo.packageName) == PERMISSION_GRANTED) {
-                return iidPackageName = resolveInfo.serviceInfo.packageName;
-            }
+        if (packageManager.checkPermission(PERMISSION_SEND, USER_MICROG_PACKAGE_NAME) == PERMISSION_GRANTED) {
+            return iidPackageName = USER_MICROG_PACKAGE_NAME;
         }
-        try {
-            ApplicationInfo appInfo = packageManager.getApplicationInfo(GMS_PACKAGE_NAME, 0);
-            return iidPackageName = appInfo.packageName;
-        } catch (PackageManager.NameNotFoundException ignored) {
+        // Only the original Google namespace can fall back to the legacy services framework.
+        if (GMS_PACKAGE_NAME.equals(USER_MICROG_PACKAGE_NAME)
+                && packageManager.checkPermission(PERMISSION_RECEIVE, GSF_PACKAGE_NAME) == PERMISSION_GRANTED) {
+            return iidPackageName = GSF_PACKAGE_NAME;
         }
-        try {
-            ApplicationInfo appInfo = packageManager.getApplicationInfo(GSF_PACKAGE_NAME, 0);
-            return iidPackageName = appInfo.packageName;
-        } catch (PackageManager.NameNotFoundException ex3) {
-            Log.w(TAG, "Both Google Play Services and legacy GSF package are missing");
-            return null;
-        }
+        Log.w(TAG, "Cloud messaging broker unavailable");
+        return null;
     }
 
     private static int getGmsVersionCode(final Context context) {

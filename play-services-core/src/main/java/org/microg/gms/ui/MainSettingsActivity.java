@@ -1,3 +1,4 @@
+// Modified by lavin33, 2026-12-04
 package org.microg.gms.ui;
 
 import android.content.Intent;
@@ -15,6 +16,7 @@ import androidx.navigation.ui.NavigationUI;
 import com.google.android.gms.R;
 import com.google.android.material.appbar.CollapsingToolbarLayout;
 
+import org.microg.gms.checkin.TriggerReceiver;
 import org.microg.gms.ui.settings.SettingsProvider;
 import org.microg.gms.update.UpdateCheckKt;
 
@@ -33,17 +35,24 @@ public class MainSettingsActivity extends AppCompatActivity {
 
     private void showDialogIfNeeded() {
         SharedPreferences prefs = getSharedPreferences(FIRST_RUN_MASTER, MODE_PRIVATE);
-        // Modified by lavin33, 2026-12-04
         if (prefs.getBoolean(FIRST_RUN_PREF, true)) {
             buildAlertDialog(this)
                     .setMessage(R.string.rvx_companion_information)
                     .setTitle(R.string.rvx_companion_name)
                     .setPositiveButton(R.string.limited_services_dialog_information_ack, (dialog, id) -> {
                         prefs.edit().putBoolean(FIRST_RUN_PREF, false).apply();
+                        startCheckin();
                     })
                     .create()
                     .show();
+        } else {
+            startCheckin();
         }
+    }
+
+    private void startCheckin() {
+        // Force-stop cancels both the periodic check-in alarm and the messaging connection.
+        sendBroadcast(new Intent(this, TriggerReceiver.class));
     }
 
     @Override

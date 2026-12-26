@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -123,9 +125,10 @@ public class RegisterRequest extends HttpFormClient.Request {
 
     public RegisterRequest extraParams(Bundle extraBundle) {
         for (String key : extraBundle.keySet()) {
-            if (!key.equals(GcmConstants.EXTRA_SENDER) && !key.equals(GcmConstants.EXTRA_DELETE) && !key.equals(GcmConstants.EXTRA_APP)) {
-                extraParam(key, extraBundle.getString(key));
-            }
+            if (key.equals(GcmConstants.EXTRA_SENDER) || key.equals(GcmConstants.EXTRA_DELETE)
+                    || key.equals(GcmConstants.EXTRA_APP) || key.equals(GcmConstants.EXTRA_MESSENGER)) continue;
+            Object value = extraBundle.get(key);
+            if (value instanceof String) extraParam(key, (String) value);
         }
         return this;
     }

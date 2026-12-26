@@ -75,10 +75,10 @@ public class PushRegisterManager {
             ExtendedPackageInfo packageInfo = new ExtendedPackageInfo(context, request.app);
             if (request.appVersion <= 0)
                 request.appVersion = packageInfo.getShortVersionCode();
+            if (request.appSignature == null) {
+                request.appSignature = packageInfo.getFirstCertificateSha1Hex();
+            }
             if (!request.delete) {
-                if (request.appSignature == null) {
-                    request.appSignature = packageInfo.getFirstCertificateSha1Hex();
-                }
                 request.sdkVersion = packageInfo.getTargetSdkVersion();
                 if (!request.hasExtraParam(GcmConstants.EXTRA_APP_VERSION_NAME))
                     request.extraParam(GcmConstants.EXTRA_APP_VERSION_NAME, packageInfo.getVersionName());
@@ -93,12 +93,12 @@ public class PushRegisterManager {
                     LastCheckinInfo.read(context).getLastCheckin() <= 0 ||
                     (app == null && prefs.getConfirmNewApps())) {
                 Bundle bundle = new Bundle();
-                bundle.putString(EXTRA_ERROR, ERROR_SERVICE_NOT_AVAILABLE);
+                bundle.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
                 callback.onResult(bundle);
                 return;
             }
         } else {
-            if (database.getRegistrationsByApp(request.app).isEmpty()) {
+            if (database.getRegistration(request.app, request.appSignature) == null) {
                 Bundle bundle = new Bundle();
                 bundle.putString(EXTRA_UNREGISTERED, attachRequestId(request.app, requestId));
                 callback.onResult(bundle);
@@ -156,7 +156,9 @@ public class PushRegisterManager {
                     resultBundle.putString(EXTRA_REGISTRATION_ID, attachRequestId(response.token, requestId));
                 }
             } else {
-                if (!request.app.equals(response.deleted) && !request.app.equals(response.token) && !request.sender.equals(response.token) && !"".equals(response.token)) {
+                if (!request.app.equals(response.deleted) && !request.app.equals(response.token)
+                        && (request.sender == null || !request.sender.equals(response.token))
+                        && !"".equals(response.token)) {
                     database.noteAppRegistrationError(request.app, response.responseText);
                     resultBundle.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
                 } else {

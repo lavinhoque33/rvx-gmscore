@@ -47,8 +47,11 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
             boolean force = "android.provider.Telephony.SECRET_CODE".equals(intent.getAction());
 
             if (CheckinPreferences.isEnabled(context) || force) {
-                if (LastCheckinInfo.read(context).getLastCheckin() > System.currentTimeMillis() - REGULAR_CHECKIN_INTERVAL && !force) {
+                LastCheckinInfo info = LastCheckinInfo.read(context);
+                if (!force && info.getAndroidId() != 0 && info.getSecurityToken() != 0
+                        && info.getLastCheckin() > System.currentTimeMillis() - REGULAR_CHECKIN_INTERVAL) {
                     CheckinService.schedule(context);
+                    org.microg.gms.gcm.TriggerReceiver.ensureConnected(context);
                     return;
                 }
 

@@ -321,7 +321,7 @@
                 <action android:name="android.intent.action.PACKAGE_RESTARTED" />
             </intent-filter>
             <intent-filter>
-                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+                <action android:name="${vendorGroupId}.android.c2dm.intent.RECEIVE" />
 
                 <category android:name="android.server.checkin.CHECKIN" />
             </intent-filter>
@@ -339,8 +339,8 @@
             android:name="org.microg.gms.gcm.PushRegisterService"
             android:process=":persistent">
             <intent-filter>
-                <action android:name="com.google.android.c2dm.intent.REGISTER" />
-                <action android:name="com.google.android.c2dm.intent.UNREGISTER" />
+                <action android:name="${vendorGroupId}.android.c2dm.intent.REGISTER" />
+                <action android:name="${vendorGroupId}.android.c2dm.intent.UNREGISTER" />
 
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
@@ -350,7 +350,7 @@
             android:name="org.microg.gms.gcm.PushRegisterReceiver"
             android:process=":persistent">
             <intent-filter>
-                <action android:name="com.google.iid.TOKEN_REQUEST" />
+                <action android:name="${vendorGroupId}.iid.TOKEN_REQUEST" />
             </intent-filter>
         </receiver>
 
@@ -372,7 +372,7 @@
                 <action android:name="org.microg.gms.gcm.REGISTER_ACCOUNT" />
                 <action android:name="org.microg.gms.gcm.REGISTER_ALL_ACCOUNTS" />
 
-                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+                <action android:name="${vendorGroupId}.android.c2dm.intent.RECEIVE" />
             </intent-filter>
         </receiver>
 
@@ -380,7 +380,7 @@
             android:name="org.microg.gms.gcm.SendReceiver"
             android:process=":persistent">
             <intent-filter>
-                <action android:name="com.google.android.gcm.intent.SEND" />
+                <action android:name="${vendorGroupId}.android.gcm.intent.SEND" />
             </intent-filter>
         </receiver>
 

@@ -5,11 +5,9 @@
 package org.microg.gms.gcm
 
 import android.content.Context
-import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkInfo
 import android.util.Log
-import org.microg.gms.gcm.TriggerReceiver.FORCE_TRY_RECONNECT
 import org.microg.gms.settings.SettingsContract
 import org.microg.gms.settings.SettingsContract.Gcm
 import org.microg.gms.settings.SettingsContract.setSettings
@@ -74,7 +72,13 @@ data class GcmPrefs(
                 put(Gcm.NETWORK_ROAMING, config.roaming)
                 put(Gcm.NETWORK_OTHER, config.other)
             }
-            gcmPrefs.setEnabled(context, config.enabled)
+            if (gcmPrefs.gcmEnabled != config.enabled) {
+                gcmPrefs.setEnabled(context, config.enabled)
+            } else if (config.enabled && (gcmPrefs.networkMobile != config.mobile ||
+                        gcmPrefs.networkWifi != config.wifi || gcmPrefs.networkRoaming != config.roaming ||
+                        gcmPrefs.networkOther != config.other)) {
+                TriggerReceiver.ensureConnected(context)
+            }
         }
 
         fun setEnabled(context: Context, enabled: Boolean) {
@@ -99,8 +103,7 @@ data class GcmPrefs(
     private fun setEnabled(context: Context, enabled: Boolean) {
         if (gcmEnabled == enabled) return
         if (enabled) {
-            val i = Intent(FORCE_TRY_RECONNECT, null, context, TriggerReceiver::class.java)
-            context.sendBroadcast(i)
+            TriggerReceiver.ensureConnected(context)
         } else {
             McsService.stop(context)
         }

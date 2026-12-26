@@ -37,7 +37,7 @@ import static org.microg.gms.gcm.McsConstants.ACTION_HEARTBEAT;
 
 public class TriggerReceiver extends WakefulBroadcastReceiver {
     private static final String TAG = "GmsGcmTrigger";
-    public static final String FORCE_TRY_RECONNECT = "org.microg.gms.gcm.FORCE_TRY_RECONNECT";
+    private static final String ACTION_ENSURE_CONNECTED = "org.microg.gms.gcm.ENSURE_CONNECTED";
     private static boolean registered = false;
 
     /**
@@ -51,31 +51,26 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
         }
     }
 
+    public static void ensureConnected(Context context) {
+        context.sendBroadcast(new Intent(ACTION_ENSURE_CONNECTED, null, context, TriggerReceiver.class));
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         try {
-            boolean force = "android.provider.Telephony.SECRET_CODE".equals(intent.getAction()) || FORCE_TRY_RECONNECT.equals(intent.getAction());
+            boolean force = "android.provider.Telephony.SECRET_CODE".equals(intent.getAction());
             ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-
-            if (!GcmPrefs.get(context).isEnabled() && !force) {
-                Log.d(TAG, "Ignoring trigger: gcm is disabled");
-                return;
-            }
+            GcmPrefs prefs = GcmPrefs.get(context);
+            if (!prefs.isEnabled() || !CheckinPreferences.isEnabled(context)) return;
 
             if (ConnectivityManager.CONNECTIVITY_ACTION.equals(intent.getAction())) {
                 McsService.resetCurrentDelay();
             }
 
-            if (LastCheckinInfo.read(context).getAndroidId() == 0) {
-                Log.d(TAG, "Ignoring trigger: need to checkin first.");
-                if (CheckinPreferences.isEnabled(context)) {
-                    // Do a check-in if we are not actually checked in,
-                    // but should be, e.g. cleared app data
-                    Log.d(TAG, "Requesting check-in...");
-                    String action = "android.server.checkin.CHECKIN";
-                    Class<?> clazz = org.microg.gms.checkin.TriggerReceiver.class;
-                    context.sendBroadcast(new Intent(action, null, context, clazz));
-                }
+            LastCheckinInfo info = LastCheckinInfo.read(context);
+            if (info.getAndroidId() == 0 || info.getSecurityToken() == 0) {
+                Log.d(TAG, "Requesting check-in...");
+                context.sendBroadcast(new Intent(context, org.microg.gms.checkin.TriggerReceiver.class));
                 return;
             }
 
@@ -88,8 +83,9 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
                     Log.d(TAG, "Ignoring trigger: network is offline, scheduling new attempt.");
                     McsService.scheduleReconnect(context);
                     return;
-                } else if (!GcmPrefs.get(context).isEnabledFor(networkInfo)) {
+                } else if (!prefs.isEnabledFor(networkInfo)) {
                     Log.d(TAG, "Ignoring trigger: gcm is disabled for active network type");
+                    McsService.stop(context);
                     return;
                 }
             }
@@ -98,7 +94,7 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
                 Log.d(TAG, "Not connected to GCM but should be, asking the service to start up.");
                 startWakefulService(new ForegroundServiceContext(context),
                         new Intent(ACTION_CONNECT, null, context, McsService.class));
-            } else {
+            } else if (!ACTION_ENSURE_CONNECTED.equals(intent.getAction())) {
                 if (ConnectivityManager.CONNECTIVITY_ACTION.equals(intent.getAction())) {
                     Log.d(TAG, "Ignoring trigger: service is running. schedule reconnect instead.");
                     McsService.scheduleReconnect(context);

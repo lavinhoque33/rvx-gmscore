@@ -80,7 +80,7 @@ class GcmInGmsService : LifecycleService() {
     }
 
     private fun checkGcmStatus(): Boolean {
-        if (McsService.isConnected(this)) {
+        if (McsService.isLoggedIn(this)) {
             Log.d(TAG, "checkGcmStatus: gcm isConnected")
             return true
         }

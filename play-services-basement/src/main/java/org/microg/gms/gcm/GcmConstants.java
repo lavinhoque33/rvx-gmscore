@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -19,11 +21,13 @@ package org.microg.gms.gcm;
 import org.microg.gms.common.Constants;
 
 public final class GcmConstants {
-    public static final String ACTION_C2DM_RECEIVE = "com.google.android.c2dm.intent.RECEIVE";
-    public static final String ACTION_C2DM_REGISTER = "com.google.android.c2dm.intent.REGISTER";
-    public static final String ACTION_C2DM_REGISTRATION = "com.google.android.c2dm.intent.REGISTRATION";
-    public static final String ACTION_C2DM_UNREGISTER = "com.google.android.c2dm.intent.UNREGISTER";
-    public static final String ACTION_GCM_SEND = "com.google.android.gcm.intent.SEND";
+    private static final String C2DM_INTENT = Constants.VENDOR_GROUP_ID + ".android.c2dm.intent.";
+    public static final String ACTION_C2DM_RECEIVE = C2DM_INTENT + "RECEIVE";
+    public static final String ACTION_C2DM_REGISTER = C2DM_INTENT + "REGISTER";
+    public static final String ACTION_C2DM_REGISTRATION = C2DM_INTENT + "REGISTRATION";
+    public static final String ACTION_C2DM_UNREGISTER = C2DM_INTENT + "UNREGISTER";
+    public static final String ACTION_IID_TOKEN_REQUEST = Constants.VENDOR_GROUP_ID + ".iid.TOKEN_REQUEST";
+    public static final String ACTION_GCM_SEND = Constants.VENDOR_GROUP_ID + ".android.gcm.intent.SEND";
     public static final String ACTION_NOTIFICATION_OPEN = "com.google.android.gms.gcm.NOTIFICATION_OPEN";
     public static final String ACTION_NOTIFICATION_DISMISS = "com.google.android.gms.gcm.NOTIFICATION_DISMISS";
     public static final String ACTION_SCHEDULE = "com.google.android.gms.gcm.ACTION_SCHEDULE";

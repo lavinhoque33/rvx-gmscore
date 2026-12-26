@@ -11,10 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.*
 import android.util.Log
-import androidx.core.app.PendingIntentCompat
 import androidx.legacy.content.WakefulBroadcastReceiver
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import org.microg.gms.checkin.CheckinPreferences
@@ -32,8 +29,9 @@ private const val TAG = "GmsGcmRegister"
 
 private suspend fun ensureCheckinIsUpToDate(context: Context) {
     if (!CheckinPreferences.isEnabled(context)) throw RuntimeException("Checkin disabled")
-    val lastCheckin = LastCheckinInfo.read(context).lastCheckin
-    if (lastCheckin < System.currentTimeMillis() - CheckinService.MAX_VALID_CHECKIN_AGE) {
+    val info = LastCheckinInfo.read(context)
+    val usable = info.androidId != 0L && info.securityToken != 0L && info.lastCheckin > 0
+    if (!usable || info.lastCheckin < System.currentTimeMillis() - CheckinService.MAX_VALID_CHECKIN_AGE) {
         val resultData: Bundle = suspendCoroutine { continuation ->
             val intent = Intent(context, CheckinService::class.java)
             val continued = AtomicBoolean(false)
@@ -47,7 +45,7 @@ private suspend fun ensureCheckinIsUpToDate(context: Context) {
                 if (continued.compareAndSet(false, true)) continuation.resume(Bundle.EMPTY)
             }, 10000L)
         }
-        if (resultData.getLong(CheckinService.EXTRA_NEW_CHECKIN_TIME, 0L) + lastCheckin == 0L) {
+        if (!usable && resultData.getLong(CheckinService.EXTRA_NEW_CHECKIN_TIME) == 0L) {
             throw RuntimeException("No checkin available")
         }
     }
@@ -98,24 +96,18 @@ suspend fun completeRegisterRequest(context: Context, database: GcmDatabase, req
 
 private val Intent.requestId: String?
     get() {
-        val kidString = getStringExtra(GcmConstants.EXTRA_KID) ?: return null
-        if (kidString.startsWith("|")) {
-            val kid = kidString.split("\\|".toRegex()).toTypedArray()
-            if (kid.size >= 3 && "ID" == kid[1]) {
-                return kid[2]
-            }
-        }
-        return null
+        val kid = getStringExtra(EXTRA_KID) ?: return null
+        if (!kid.startsWith("|ID|")) return null
+        return kid.substring(4).substringBefore('|').ifEmpty { null }
     }
 
-private val Intent.app: PendingIntent?
-    get() = getParcelableExtra(EXTRA_APP)
-
 private val Intent.appPackageName: String?
-    get() = PackageUtils.packageFromPendingIntent(app)
+    get() = PackageUtils.packageFromPendingIntent(getParcelableExtra<PendingIntent>(EXTRA_APP))
 
 class PushRegisterService : LifecycleService() {
     private lateinit var database: GcmDatabase
+    private var pendingStarts = 0
+
     override fun onCreate() {
         super.onCreate()
         database = GcmDatabase(this)
@@ -127,75 +119,61 @@ class PushRegisterService : LifecycleService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent != null) {
-            WakefulBroadcastReceiver.completeWakefulIntent(intent)
-            Log.d(TAG, "onStartCommand")
-            lifecycleScope.launchWhenStarted {
+        val result = super.onStartCommand(intent, flags, startId)
+        if (intent == null) return result
+        ForegroundServiceContext.completeForegroundService(this, intent, TAG)
+        pendingStarts++
+        lifecycleScope.launchWhenStarted {
+            try {
                 handleIntent(intent)
+            } finally {
+                WakefulBroadcastReceiver.completeWakefulIntent(intent)
+                if (--pendingStarts == 0) stopSelf()
             }
         }
-        return super.onStartCommand(intent, flags, startId)
+        return result
+    }
+
+    private suspend fun request(
+        packageName: String,
+        extras: Bundle,
+        delete: Boolean,
+        requestId: String? = null
+    ): Bundle {
+        return try {
+            if (!delete) ensureAppRegistrationAllowed(this, database, packageName)
+            ensureCheckinIsUpToDate(this)
+            val request = RegisterRequest()
+                .build(this)
+                .sender(extras.getString(EXTRA_SENDER))
+                .checkin(LastCheckinInfo.read(this))
+                .app(packageName)
+                .delete(delete)
+                .extraParams(extras)
+            val result = completeRegisterRequest(this, database, request, requestId)
+            if (result.containsKey(EXTRA_REGISTRATION_ID)) {
+                Log.d(TAG, "Registration completed")
+                TriggerReceiver.ensureConnected(this)
+            }
+            result
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to handle registration")
+            Bundle().apply {
+                putString(EXTRA_ERROR, PushRegisterManager.attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId))
+            }
+        }
     }
 
     private suspend fun handleIntent(intent: Intent) {
-        try {
-            ensureCheckinIsUpToDate(this)
-            if (ACTION_C2DM_UNREGISTER == intent.action || ACTION_C2DM_REGISTER == intent.action && "1" == intent.getStringExtra(EXTRA_DELETE)) {
-                unregister(intent)
-            } else if (ACTION_C2DM_REGISTER == intent.action) {
-                register(intent)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to handle registration intent")
-            replyNotAvailable(intent)
+        val packageName = intent.appPackageName ?: return
+        val delete = when (intent.action) {
+            ACTION_C2DM_REGISTER -> intent.getStringExtra(EXTRA_DELETE) == "1"
+            ACTION_C2DM_UNREGISTER -> true
+            else -> return
         }
-    }
-
-    private fun replyNotAvailable(intent: Intent) {
-        val outIntent = Intent(ACTION_C2DM_REGISTRATION)
-        outIntent.putExtra(EXTRA_ERROR, PushRegisterManager.attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, intent.requestId))
-        sendReply(intent, intent.appPackageName, outIntent)
-    }
-
-    private suspend fun register(intent: Intent) {
-        val packageName = intent.appPackageName ?: throw RuntimeException("No package provided")
-        ensureAppRegistrationAllowed(this, database, packageName)
-        Log.d(TAG, "register: request")
-        val bundle = completeRegisterRequest(this, database,
-                RegisterRequest()
-                        .build(this)
-                        .sender(intent.getStringExtra(EXTRA_SENDER))
-                        .checkin(LastCheckinInfo.read(this))
-                        .app(packageName)
-                        .extraParams(intent.extras))
-
-        val outIntent = Intent(ACTION_C2DM_REGISTRATION)
-        outIntent.putExtras(bundle)
-        Log.d(TAG, "register: response")
-        sendReply(intent, packageName, outIntent)
-    }
-
-    private suspend fun unregister(intent: Intent) {
-        val packageName = intent.appPackageName ?: throw RuntimeException("No package provided")
-        Log.d(TAG, "unregister: request")
-        val bundle = completeRegisterRequest(this, database, RegisterRequest()
-                .delete(true)
-                .build(this)
-                .sender(intent.getStringExtra(EXTRA_SENDER))
-                .checkin(LastCheckinInfo.read(this))
-                .app(packageName)
-                .extraParams(intent.extras)
-        )
-        val outIntent = Intent(ACTION_C2DM_REGISTRATION)
-        outIntent.putExtras(bundle)
-        Log.d(TAG, "unregister: response")
-        sendReply(intent, packageName, outIntent)
-    }
-
-    private fun sendReply(intent: Intent, packageName: String?, outIntent: Intent) {
-        if (sendReplyToMessenger(intent, outIntent)) return
-        outIntent.setPackage(packageName)
-        sendOrderedBroadcast(outIntent, null)
+        val result = request(packageName, intent.extras ?: return, delete, intent.requestId)
+        val reply = Intent(ACTION_C2DM_REGISTRATION).setPackage(packageName).putExtras(result)
+        if (!sendReplyToMessenger(intent, reply)) sendOrderedBroadcast(reply, null)
     }
 
     private fun sendReplyToMessenger(intent: Intent, outIntent: Intent): Boolean {
@@ -214,165 +192,72 @@ class PushRegisterService : LifecycleService() {
     override fun onBind(intent: Intent): IBinder? {
         Log.d(TAG, "onBind")
         super.onBind(intent)
-        if (ACTION_C2DM_REGISTER == intent.action) {
-            val messenger = Messenger(PushRegisterHandler(this, database, lifecycle))
-            return messenger.binder
-        }
-        return null
-    }
-}
-
-internal class PushRegisterHandler(private val context: Context, private val database: GcmDatabase, override val lifecycle: Lifecycle) : Handler(), LifecycleOwner {
-
-    private var callingUid = 0
-    override fun sendMessageAtTime(msg: Message, uptimeMillis: Long): Boolean {
-        callingUid = Binder.getCallingUid()
-        return super.sendMessageAtTime(msg, uptimeMillis)
+        if (intent.action != ACTION_C2DM_REGISTER) return null
+        return Messenger(PushRegisterHandler()).binder
     }
 
-    private fun sendReplyViaMessage(what: Int, id: Int, replyTo: Messenger, messageData: Bundle) {
-        val response = Message.obtain()
-        response.what = what
-        response.arg1 = id
-        response.data = messageData
-        try {
-            replyTo.send(response)
-        } catch (e: RemoteException) {
-            Log.w(TAG, "Failed to send message reply")
-        }
-    }
-
-    private fun sendReplyViaIntent(outIntent: Intent, replyTo: Messenger) {
-        val message = Message.obtain()
-        message.obj = outIntent
-        try {
-            replyTo.send(message)
-        } catch (e: RemoteException) {
-            Log.w(TAG, "Failed to send intent reply")
-        }
-    }
-
-    private fun sendReply(what: Int, id: Int, replyTo: Messenger, data: Bundle, oneWay: Boolean) {
-        if (what == 0) {
-            val outIntent = Intent(ACTION_C2DM_REGISTRATION)
-            outIntent.putExtras(data)
-            sendReplyViaIntent(outIntent, replyTo)
-            return
-        }
-        val messageData = Bundle()
-        messageData.putBundle("data", data)
-        sendReplyViaMessage(what, id, replyTo, messageData)
-    }
-
-    private fun replyError(what: Int, id: Int, replyTo: Messenger, errorMessage: String, oneWay: Boolean) {
-        val bundle = Bundle()
-        bundle.putString(EXTRA_ERROR, errorMessage)
-        sendReply(what, id, replyTo, bundle, oneWay)
-    }
-
-    private fun replyNotAvailable(what: Int, id: Int, replyTo: Messenger) {
-        replyError(what, id, replyTo, ERROR_SERVICE_NOT_AVAILABLE, false)
-    }
-
-    private val selfAuthIntent: PendingIntent
-        private get() {
-            val intent = Intent()
-            intent.setPackage("com.google.example.invalidpackage")
-            return PendingIntentCompat.getBroadcast(context, 0, intent, 0, false)!!
+    private inner class PushRegisterHandler : Handler(Looper.getMainLooper()) {
+        override fun sendMessageAtTime(msg: Message, uptimeMillis: Long): Boolean {
+            // Messenger calls this on the Binder thread. Keep the UID on this request, including on API 19.
+            msg.arg2 = Binder.getCallingUid()
+            return super.sendMessageAtTime(msg, uptimeMillis)
         }
 
-    override fun handleMessage(msg: Message) {
-        var msg = msg
-        val obj = msg.obj
-        if (msg.what == 0) {
-            if (obj is Intent) {
-                val nuMsg = Message.obtain()
-                nuMsg.what = msg.what
-                nuMsg.arg1 = 0
-                nuMsg.replyTo = null
-                val packageName = obj.appPackageName
-                val data = Bundle()
-                data.putBoolean("oneWay", false)
-                data.putString("pkg", packageName)
-                data.putBundle("data", msg.data)
-                nuMsg.data = data
-                msg = nuMsg
-            } else {
+        override fun handleMessage(msg: Message) {
+            val legacy = if (msg.what == 0) msg.obj as? Intent ?: return else null
+            val packageName = if (legacy != null) legacy.appPackageName else msg.data.getString("pkg")
+            if (packageName == null) return
+            val service = this@PushRegisterService
+            try {
+                if (PackageUtils.getAndCheckPackage(service, packageName, msg.arg2) == null) return
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Registration caller verification failed")
                 return
             }
-        }
-        val what = msg.what
-        val id = msg.arg1
-        val replyTo = msg.replyTo
-        if (replyTo == null) {
-            Log.w(TAG, "replyTo is null")
-            return
-        }
-        val data = msg.data
-        val packageName = data.getString("pkg") ?: return
-        val subdata = data.getBundle("data")
-        try {
-            PackageUtils.checkPackageUid(context, packageName, callingUid)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "handleMessage: caller verification failed")
-            return
-        }
-        Log.d(TAG, "handleMessage: caller verified")
-        val oneWay = data.getBoolean("oneWay", false)
-        when (what) {
-            0, 1 -> {
-                lifecycleScope.launchWhenStarted {
-                    try {
-                        val sender = subdata?.getString("sender")
-                        val delete = subdata?.get("delete") != null
-                        ensureCheckinIsUpToDate(context)
-                        if (!delete) ensureAppRegistrationAllowed(context, database, packageName)
-                        val bundle = completeRegisterRequest(context, database,
-                                RegisterRequest()
-                                        .build(context)
-                                        .sender(sender)
-                                        .checkin(LastCheckinInfo.read(context))
-                                        .app(packageName)
-                                        .delete(delete)
-                                        .extraParams(subdata))
-                        sendReply(what, id, replyTo, bundle, oneWay)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Failed to handle registration message")
-                        replyNotAvailable(what, id, replyTo)
-                    }
+            if (legacy != null) {
+                lifecycleScope.launchWhenStarted { handleIntent(legacy) }
+                return
+            }
+
+            val replyTo = msg.replyTo ?: return
+            val id = msg.arg1
+            val what = msg.what
+            fun reply(payload: Bundle) {
+                val response = Message.obtain()
+                response.what = what
+                response.arg1 = id
+                response.data = payload
+                try {
+                    replyTo.send(response)
+                } catch (e: RemoteException) {
+                    Log.w(TAG, "Failed to send registration reply")
                 }
             }
-            2 -> {
-                Log.d(TAG, "handleMessage: ack")
-                val i = Intent(context, McsService::class.java)
-                i.action = McsConstants.ACTION_ACK
-                i.putExtra(EXTRA_APP, selfAuthIntent)
-                ForegroundServiceContext(context).startService(i)
+            when (what) {
+                1 -> {
+                    val data = msg.data.getBundle("data") ?: return
+                    lifecycleScope.launchWhenStarted {
+                        val result = request(packageName, data, data.containsKey(EXTRA_DELETE))
+                        reply(Bundle().apply { putBundle("data", result) })
+                    }
+                }
+                2 -> {
+                    val ack = Intent(service, McsService::class.java).setAction(McsConstants.ACTION_ACK)
+                    ForegroundServiceContext(service).startService(ack)
+                    reply(Bundle().apply { putBoolean("ack", true) })
+                }
+                else -> reply(Bundle().apply { putBoolean("unsupported", true) })
             }
-            else -> {
-                val bundle = Bundle()
-                bundle.putBoolean("unsupported", true)
-                sendReplyViaMessage(what, id, replyTo, bundle)
-                return
-            }
-        }
-        if (oneWay) {
-            val bundle = Bundle()
-            bundle.putBoolean("ack", true)
-            sendReplyViaMessage(what, id, replyTo, bundle)
         }
     }
 }
 
 class PushRegisterReceiver : WakefulBroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val intent2 = Intent(context, PushRegisterService::class.java)
-        if (intent.extras!!.get("delete") != null) {
-            intent2.action = ACTION_C2DM_UNREGISTER
-        } else {
-            intent2.action = ACTION_C2DM_REGISTER
-        }
-        intent2.putExtras(intent.extras!!)
-        startWakefulService(context, intent2)
+        if (intent.action != ACTION_IID_TOKEN_REQUEST || intent.appPackageName == null) return
+        val request = Intent(context, PushRegisterService::class.java)
+        request.action = if (intent.hasExtra(EXTRA_DELETE)) ACTION_C2DM_UNREGISTER else ACTION_C2DM_REGISTER
+        request.putExtras(intent)
+        startWakefulService(ForegroundServiceContext(context), request)
     }
 }

@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.gcm;
@@ -19,17 +21,15 @@ package org.microg.gms.gcm;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
-import android.util.Log;
 
 import com.google.android.gms.iid.InstanceID;
+
+import org.microg.gms.iid.InstanceIdRpc;
 
 import java.io.IOException;
 import java.util.concurrent.BlockingQueue;
@@ -37,10 +37,8 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static com.google.android.gms.gcm.GoogleCloudMessaging.ERROR_SERVICE_NOT_AVAILABLE;
-import static org.microg.gms.common.Constants.GMS_PACKAGE_NAME;
-import static org.microg.gms.common.Constants.GSF_PACKAGE_NAME;
+import static org.microg.gms.common.Constants.USER_MICROG_PACKAGE_NAME;
 import static org.microg.gms.gcm.GcmConstants.ACTION_C2DM_REGISTER;
 import static org.microg.gms.gcm.GcmConstants.ACTION_C2DM_REGISTRATION;
 import static org.microg.gms.gcm.GcmConstants.ACTION_GCM_SEND;
@@ -51,11 +49,9 @@ import static org.microg.gms.gcm.GcmConstants.EXTRA_MESSENGER;
 import static org.microg.gms.gcm.GcmConstants.EXTRA_REGISTRATION_ID;
 import static org.microg.gms.gcm.GcmConstants.EXTRA_UNREGISTERED;
 import static org.microg.gms.gcm.GcmConstants.PERMISSION_GTALK;
-import static org.microg.gms.gcm.GcmConstants.PERMISSION_RECEIVE;
 
 public class CloudMessagingRpc {
     private static final AtomicInteger messageIdCounter = new AtomicInteger(1);
-    private static String gcmPackageName;
 
     private final BlockingQueue<Intent> messengerResponseQueue = new LinkedBlockingQueue<Intent>();
     private final Messenger messenger = new Messenger(new Handler(Looper.getMainLooper()) {
@@ -83,26 +79,7 @@ public class CloudMessagingRpc {
     }
 
     public static String getGcmPackageName(Context context) {
-        if (gcmPackageName != null) {
-            return gcmPackageName;
-        }
-        PackageManager packageManager = context.getPackageManager();
-        for (ResolveInfo resolveInfo : packageManager.queryIntentServices(new Intent(ACTION_C2DM_REGISTER), 0)) {
-            if (packageManager.checkPermission(PERMISSION_RECEIVE, resolveInfo.serviceInfo.packageName) == PERMISSION_GRANTED) {
-                return gcmPackageName = resolveInfo.serviceInfo.packageName;
-            }
-        }
-        try {
-            ApplicationInfo appInfo = packageManager.getApplicationInfo(GMS_PACKAGE_NAME, 0);
-            return gcmPackageName = appInfo.packageName;
-        } catch (PackageManager.NameNotFoundException ignored) {
-        }
-        try {
-            ApplicationInfo appInfo = packageManager.getApplicationInfo(GSF_PACKAGE_NAME, 0);
-            return gcmPackageName = appInfo.packageName;
-        } catch (PackageManager.NameNotFoundException ex3) {
-            return null;
-        }
+        return InstanceIdRpc.getIidPackageName(context);
     }
 
     public void close() {
@@ -138,7 +115,7 @@ public class CloudMessagingRpc {
 
     private void sendRegisterMessage(Bundle extras) {
         Intent intent = new Intent(ACTION_C2DM_REGISTER);
-        intent.setPackage(getGcmPackageName(context));
+        intent.setPackage(USER_MICROG_PACKAGE_NAME);
         extras.putString(EXTRA_MESSAGE_ID, "google.rpc" + messageIdCounter.getAndIncrement());
         intent.putExtras(extras);
         intent.putExtra(EXTRA_MESSENGER, messenger);
@@ -148,7 +125,7 @@ public class CloudMessagingRpc {
 
     public void sendGcmMessage(Bundle extras) {
         Intent intent = new Intent(ACTION_GCM_SEND);
-        intent.setPackage(GMS_PACKAGE_NAME);
+        intent.setPackage(USER_MICROG_PACKAGE_NAME);
         intent.putExtras(extras);
         intent.putExtra(EXTRA_APP, getSelfAuthIntent());
         context.sendOrderedBroadcast(intent, PERMISSION_GTALK);

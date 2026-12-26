@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.checkin;
@@ -40,7 +42,8 @@ public class CheckinManager {
     @SuppressWarnings("MissingPermission")
     public static synchronized LastCheckinInfo checkin(Context context, boolean force) throws IOException {
         LastCheckinInfo info = LastCheckinInfo.read(context);
-        if (!force && info.getLastCheckin() > System.currentTimeMillis() - MIN_CHECKIN_INTERVAL)
+        if (!force && info.getAndroidId() != 0 && info.getSecurityToken() != 0
+                && info.getLastCheckin() > System.currentTimeMillis() - MIN_CHECKIN_INTERVAL)
             return null;
         if (!CheckinPreferences.isEnabled(context))
             return null;
@@ -77,9 +80,14 @@ public class CheckinManager {
         );
     }
 
-    private static LastCheckinInfo handleResponse(Context context, CheckinResponse response) {
+    private static LastCheckinInfo handleResponse(Context context, CheckinResponse response) throws IOException {
         LastCheckinInfo info = createLastCheckinInfo(response);
+        if (info.getAndroidId() == 0 || info.getSecurityToken() == 0 || info.getLastCheckin() <= 0) {
+            throw new IOException("Incomplete device check-in");
+        }
         info.write(context);
+        // Login also checks in directly, without going through CheckinService.
+        org.microg.gms.gcm.TriggerReceiver.ensureConnected(context);
 
         ContentResolver resolver = context.getContentResolver();
         for (CheckinResponse.GservicesSetting setting : response.setting) {
