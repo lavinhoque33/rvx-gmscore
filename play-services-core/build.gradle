@@ -185,6 +185,7 @@ android {
     sourceSets {
         main {
             java.srcDirs += 'src/main/kotlin'
+            assets.srcDir rootProject.file('LICENSES')
         }
     }
 
@@ -211,13 +212,13 @@ android {
         }
         "user" {
             dimension 'target'
-            versionNameSuffix "-rvx.1"
+            versionNameSuffix rvxVersionSuffix
             resValue "string", "rvx_companion_name", "RVX GmsCore"
             matchingFallbacks = ['default']
         }
         "lite" {
             dimension 'target'
-            versionNameSuffix "-rvx.1-lite"
+            versionNameSuffix "${rvxVersionSuffix}-lite"
             resValue "string", "rvx_companion_name", "RVX GmsCore Lite"
             resValue "bool", "rvx_opencv_features", "false"
             matchingFallbacks = ['default']

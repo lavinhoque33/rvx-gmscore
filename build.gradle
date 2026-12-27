@@ -77,12 +77,15 @@ def execResult(... args) {
     providers.exec { commandLine args }.standardOutput.asText.get()
 }
 
-def ignoreGit = providers.environmentVariable('GRADLE_MICROG_VERSION_WITHOUT_GIT').getOrElse('0') == '1'
+// The release version must be identical before tagging, after tagging and in a source archive.
+def rvxRelease = providers.gradleProperty('rvxRelease').isPresent()
+def ignoreGit = rvxRelease || providers.environmentVariable('GRADLE_MICROG_VERSION_WITHOUT_GIT').getOrElse('0') == '1'
 def gmsVersion = "25.24.32"
 def gmsVersionCode = Integer.parseInt(gmsVersion.replaceAll('\\.', ''))
 def vendingVersion = "52.2.25"
 def vendingVersionCode = Integer.parseInt(vendingVersion.replaceAll('\\.', ''))
-def gitVersionBase = !ignoreGit ? execResult('git', 'describe', '--tags', '--abbrev=0', '--match=v[0-9]*').trim().substring(1) : "v0.0.0.$gmsVersionCode"
+def gitVersionBase = ignoreGit ? "0.3.19.$gmsVersionCode" :
+        execResult('git', 'describe', '--tags', '--abbrev=0', '--match=v[0-9]*').trim().substring(1)
 def gitCommitCount = !ignoreGit ? Integer.parseInt(execResult('git', 'rev-list', '--count', "v$gitVersionBase..HEAD").trim()) : 0
 def gitCommitId = !ignoreGit ? execResult('git', 'show-ref', '--abbrev=7', '--head', 'HEAD').trim().split(' ')[0] : '0000000'
 def gitDirty = false
@@ -103,12 +106,14 @@ if (!ignoreGit) {
     }
   }
 }
-def forkRevision = gitVersionBase.contains('-r') ? Integer.parseInt(gitVersionBase.substring(gitVersionBase.lastIndexOf('-r') + 2)) : 0
-assert forkRevision < 10 : "Fork revision -r$forkRevision would overflow into the next version code"
+def forkRevision = 1
+assert forkRevision in 1..9 : "RVX revision $forkRevision would overflow into the next version code"
 def ourVersionBase = gitVersionBase.substring(0, gitVersionBase.lastIndexOf('.'))
 def ourVersionMinor = Integer.parseInt(ourVersionBase.substring(ourVersionBase.lastIndexOf('.') + 1))
-def ourGmsVersionCode = gmsVersionCode * 1000 + ourVersionMinor * 20 + forkRevision * 2 + (gitCommitCount > 0 || gitDirty ? 1 : 0)
-def ourGmsVersionName = "$ourVersionBase.$gmsVersionCode" + (forkRevision > 0 ? "-r$forkRevision" : "") + (gitCommitCount > 0 && !gitDirty ? "-$gitCommitCount" : "") + (gitDirty ? "-dirty" : "") + (gitCommitCount > 0 && !gitDirty ? " ($gitCommitId)" : "")
+def ourGmsVersionCode = gmsVersionCode * 1000 + ourVersionMinor * 20 + forkRevision * 2 +
+        (gitCommitCount > 0 || gitDirty ? 1 : 0)
+def ourGmsVersionName = "$ourVersionBase.$gmsVersionCode" +
+        (gitDirty ? "-dirty" : gitCommitCount > 0 ? "-$gitCommitCount ($gitCommitId)" : "")
 def ourVendingVersionCode = 80000000 + vendingVersionCode * 100 + ourVersionMinor * 2  + (gitCommitCount > 0 || gitDirty ? 1 : 0)
 def ourVendingVersionName = "$ourVersionBase.$vendingVersionCode" + (gitCommitCount > 0 && !gitDirty ? "-$gitCommitCount" : "") + (gitDirty ? "-dirty" : "") + (gitCommitCount > 0 && !gitDirty ? " ($gitCommitId)" : "")
 logger.lifecycle('Starting build for GMS version {} ({})...', ourGmsVersionName, ourGmsVersionCode)
@@ -121,6 +126,7 @@ allprojects {
     ext.vendingAppVersionName = ourVendingVersionName
     ext.vendingAppVersionCode = ourVendingVersionCode
     ext.appVersionCode = ourGmsVersionCode
+    ext.rvxVersionSuffix = "-rvx.$forkRevision"
     ext.isReleaseVersion = false
 }
 
