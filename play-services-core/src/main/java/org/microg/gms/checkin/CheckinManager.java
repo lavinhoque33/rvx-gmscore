@@ -57,7 +57,7 @@ public class CheckinManager {
                         .email(account.name).token(accountManager.getPassword(account))
                         .hasPermission(true).service("ac2dm")
                         .app("com.google.android.gsf", Constants.GMS_PACKAGE_SIGNATURE_SHA1)
-                        .getResponse().LSid;
+                        .getResponse(5000).LSid;
             } catch (Exception e) {
                 Log.i("CheckinManager", "Could not get an account token for check-in");
             }
@@ -85,6 +85,7 @@ public class CheckinManager {
         if (info.getAndroidId() == 0 || info.getSecurityToken() == 0 || info.getLastCheckin() <= 0) {
             throw new IOException("Incomplete device check-in");
         }
+        if (!CheckinPreferences.isEnabled(context)) return null;
         info.write(context);
         // Login also checks in directly, without going through CheckinService.
         org.microg.gms.gcm.TriggerReceiver.ensureConnected(context);

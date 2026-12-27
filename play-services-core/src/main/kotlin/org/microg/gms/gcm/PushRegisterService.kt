@@ -14,6 +14,9 @@ import android.util.Log
 import androidx.legacy.content.WakefulBroadcastReceiver
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.microg.gms.checkin.CheckinState
 import org.microg.gms.checkin.CheckinPreferences
 import org.microg.gms.checkin.CheckinService
 import org.microg.gms.checkin.LastCheckinInfo
@@ -21,34 +24,23 @@ import org.microg.gms.common.ForegroundServiceContext
 import org.microg.gms.common.PackageUtils
 import org.microg.gms.gcm.GcmConstants.*
 import org.microg.gms.ui.AskPushPermission
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
 private const val TAG = "GmsGcmRegister"
 
-private suspend fun ensureCheckinIsUpToDate(context: Context) {
-    if (!CheckinPreferences.isEnabled(context)) throw RuntimeException("Checkin disabled")
-    val info = LastCheckinInfo.read(context)
-    val usable = info.androidId != 0L && info.securityToken != 0L && info.lastCheckin > 0
-    if (!usable || info.lastCheckin < System.currentTimeMillis() - CheckinService.MAX_VALID_CHECKIN_AGE) {
-        val resultData: Bundle = suspendCoroutine { continuation ->
-            val intent = Intent(context, CheckinService::class.java)
-            val continued = AtomicBoolean(false)
-            intent.putExtra(CheckinService.EXTRA_RESULT_RECEIVER, object : ResultReceiver(null) {
-                override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
-                    if (continued.compareAndSet(false, true)) continuation.resume(resultData ?: Bundle.EMPTY)
-                }
-            })
-            ForegroundServiceContext(context).startService(intent)
-            Handler().postDelayed({
-                if (continued.compareAndSet(false, true)) continuation.resume(Bundle.EMPTY)
-            }, 10000L)
-        }
-        if (!usable && resultData.getLong(CheckinService.EXTRA_NEW_CHECKIN_TIME) == 0L) {
-            throw RuntimeException("No checkin available")
-        }
-    }
+private val checkin = CheckinState(10_000L)
+
+private suspend fun ensureCheckinIsUpToDate(context: Context) = checkin.ensure(
+    freshSince = System.currentTimeMillis() - CheckinService.MAX_VALID_CHECKIN_AGE,
+    read = { LastCheckinInfo.read(context) },
+    enabled = { CheckinPreferences.isEnabled(context) }
+) { done ->
+    val intent = Intent(context, CheckinService::class.java)
+    intent.putExtra(CheckinService.EXTRA_RESULT_RECEIVER, object : ResultReceiver(null) {
+        override fun onReceiveResult(resultCode: Int, resultData: Bundle?) = done()
+    })
+    if (ForegroundServiceContext(context).startService(intent) == null) done()
 }
 
 suspend fun ensureAppRegistrationAllowed(context: Context, database: GcmDatabase, packageName: String) {
@@ -76,22 +68,13 @@ suspend fun ensureAppRegistrationAllowed(context: Context, database: GcmDatabase
     }
 }
 
-suspend fun completeRegisterRequest(context: Context, database: GcmDatabase, request: RegisterRequest, requestId: String? = null): Bundle = suspendCoroutine { continuation ->
-    PushRegisterManager.completeRegisterRequest(context, database, requestId, request) {
-        val errorMsg = it.getString(EXTRA_ERROR)
-        if (errorMsg != null) Log.w(TAG, "completeRegisterRequest: request returned an error")
-        if (errorMsg == PushRegisterManager.attachRequestId(ERROR_INVALID_FID, requestId) && !request.delete) {
-            Log.d(TAG, "completeRegisterRequest register error, You need to call delete first before you can re-register")
-            request.delete = true
-            request.response
-            request.delete = false
-            PushRegisterManager.completeRegisterRequest(context, database, requestId, request) { result ->
-                continuation.resume(result)
-            }
-        } else {
-            continuation.resume(it)
-        }
-    }
+suspend fun completeRegisterRequest(
+    context: Context,
+    database: GcmDatabase,
+    request: RegisterRequest,
+    requestId: String? = null
+): Bundle = withContext(Dispatchers.IO) {
+    PushRegisterManager.completeRegisterRequest(context, database, requestId, request)
 }
 
 private val Intent.requestId: String?
@@ -142,11 +125,11 @@ class PushRegisterService : LifecycleService() {
     ): Bundle {
         return try {
             if (!delete) ensureAppRegistrationAllowed(this, database, packageName)
-            ensureCheckinIsUpToDate(this)
+            val identity = ensureCheckinIsUpToDate(this)
             val request = RegisterRequest()
                 .build(this)
                 .sender(extras.getString(EXTRA_SENDER))
-                .checkin(LastCheckinInfo.read(this))
+                .checkin(identity)
                 .app(packageName)
                 .delete(delete)
                 .extraParams(extras)

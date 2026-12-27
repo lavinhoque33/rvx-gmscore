@@ -23,7 +23,7 @@ import androidx.core.app.PendingIntentCompat
 import com.google.android.gms.R
 import org.microg.gms.auth.login.LoginActivity
 
-private const val CHANNEL_ID = "AccountNotification"
+const val CHANNEL_ID = "AccountNotification"
 
 @RequiresApi(21)
 fun Context.sendAccountReAuthNotification(account: Account) {

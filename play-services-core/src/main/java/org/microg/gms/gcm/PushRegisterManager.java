@@ -22,9 +22,9 @@ import android.content.Context;
 import android.os.Bundle;
 import android.util.Log;
 
+import org.microg.gms.checkin.CheckinPreferences;
+import org.microg.gms.checkin.CheckinState;
 import org.microg.gms.checkin.LastCheckinInfo;
-import org.microg.gms.common.HttpFormClient;
-import org.microg.gms.common.NotOkayException;
 import org.microg.gms.utils.ExtendedPackageInfo;
 
 import java.io.IOException;
@@ -62,15 +62,30 @@ public class PushRegisterManager {
         return response;
     }
 
-    public interface BundleCallback {
-        void onResult(Bundle bundle);
+    public static Bundle completeRegisterRequest(Context context, GcmDatabase database,
+                                                 String requestId, RegisterRequest request) {
+        try {
+            prepare(context, request);
+            if (request.delete && database.getRegistration(request.app, request.appSignature) == null) {
+                Bundle result = new Bundle();
+                result.putString(EXTRA_UNREGISTERED, attachRequestId(request.app, requestId));
+                return result;
+            }
+
+            RegisterResponse response = request.delete
+                    ? request.getResponse()
+                    : RegisterResponse.register(request.app, request.sender,
+                            cleanup -> sendRegistration(context, database, request, cleanup));
+            return handleResponse(database, request, response, requestId);
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "Registration request failed");
+            Bundle result = new Bundle();
+            result.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
+            return result;
+        }
     }
 
-    public static void completeRegisterRequest(Context context, GcmDatabase database, RegisterRequest request, BundleCallback callback) {
-        completeRegisterRequest(context, database, null, request, callback);
-    }
-
-    public static void completeRegisterRequest(Context context, GcmDatabase database, String requestId, RegisterRequest request, BundleCallback callback) {
+    private static void prepare(Context context, RegisterRequest request) {
         if (request.app != null) {
             ExtendedPackageInfo packageInfo = new ExtendedPackageInfo(context, request.app);
             if (request.appVersion <= 0)
@@ -84,94 +99,47 @@ public class PushRegisterManager {
                     request.extraParam(GcmConstants.EXTRA_APP_VERSION_NAME, packageInfo.getVersionName());
             }
         }
+    }
 
+    private static RegisterResponse sendRegistration(Context context, GcmDatabase database,
+                                                     RegisterRequest request, boolean cleanup) throws IOException {
         GcmDatabase.App app = database.getApp(request.app);
         GcmPrefs prefs = GcmPrefs.get(context);
-        if (!request.delete) {
-            if (!prefs.isEnabled() ||
-                    (app != null && !app.allowRegister) ||
-                    LastCheckinInfo.read(context).getLastCheckin() <= 0 ||
-                    (app == null && prefs.getConfirmNewApps())) {
-                Bundle bundle = new Bundle();
-                bundle.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
-                callback.onResult(bundle);
-                return;
-            }
-        } else {
-            if (database.getRegistration(request.app, request.appSignature) == null) {
-                Bundle bundle = new Bundle();
-                bundle.putString(EXTRA_UNREGISTERED, attachRequestId(request.app, requestId));
-                callback.onResult(bundle);
-                return;
-            }
+        LastCheckinInfo current = LastCheckinInfo.read(context);
+        if (!prefs.isEnabled() || (app != null && !app.allowRegister) ||
+                (app == null && prefs.getConfirmNewApps()) || !CheckinPreferences.isEnabled(context) ||
+                !CheckinState.isUsable(current) || request.androidId != current.getAndroidId() ||
+                request.securityToken != current.getSecurityToken()) {
+            throw new IOException("Registration unavailable");
         }
 
-        request.getResponseAsync(new HttpFormClient.Callback<RegisterResponse>() {
-            @Override
-            public void onResponse(RegisterResponse response) {
-                callback.onResult(handleResponse(database, request, response, requestId));
-            }
-
-            @Override
-            public void onException(Exception e) {
-                Log.w(TAG, "Registration request failed");
-                callback.onResult(handleResponse(database, request, e, requestId));
-            }
-        });
-    }
-
-
-
-    private static Bundle handleResponse(GcmDatabase database, RegisterRequest request, RegisterResponse response, String requestId) {
-        return handleResponse(database, request, response, null, requestId);
-    }
-
-    private static Bundle handleResponse(GcmDatabase database, RegisterRequest request, Exception e, String requestId) {
-        return handleResponse(database, request, null, e, requestId);
-    }
-
-    private static Bundle handleResponse(GcmDatabase database, RegisterRequest request, RegisterResponse response, Exception e, String requestId) {
-        Bundle resultBundle = new Bundle();
-        if (response == null && e == null) {
-            resultBundle.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
-        } else if (e != null) {
-            String error = e instanceof NotOkayException
-                    ? ((NotOkayException) e).getResponseBody()
-                    : e.getMessage();
-
-            if (error != null && error.startsWith("Error=")) {
-                String errorMessage = error.substring(6);
-                database.noteAppRegistrationError(request.app, errorMessage);
-                resultBundle.putString(EXTRA_ERROR, attachRequestId(errorMessage, requestId));
-            } else {
-                resultBundle.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
-            }
-        } else {
-            if (!request.delete) {
-                if (response.token == null) {
-                    database.noteAppRegistrationError(request.app, response.responseText);
-                    resultBundle.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
-                } else {
-                    database.noteAppRegistered(request.app, request.appSignature, response.token);
-                    resultBundle.putString(EXTRA_REGISTRATION_ID, attachRequestId(response.token, requestId));
-                }
-            } else {
-                if (!request.app.equals(response.deleted) && !request.app.equals(response.token)
-                        && (request.sender == null || !request.sender.equals(response.token))
-                        && !"".equals(response.token)) {
-                    database.noteAppRegistrationError(request.app, response.responseText);
-                    resultBundle.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
-                } else {
-                    database.noteAppUnregistered(request.app, request.appSignature);
-                    resultBundle.putString(EXTRA_UNREGISTERED, attachRequestId(request.app, requestId));
-                }
-            }
-
-            if (response.retryAfter != null && !response.retryAfter.contains(":")) {
-                resultBundle.putLong(EXTRA_RETRY_AFTER, Long.parseLong(response.retryAfter));
-            }
+        if (!cleanup) return request.getResponse();
+        // An invalid FID may have no local registration. Delete only on the server.
+        try {
+            return request.delete(true).getResponse();
+        } finally {
+            request.delete(false);
         }
-        return resultBundle;
+    }
+
+    private static Bundle handleResponse(GcmDatabase database, RegisterRequest request,
+                                         RegisterResponse response, String requestId) {
+        Bundle result = new Bundle();
+        long retrySeconds = response.retrySeconds(System.currentTimeMillis());
+        if (retrySeconds >= 0) result.putLong(EXTRA_RETRY_AFTER, retrySeconds);
+
+        if (request.delete && response.confirmsDeletion(request.app, request.sender)) {
+            database.noteAppUnregistered(request.app, request.appSignature);
+            result.putString(EXTRA_UNREGISTERED, attachRequestId(request.app, requestId));
+        } else if (!request.delete && response.error == null && response.token != null && !response.token.isEmpty()) {
+            database.noteAppRegistered(request.app, request.appSignature, response.token);
+            result.putString(EXTRA_REGISTRATION_ID, attachRequestId(response.token, requestId));
+        } else {
+            String error = response.error == null ? ERROR_SERVICE_NOT_AVAILABLE : response.error;
+            database.noteAppRegistrationError(request.app, error);
+            result.putString(EXTRA_ERROR, attachRequestId(error, requestId));
+        }
+        return result;
     }
 
     public static String attachRequestId(String msg, String requestId) {

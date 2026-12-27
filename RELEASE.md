@@ -1,14 +1,26 @@
 <!-- Modified by lavin33, 2026-12-04 -->
-# RVX GmsCore 0.3.19.252432-rvx.1
+# RVX GmsCore 0.3.19.252432-rvx.2 (unreleased)
 
-First RVX companion release, based on microG 0.3.19.252432. Android package `app.rvx.android.gms`, version
-code `252432382`. Install **one** APK. No YouTube or YouTube Music APK is included.
+Optional companion based on microG 0.3.19.252432. Android package `app.rvx.android.gms`, version code
+`252432384`. Install **one** APK. No YouTube or YouTube Music APK is included.
+
+## Changes since r1
+
+- Apps patched for RVX can find the companion's account, configuration and Cast controller services.
+- Expired credentials and permission requests are distinguished from connectivity errors. Cached account
+  responses preserve known grants. Disconnecting locally no longer counts as successful remote revocation.
+- Apps registering for notifications can use an already completed device registration. Registration failures
+  no longer leave apps waiting indefinitely for a reply.
+- Reconnecting keeps separate records of received messages. The app message counter no longer counts messages
+  with no eligible receiver as delivered. A dispatch attempt is not proof that Android showed a notification.
+
+These changes do not authorize playback of media refused by the service.
+
+## Choose an edition
 
 - **Lite** keeps account sign-in, messaging and QR/barcode scanning without the face and document scan models.
 - **Full** adds face detection and document scanning. Switch editions by installing over the existing app.
 - Choose **arm** for most Android phones, **intel** for x86 devices, or **universal** for all four ABIs.
-- Cloud Messaging uses the RVX registration and delivery actions. Reopening the companion after a force-stop
-  restores scheduled device registration and reconnects messaging when enabled.
 
 ## Before installing
 

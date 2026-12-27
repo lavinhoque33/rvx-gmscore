@@ -45,7 +45,7 @@ import org.microg.gms.people.PeopleManager;
 @ForegroundServiceInfo(value = "Google device registration", resName = "service_name_checkin", resPackage = "com.google.android.gms")
 public class CheckinService extends IntentService {
     private static final String TAG = "GmsCheckinSvc";
-    public static final long MAX_VALID_CHECKIN_AGE = 24 * 60 * 60 * 1000; // 12 hours
+    public static final long MAX_VALID_CHECKIN_AGE = 24 * 60 * 60 * 1000; // 24 hours
     public static final long REGULAR_CHECKIN_INTERVAL = 12 * 60 * 60 * 1000; // 12 hours
     public static final long BACKUP_CHECKIN_DELAY = 3 * 60 * 60 * 1000; // 3 hours
     public static final String BIND_ACTION = "com.google.android.gms.checkin.BIND_TO_SERVICE";
@@ -77,40 +77,48 @@ public class CheckinService extends IntentService {
     @SuppressWarnings("MissingPermission")
     @Override
     protected void onHandleIntent(Intent intent) {
+        if (intent == null) return;
         try {
-            ForegroundServiceContext.completeForegroundService(this, intent, TAG);
-            if (CheckinPreferences.isEnabled(this)) {
-                LastCheckinInfo info = CheckinManager.checkin(this, intent.getBooleanExtra(EXTRA_FORCE_CHECKIN, false));
-                if (info != null) {
-                    Log.d(TAG, "Check-in completed");
-                    if (intent.hasExtra(EXTRA_RESULT_RECEIVER)) {
-                        ResultReceiver receiver = intent.getParcelableExtra(EXTRA_RESULT_RECEIVER);
-                        if (receiver != null) {
-                            Bundle bundle = new Bundle();
-                            bundle.putLong(EXTRA_NEW_CHECKIN_TIME, info.getLastCheckin());
-                            receiver.send(Activity.RESULT_OK, bundle);
-                        }
+            ResultReceiver receiver = intent.getParcelableExtra(EXTRA_RESULT_RECEIVER);
+            boolean refreshed = false;
+            long successTime = 0;
+            try {
+                ForegroundServiceContext.completeForegroundService(this, intent, TAG);
+                if (CheckinPreferences.isEnabled(this)) {
+                    boolean force = intent.getBooleanExtra(EXTRA_FORCE_CHECKIN, false);
+                    refreshed = CheckinManager.checkin(this, force) != null;
+                    LastCheckinInfo current = LastCheckinInfo.read(this);
+                    if (CheckinPreferences.isEnabled(this) && CheckinState.isUsable(current)) {
+                        successTime = current.getLastCheckin();
                     }
-                    String accountType = AuthConstants.DEFAULT_ACCOUNT_TYPE;
-                    for (Account account : AccountManager.get(this).getAccountsByType(accountType)) {
-                        PeopleManager.loadUserInfo(this, account);
-                    }
+                }
+            } finally {
+                if (receiver != null) {
+                    Bundle result = new Bundle();
+                    result.putLong(EXTRA_NEW_CHECKIN_TIME, successTime);
+                    receiver.send(successTime > 0 ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+                }
+            }
+
+            if (refreshed && successTime > 0) {
+                String accountType = AuthConstants.DEFAULT_ACCOUNT_TYPE;
+                for (Account account : AccountManager.get(this).getAccountsByType(accountType)) {
+                    PeopleManager.loadUserInfo(this, account);
                 }
             }
         } catch (Exception e) {
             Log.w(TAG, "Check-in failed");
         } finally {
-            if (intent != null) {
-                WakefulBroadcastReceiver.completeWakefulIntent(intent);
-            }
+            WakefulBroadcastReceiver.completeWakefulIntent(intent);
             schedule(this);
-            stopSelf();
+            // IntentService stops by start ID after the last queued request.
         }
     }
 
     @Override
     public IBinder onBind(Intent intent) {
-        if (BIND_ACTION.equals(intent.getAction())) {
+        String action = intent.getAction();
+        if (BIND_ACTION.equals(action) || (getPackageName() + ".checkin.BIND_TO_SERVICE").equals(action)) {
             return iface.asBinder();
         } else {
             return super.onBind(intent);

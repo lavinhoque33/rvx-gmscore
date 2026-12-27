@@ -36,7 +36,23 @@ public class HttpFormClient {
     private static final String TAG = "GmsHttpFormClient";
 
     public static <T> T request(String url, Request request, Class<T> tClass) throws IOException {
+        return request(url, request, tClass, 0);
+    }
+
+    public static <T> T request(String url, Request request, Class<T> tClass, int timeoutMillis) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        if (timeoutMillis == 0) return send(connection, request, tClass);
+
+        connection.setConnectTimeout(timeoutMillis);
+        connection.setReadTimeout(timeoutMillis);
+        try {
+            return send(connection, request, tClass);
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static <T> T send(HttpURLConnection connection, Request request, Class<T> tClass) throws IOException {
         connection.setRequestMethod("POST");
         connection.setDoInput(true);
         connection.setDoOutput(true);
@@ -93,11 +109,14 @@ public class HttpFormClient {
             } catch (IOException e) {
                 // Ignore
             }
+            if (request.parseErrorResponse()) {
+                return parseResponse(tClass, connection, error, true);
+            }
             throw new NotOkayException(error);
         }
 
         String result = new String(Utils.readStreamToEnd(connection.getInputStream()));
-        return parseResponse(tClass, connection, result);
+        return parseResponse(tClass, connection, result, request.parseErrorResponse());
     }
 
     private static String valueFromBoolVal(String value, Boolean boolVal, boolean truePresent, boolean falsePresent) {
@@ -124,7 +143,8 @@ public class HttpFormClient {
         }
     }
 
-    private static <T> T parseResponse(Class<T> tClass, HttpURLConnection connection, String result) throws IOException {
+    private static <T> T parseResponse(Class<T> tClass, HttpURLConnection connection, String result,
+                                       boolean allowMissingFields) throws IOException {
         Map<String, List<String>> headerFields = connection.getHeaderFields();
         T response;
         try {
@@ -135,6 +155,7 @@ public class HttpFormClient {
         String[] entries = result.split("\n");
         for (String s : entries) {
             String[] keyValuePair = s.split("=", 2);
+            if (allowMissingFields && keyValuePair.length != 2) continue;
             String key = keyValuePair[0].trim();
             String value = keyValuePair[1].trim();
             try {
@@ -159,9 +180,17 @@ public class HttpFormClient {
         }
         for (Field field : tClass.getDeclaredFields()) {
             if (field.isAnnotationPresent(ResponseHeader.class)) {
-                List<String> strings = headerFields.get(field.getAnnotation(ResponseHeader.class).value());
-                if (strings == null || strings.size() != 1) continue;
-                String value = strings.get(0);
+                String name = field.getAnnotation(ResponseHeader.class).value();
+                List<String> strings = headerFields.get(name);
+                String value;
+                if (strings == null && allowMissingFields) {
+                    // HTTP/2 can lowercase Retry-After in the map. Header lookup is case-insensitive.
+                    value = connection.getHeaderField(name);
+                    if (value == null) continue;
+                } else {
+                    if (strings == null || strings.size() != 1) continue;
+                    value = strings.get(0);
+                }
                 try {
                     field.setAccessible(true);
                     if (field.getType().equals(String.class)) {
@@ -209,6 +238,10 @@ public class HttpFormClient {
     }
 
     public static abstract class Request {
+        protected boolean parseErrorResponse() {
+            return false;
+        }
+
         protected void prepare() {
         }
     }

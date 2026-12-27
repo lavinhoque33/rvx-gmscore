@@ -31,7 +31,10 @@ data class GcmPrefs(
     val isEnabled: Boolean get() = gcmEnabled
 
     val lastPersistedIds: List<String>
-        get() = if (lastPersistedId.isNullOrEmpty()) emptyList() else lastPersistedId.split("\\|")
+        get() = lastPersistedId?.split('|')?.filterNot { it.isEmpty() }.orEmpty()
+
+    internal fun appendPersistentId(id: String): String =
+        if (lastPersistedId.isNullOrEmpty()) id else "$lastPersistedId|$id"
 
     companion object {
         const val PREF_CONFIRM_NEW_APPS = Gcm.CONFIRM_NEW_APPS
@@ -190,7 +193,9 @@ data class GcmPrefs(
     }
 
     fun extendLastPersistedId(context: Context, id: String) {
-        val newId = if (lastPersistedId.isNullOrEmpty()) id else "$lastPersistedId|$id"
+        if (id.isEmpty()) return
+
+        val newId = appendPersistentId(id)
         setSettings(context, Gcm.getContentUri(context)) {
             put(Gcm.LAST_PERSISTENT_ID, newId)
         }

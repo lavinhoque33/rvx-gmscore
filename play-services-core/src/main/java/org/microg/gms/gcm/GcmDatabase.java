@@ -172,28 +172,28 @@ public class GcmDatabase extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         ContentValues cv = new ContentValues();
         cv.put(FIELD_ALLOW_REGISTER, allowRegister ? 1 : 0);
-        db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
+        db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " = ?", new String[]{packageName});
     }
 
     public synchronized void setAppWakeForDelivery(String packageName, boolean wakeForDelivery) {
         SQLiteDatabase db = getWritableDatabase();
         ContentValues cv = new ContentValues();
         cv.put(FIELD_WAKE_FOR_DELIVERY, wakeForDelivery ? 1 : 0);
-        db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
+        db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " = ?", new String[]{packageName});
     }
 
 
     public synchronized void removeApp(String packageName) {
         SQLiteDatabase db = getWritableDatabase();
-        db.delete(TABLE_REGISTRATIONS, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
-        db.delete(TABLE_APPS, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
+        db.delete(TABLE_REGISTRATIONS, FIELD_PACKAGE_NAME + " = ?", new String[]{packageName});
+        db.delete(TABLE_APPS, FIELD_PACKAGE_NAME + " = ?", new String[]{packageName});
     }
 
     public synchronized void noteAppRegistrationError(String packageName, String error) {
         SQLiteDatabase db = getWritableDatabase();
         ContentValues cv = new ContentValues();
         cv.put(FIELD_LAST_ERROR, toErrorCategory(error));
-        db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
+        db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " = ?", new String[]{packageName});
     }
 
     /**
@@ -217,7 +217,7 @@ public class GcmDatabase extends SQLiteOpenHelper {
             cv.put(FIELD_PACKAGE_NAME, packageName);
             db.insert(TABLE_APPS, null, cv);
         } else {
-            db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
+            db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " = ?", new String[]{packageName});
         }
 
         db.setTransactionSuccessful();
@@ -239,7 +239,7 @@ public class GcmDatabase extends SQLiteOpenHelper {
         } else {
             cv.put(FIELD_TOTAL_MESSAGE_COUNT, app.totalMessageCount + 1);
             cv.put(FIELD_TOTAL_MESSAGE_BYTES, app.totalMessageBytes + numBytes);
-            db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
+            db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " = ?", new String[]{packageName});
         }
 
         db.setTransactionSuccessful();
@@ -258,7 +258,7 @@ public class GcmDatabase extends SQLiteOpenHelper {
         } else {
             ContentValues cv = new ContentValues();
             cv.put(FIELD_LAST_ERROR, "");
-            db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName});
+            db.update(TABLE_APPS, cv, FIELD_PACKAGE_NAME + " = ?", new String[]{packageName});
         }
 
         ContentValues cv = new ContentValues();
@@ -282,7 +282,8 @@ public class GcmDatabase extends SQLiteOpenHelper {
     }
 
     private App getApp(SQLiteDatabase db, String packageName) {
-        Cursor cursor = db.query(TABLE_APPS, null, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName}, null, null, null, "1");
+        Cursor cursor = db.query(TABLE_APPS, null, FIELD_PACKAGE_NAME + " = ?",
+                new String[]{packageName}, null, null, null, "1");
         if (cursor != null) {
             try {
                 if (cursor.moveToNext()) {

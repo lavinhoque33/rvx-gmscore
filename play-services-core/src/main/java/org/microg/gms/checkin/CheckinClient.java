@@ -52,6 +52,8 @@ public class CheckinClient {
 
     public static CheckinResponse request(CheckinRequest request) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(SERVICE_URL).openConnection();
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(10000);
         connection.setRequestMethod("POST");
         connection.setDoInput(true);
         connection.setDoOutput(true);
@@ -61,20 +63,22 @@ public class CheckinClient {
         connection.setRequestProperty("User-Agent", "Android-Checkin/2.0 (vbox86p JLS36G); gzip");
 
         Log.d(TAG, "Sending check-in request");
-        OutputStream os = new GZIPOutputStream(connection.getOutputStream());
-        os.write(request.encode());
-        os.close();
+        try {
+            try (OutputStream os = new GZIPOutputStream(connection.getOutputStream())) {
+                os.write(request.encode());
+            }
 
-        int responseCode = connection.getResponseCode();
-        if (responseCode != 200) {
+            int responseCode = connection.getResponseCode();
+            if (responseCode != 200) {
+                throw new IOException("Check-in rejected with HTTP status " + responseCode);
+            }
+
+            try (InputStream is = new GZIPInputStream(connection.getInputStream())) {
+                return CheckinResponse.ADAPTER.decode(is);
+            }
+        } finally {
             connection.disconnect();
-            throw new IOException("Check-in rejected with HTTP status " + responseCode);
         }
-
-        InputStream is = connection.getInputStream();
-        CheckinResponse response = CheckinResponse.ADAPTER.decode(new GZIPInputStream(is));
-        is.close();
-        return response;
     }
 
     private static DeviceConfig createDeviceConfig(DeviceConfiguration deviceConfiguration) {

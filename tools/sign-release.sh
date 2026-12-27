@@ -12,8 +12,8 @@ store=$2
 password=$3
 out=$4
 [[ ! -e $out && ! -L $out ]] || fail "Refusing to replace $out"
-version=0.3.19.252432-rvx.1
-code=252432382
+version=0.3.19.252432-rvx.2
+code=252432384
 signer=1220ca01285ebd7833c5a39ee0f661392f679e7f4f52bbbe54fc588c72413283
 
 # Check the public certificate before permitting any signatures.

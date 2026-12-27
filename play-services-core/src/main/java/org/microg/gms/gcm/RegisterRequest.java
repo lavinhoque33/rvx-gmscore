@@ -149,11 +149,15 @@ public class RegisterRequest extends HttpFormClient.Request {
         return "X-" + key;
     }
 
-    public RegisterResponse getResponse() throws IOException {
-        return HttpFormClient.request(SERVICE_URL, this, RegisterResponse.class);
+    @Override
+    protected boolean parseErrorResponse() {
+        return true;
     }
 
-    public void getResponseAsync(HttpFormClient.Callback<RegisterResponse> callback) {
-        HttpFormClient.requestAsync(SERVICE_URL, this, RegisterResponse.class, callback);
+    public RegisterResponse getResponse() throws IOException {
+        RegisterResponse response = HttpFormClient.request(SERVICE_URL, this, RegisterResponse.class, 5000);
+        if (response == null) throw new IOException("Missing registration response");
+        response.validate();
+        return response;
     }
 }

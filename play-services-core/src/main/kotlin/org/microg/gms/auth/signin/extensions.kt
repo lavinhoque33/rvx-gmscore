@@ -108,11 +108,21 @@ fun getServerAuthTokenManager(context: Context, packageName: String, options: Go
     return serverAuthTokenManager
 }
 
-suspend fun checkAccountAuthStatus(context: Context, packageName: String, scopeList: List<Scope>?, account: Account): Boolean {
+suspend fun checkAccountAuthStatus(
+    context: Context, packageName: String, scopeList: List<Scope>?, account: Account
+): Boolean = checkAccountGrants(context, packageName, scopeList, account) != null
+
+internal suspend fun checkAccountGrants(
+    context: Context, packageName: String, scopeList: List<Scope>?, account: Account
+): List<Scope>? {
     val scopes = scopeList.orEmpty().sortedBy { it.scopeUri }
     val authManager = AuthManager(context, account.name, packageName, "oauth2:${scopes.joinToString(" ")}")
     authManager.ignoreStoredPermission = true
-    return withContext(Dispatchers.IO) { authManager.requestAuth(true) }.auth != null
+    authManager.includeGrantedScopes = "1"
+
+    val response = withContext(Dispatchers.IO) { authManager.requestAuth(true) }
+    if (response.auth == null) return null
+    return response.grantedScopes?.split(" ")?.map { Scope(it) }.orEmpty()
 }
 
 suspend fun performSignIn(context: Context, packageName: String, options: GoogleSignInOptions?, account: Account, permitted: Boolean = false, idNonce: String? = null, includeGrantedScopes: String? = null): Pair<String?, GoogleSignInAccount?> {
@@ -158,8 +168,10 @@ suspend fun performSignIn(context: Context, packageName: String, options: Google
     val serverAuthCode: String? = if (options?.isServerAuthCodeRequested == true) serverAuthTokenResponse?.auth else null
     val expirationTime = min(authResponse.expiry.orMaxIfNegative(), idTokenResponse?.expiry.orMaxIfNegative())
     val obfuscatedIdentifier: String = MessageDigest.getInstance("MD5").digest("$googleUserId:$packageName".encodeToByteArray()).toHexString().uppercase()
-    val grantedScopeList = authResponse.grantedScopes ?: idTokenResponse?.grantedScopes ?: serverAuthTokenResponse?.grantedScopes
-    val grantedScopes = grantedScopeList?.split(" ")?.map { Scope(it) }?.toSet() ?: options?.scopeUris?.toSet() ?: emptySet()
+    val grantedScopeList = authResponse.grantedScopes
+        ?: idTokenResponse?.grantedScopes
+        ?: serverAuthTokenResponse?.grantedScopes
+    val grantedScopes = grantedScopeList?.split(" ")?.map { Scope(it) }?.toSet().orEmpty()
     val (givenName, familyName, displayName, photoUrl) = if (options?.includeProfile == true) {
         val databaseHelper = DatabaseHelper(context)
         val cursor = databaseHelper.getOwner(account.name)

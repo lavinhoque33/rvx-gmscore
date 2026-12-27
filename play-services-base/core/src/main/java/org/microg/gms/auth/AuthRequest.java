@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth;
@@ -262,6 +263,10 @@ public class AuthRequest extends HttpFormClient.Request {
 
     public AuthResponse getResponse() throws IOException {
         return HttpFormClient.request(SERVICE_URL, this, AuthResponse.class);
+    }
+
+    public AuthResponse getResponse(int timeoutMillis) throws IOException {
+        return HttpFormClient.request(SERVICE_URL, this, AuthResponse.class, timeoutMillis);
     }
 
     public void getResponseAsync(HttpFormClient.Callback<AuthResponse> callback) {

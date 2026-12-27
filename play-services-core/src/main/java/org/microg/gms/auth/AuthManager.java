@@ -15,7 +15,9 @@ import android.net.Uri;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import org.microg.gms.accountaction.AuthError;
 import org.microg.gms.accountaction.ErrorResolverKt;
+import org.microg.gms.accountaction.Reauthenticate;
 import org.microg.gms.accountaction.Resolution;
 import org.microg.gms.common.NotOkayException;
 import org.microg.gms.common.PackageSpoofUtils;
@@ -107,7 +109,7 @@ public class AuthManager {
                     .appendQueryParameter("delegatee_user_id", delegateeUserId);
         if (tokenRequestOptions != null) builder.appendQueryParameter("token_request_options", tokenRequestOptions);
         if (includeEmail != null) builder.appendQueryParameter("include_email", includeEmail);
-        if (includeProfile != null) builder.appendQueryParameter("include_profile", includeEmail);
+        if (includeProfile != null) builder.appendQueryParameter("include_profile", includeProfile);
         String query = builder.build().getEncodedQuery();
         return packageName + ":" + getPackageSignature() + ":" + service + (query != null ? ("?" + query) : "");
     }
@@ -184,7 +186,7 @@ public class AuthManager {
     }
 
     public boolean accountExists() {
-        for (Account refAccount : getAccountManager().getAccountsByType(accountType)) {
+        for (Account refAccount : getAccountManager().getAccountsByType(getAccountType())) {
             if (refAccount.name.equalsIgnoreCase(accountName)) return true;
         }
         return false;
@@ -219,7 +221,13 @@ public class AuthManager {
     }
 
     public void setAuthToken(String service, String auth) {
-        getAccountManager().setAuthToken(getAccount(), buildTokenKey(service), auth);
+        setAuthToken(service, auth, null);
+    }
+
+    private void setAuthToken(String service, String auth, String grantedScopes) {
+        String key = buildTokenKey(service);
+        setUserData("GRANTS." + key, GrantedScopes.encode(auth, grantedScopes));
+        getAccountManager().setAuthToken(getAccount(), key, auth);
         if (SDK_INT >= 26 && packageName != null && auth != null) {
             // Make account persistently visible as we already granted access
             accountManager.setAccountVisibility(getAccount(), packageName, AccountManager.VISIBILITY_VISIBLE);
@@ -233,6 +241,9 @@ public class AuthManager {
 
     @SuppressLint("MissingPermission")
     public void invalidateAuthToken(String auth) {
+        if (auth == null) return;
+        String key = "GRANTS." + buildTokenKey();
+        if (GrantedScopes.decode(auth, getUserData(key)) != null) setUserData(key, null);
         getAccountManager().invalidateAuthToken(getAccountType(), auth);
     }
 
@@ -245,7 +256,7 @@ public class AuthManager {
         if (response.LSid != null)
             setAuthToken("LSID", response.LSid);
         if (response.auth != null && (response.expiry != 0 || response.storeConsentRemotely)) {
-            setAuthToken(response.auth);
+            setAuthToken(service, response.auth, response.grantedScopes);
             if (response.expiry > 0) {
                 setExpiry(response.expiry);
             } else {
@@ -266,26 +277,39 @@ public class AuthManager {
     @NonNull
     public AuthResponse requestAuthWithBackgroundResolution(boolean legacy) throws IOException {
         try {
+            return requestAuthWithBackgroundResolution(legacy, true);
+        } catch (NotOkayException rejection) {
+            throw AuthError.fromBody(rejection.getResponseBody());
+        }
+    }
+
+    @NonNull
+    public AuthResponse requestAuthForRecovery(boolean legacy) throws IOException {
+        try {
+            return requestAuthWithBackgroundResolution(legacy, false);
+        } catch (NotOkayException rejection) {
+            AuthError error = AuthError.fromBody(rejection.getResponseBody());
+            if (!AuthError.CONSENT.equals(error.getStatus())) throw error;
+
+            AuthResponse consent = new AuthResponse();
+            consent.consentDataBase64 = AuthError.consentData(rejection.getResponseBody());
+            return consent;
+        }
+    }
+
+    private AuthResponse requestAuthWithBackgroundResolution(boolean legacy, boolean notifyReauth) throws IOException {
+        try {
             return requestAuth(legacy);
-        } catch (NotOkayException e) {
-            if (e.getResponseBody() != null) {
-                Resolution errorResolution = ErrorResolverKt.resolveAuthErrorMessage(context, e.getResponseBody());
-                if (errorResolution != null) {
-                    AuthResponse response = ErrorResolverKt.initiateFromBackgroundBlocking(
-                            errorResolution,
-                            context,
-                            getAccount(),
-                            // infinite loop is prevented
-                            () -> requestAuth(legacy)
-                    );
-                    if (response == null) throw new IOException(e);
-                    return response;
-                } else {
-                    throw new IOException(e);
-                }
-            } else {
-                throw new IOException(e);
-            }
+        } catch (NotOkayException rejection) {
+            String body = rejection.getResponseBody();
+            Resolution resolution = body == null ? null : ErrorResolverKt.resolveAuthErrorMessage(context, body);
+            if (resolution == null || (!notifyReauth && resolution instanceof Reauthenticate)) throw rejection;
+
+            AuthResponse response = ErrorResolverKt.initiateFromBackgroundBlocking(
+                    resolution, context, getAccount(), () -> requestAuth(legacy)
+            );
+            if (response == null) throw rejection;
+            return response;
         }
     }
 
@@ -328,9 +352,7 @@ public class AuthManager {
                 AuthResponse response = new AuthResponse();
                 response.issueAdvice = "stored";
                 response.auth = token;
-                if (service.startsWith("oauth2:")) {
-                    response.grantedScopes = service.substring(7);
-                }
+                response.grantedScopes = GrantedScopes.decode(token, getUserData("GRANTS." + buildTokenKey()));
                 response.expiry = getExpiry();
                 return response;
             }
@@ -363,8 +385,10 @@ public class AuthManager {
             request.callerIsApp();
         }
         AuthResponse response = request.getResponse();
+        response.grantedScopes = GrantedScopes.normalize(response.grantedScopes);
         if (!isPermitted() && !isTrustGooglePermitted(context)) {
             response.auth = null;
+            response.grantedScopes = null;
         } else {
             storeResponse(response);
         }

@@ -25,6 +25,7 @@ import android.app.Service;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
 import android.content.pm.ResolveInfo;
@@ -550,9 +551,21 @@ public class McsService extends Service implements Handler.Callback {
         // Internal registrations use Google's server identity, not the package of a co-installed broker.
         String category = msg.category;
         String packageName = Constants.GMS_PACKAGE_NAME.equals(category) ? getPackageName() : category;
-        database.noteAppMessage(category, DataMessageStanza.ADAPTER.encodedSize(msg));
-        GcmDatabase.App app = database.getApp(category);
-        Log.d(TAG, "Received downstream message");
+        GcmDatabase.App app = category == null || category.isEmpty() ? null : database.getApp(category);
+        if (app == null || !app.allowRegister) {
+            logd(this, "Downstream: missing or blocked registration");
+            return;
+        }
+
+        try {
+            if (!getPackageManager().getApplicationInfo(packageName, 0).enabled) {
+                logd(this, "Downstream: disabled app");
+                return;
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            logd(this, "Downstream: missing app");
+            return;
+        }
 
         Intent intent = new Intent();
         intent.setAction(ACTION_C2DM_RECEIVE);
@@ -590,33 +603,72 @@ public class McsService extends Service implements Handler.Callback {
             // Keep null, no valid permission found
         }
 
-        if (receiverPermission == null) {
-            // Without receiver permission, we only restrict by package name
-            if (app.wakeForDelivery) addPowerSaveTempWhitelistApp(packageName);
-            logd(this, "Deliver message to all receivers in target package");
-            intent.setPackage(packageName);
-            sendOrderedBroadcast(intent, null);
-        } else {
-            List<ResolveInfo> infos = getPackageManager().queryBroadcastReceivers(intent, PackageManager.GET_RESOLVED_FILTER);
-            if (infos == null || infos.isEmpty()) {
-                logd(this, "No target for message, wut?");
-            } else {
-                for (ResolveInfo resolveInfo : infos) {
-                    Intent targetIntent = new Intent(intent);
-                    targetIntent.setComponent(new ComponentName(resolveInfo.activityInfo.packageName, resolveInfo.activityInfo.name));
-                    if (resolveInfo.activityInfo.packageName.equals(packageName)) {
-                        if (app.wakeForDelivery) addPowerSaveTempWhitelistApp(packageName);
-                        // We don't need receiver permission for our own package
-                        logd(this, "Deliver message to own receiver");
-                        sendOrderedBroadcast(targetIntent, null);
-                    } else if (resolveInfo.filter.hasCategory(packageName)) {
-                        // Permission required
-                        logd(this, "Deliver message to third-party receiver (with permission check)");
-                        sendOrderedBroadcast(targetIntent, receiverPermission);
-                    }
+        if (dispatchMessage(intent, packageName, receiverPermission, app.wakeForDelivery)) {
+            database.noteAppMessage(category, DataMessageStanza.ADAPTER.encodedSize(msg));
+            logd(this, "Downstream: dispatch attempted");
+        }
+    }
+
+    private boolean dispatchMessage(Intent intent, String packageName, @Nullable String permission, boolean wake) {
+        if (permission == null) intent.setPackage(packageName);
+
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> receivers = pm.queryBroadcastReceivers(intent, PackageManager.GET_RESOLVED_FILTER);
+        boolean targeted = false;
+        if (receivers != null) {
+            for (ResolveInfo receiver : receivers) {
+                ActivityInfo info = receiver.activityInfo;
+                if (info == null || !canSendTo(info)) continue;
+
+                boolean own = packageName.equals(info.packageName);
+                boolean matchingCategory = !own && receiver.filter != null && receiver.filter.hasCategory(packageName);
+                boolean authorized = matchingCategory && permission != null
+                        && pm.checkPermission(permission, info.packageName) == PackageManager.PERMISSION_GRANTED;
+                Route route = Route.select(own, permission != null, matchingCategory, authorized);
+                if (route == Route.NONE) continue;
+
+                if (route == Route.IMPLICIT) {
+                    targeted = true;
+                    break;
                 }
+
+                Intent explicit = new Intent(intent);
+                explicit.setComponent(new ComponentName(info.packageName, info.name));
+                if (route == Route.OWN && wake) addPowerSaveTempWhitelistApp(packageName);
+                sendOrderedBroadcast(explicit, route == Route.OWN ? null : permission);
+                targeted = true;
             }
         }
+
+        if (permission == null) {
+            // PackageManager cannot see runtime receivers. Keep the package-scoped broadcast even without a match.
+            if (wake) addPowerSaveTempWhitelistApp(packageName);
+            sendOrderedBroadcast(intent, null);
+        }
+
+        if (!targeted) {
+            logd(this, permission == null ? "Downstream: implicit attempt, no resolved target"
+                    : "Downstream: no eligible receiver");
+        }
+        return targeted;
+    }
+
+    enum Route {
+        NONE, IMPLICIT, OWN, THIRD_PARTY;
+
+        static Route select(boolean own, boolean protectedMessage, boolean matchingCategory, boolean authorized) {
+            if (!protectedMessage) return own ? IMPLICIT : NONE;
+            if (own) return OWN;
+            return matchingCategory && authorized ? THIRD_PARTY : NONE;
+        }
+    }
+
+    private boolean canSendTo(ActivityInfo receiver) {
+        if (receiver.applicationInfo.uid == getApplicationInfo().uid) return true;
+
+        return receiver.exported && (receiver.permission == null
+                || checkPermission(receiver.permission, android.os.Process.myPid(), android.os.Process.myUid())
+                == PackageManager.PERMISSION_GRANTED);
     }
 
     private void addPowerSaveTempWhitelistApp(String packageName) {

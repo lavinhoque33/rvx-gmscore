@@ -307,6 +307,7 @@
         <service android:name="org.microg.gms.checkin.CheckinService">
             <intent-filter>
                 <action android:name="com.google.android.gms.checkin.BIND_TO_SERVICE" />
+                <action android:name="${vendorGroupId}.android.gms.checkin.BIND_TO_SERVICE" />
             </intent-filter>
         </service>
 
@@ -438,6 +439,7 @@
         <service android:name="org.microg.gms.people.PeopleService">
             <intent-filter>
                 <action android:name="com.google.android.gms.people.service.START" />
+                <action android:name="${vendorGroupId}.android.gms.people.service.START" />
 
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
@@ -513,6 +515,7 @@
             android:theme="@style/Theme.App.DayNight.Dialog.Alert.NoActionBar">
             <intent-filter>
                 <action android:name="com.google.android.gms.common.account.CHOOSE_ACCOUNT" />
+                <action android:name="${vendorGroupId}.android.gms.common.account.CHOOSE_ACCOUNT" />
                 <action android:name="com.google.android.gms.common.account.CHOOSE_ACCOUNT_USERTILE"/>
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -528,6 +531,7 @@
             android:theme="@style/Theme.LoginBlue">
             <intent-filter>
                 <action android:name="com.google.android.gms.auth.login.LOGIN" />
+                <action android:name="${vendorGroupId}.android.gms.auth.login.LOGIN" />
 
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
@@ -612,6 +616,7 @@
         <service android:name="org.microg.gms.auth.proxy.AuthProxyService">
             <intent-filter>
                 <action android:name="com.google.android.gms.auth.service.START" />
+                <action android:name="${vendorGroupId}.android.gms.auth.service.START" />
             </intent-filter>
         </service>
 
@@ -641,6 +646,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.auth.GOOGLE_SIGN_IN" />
+                <action android:name="${vendorGroupId}.android.gms.auth.GOOGLE_SIGN_IN" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -655,6 +661,7 @@
         <service android:name="org.microg.gms.signin.SignInService">
             <intent-filter>
                 <action android:name="com.google.android.gms.signin.service.START" />
+                <action android:name="${vendorGroupId}.android.gms.signin.service.START" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
@@ -662,6 +669,7 @@
         <service android:name="org.microg.gms.auth.signin.AuthSignInService">
             <intent-filter>
                 <action android:name="com.google.android.gms.auth.api.signin.service.START" />
+                <action android:name="${vendorGroupId}.android.gms.auth.api.signin.service.START" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
@@ -673,12 +681,14 @@
         <service android:name="org.microg.gms.auth.credentials.identity.AuthorizationService">
             <intent-filter>
                 <action android:name="com.google.android.gms.auth.api.identity.service.authorization.START" />
+                <action android:name="${vendorGroupId}.android.gms.auth.api.identity.service.authorization.START" />
             </intent-filter>
         </service>
 
         <service android:name="org.microg.gms.auth.credentials.identity.IdentitySignInService">
             <intent-filter>
                 <action android:name="com.google.android.gms.auth.api.identity.service.signin.START" />
+                <action android:name="${vendorGroupId}.android.gms.auth.api.identity.service.signin.START" />
             </intent-filter>
         </service>
 
@@ -1022,6 +1032,7 @@
             android:theme="@style/Theme.App.DayNight.Dialog.Alert.NoActionBar">
             <intent-filter>
                 <action android:name="com.google.android.gms.accountsettings.action.VIEW_SETTINGS" />
+                <action android:name="${vendorGroupId}.android.gms.accountsettings.action.VIEW_SETTINGS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
@@ -1055,6 +1066,7 @@
         <service android:name="org.microg.gms.phenotype.PhenotypeService">
             <intent-filter>
                 <action android:name="com.google.android.gms.phenotype.service.START" />
+                <action android:name="${vendorGroupId}.android.gms.phenotype.service.START" />
             </intent-filter>
         </service>
 
@@ -1297,6 +1309,7 @@
         <service android:name="org.microg.gms.auth.account.data.AccountDataService">
             <intent-filter>
                 <action android:name="com.google.android.gms.auth.account.data.service.START" />
+                <action android:name="${vendorGroupId}.android.gms.auth.account.data.service.START" />
             </intent-filter>
         </service>
 
@@ -1348,6 +1361,7 @@
         <service android:name="org.microg.gms.common.GmsCommonService">
             <intent-filter>
                 <action android:name="com.google.android.gms.common.service.START" />
+                <action android:name="${vendorGroupId}.android.gms.common.service.START" />
             </intent-filter>
         </service>
 
@@ -1450,13 +1464,11 @@
                 <action android:name="com.google.android.gms.auth.account.authenticator.tv.service.START" />
                 <action android:name="com.google.android.gms.auth.api.identity.service.credentialsaving.START" />
                 <action android:name="com.google.android.gms.auth.api.phone.service.InternalService.START" />
-                <action android:name="com.google.android.gms.auth.api.signin.service.START" />
                 <action android:name="com.google.android.gms.auth.config.service.START" />
                 <action android:name="com.google.android.gms.auth.cryptauth.cryptauthservice.START" />
                 <action android:name="com.google.android.gms.auth.proximity.devicesyncservice.START" />
                 <action android:name="com.google.android.gms.auth.proximity.securechannelservice.START" />
                 <action android:name="com.google.android.gms.auth.proximity.START" />
-                <action android:name="com.google.android.gms.auth.service.START" />
                 <action android:name="com.google.android.gms.backup.G1_BACKUP" />
                 <action android:name="com.google.android.gms.backup.G1_RESTORE" />
                 <action android:name="com.google.android.gms.backup.GMS_MODULE_RESTORE" />

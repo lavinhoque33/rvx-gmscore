@@ -106,7 +106,7 @@ if (!ignoreGit) {
     }
   }
 }
-def forkRevision = 1
+def forkRevision = 2
 assert forkRevision in 1..9 : "RVX revision $forkRevision would overflow into the next version code"
 def ourVersionBase = gitVersionBase.substring(0, gitVersionBase.lastIndexOf('.'))
 def ourVersionMinor = Integer.parseInt(ourVersionBase.substring(ourVersionBase.lastIndexOf('.') + 1))

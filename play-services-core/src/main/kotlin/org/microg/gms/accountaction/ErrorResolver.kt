@@ -40,24 +40,13 @@ const val DEVICE_MANAGEMENT_REQUIRED = "DeviceManagementRequired"
  */
 const val DEVICE_MANAGEMENT_ADMIN_PENDING_APPROVAL = "DeviceManagementAdminPendingApproval"
 
-/**
- * Indicates that the token stored on the device is no longer valid.
- */
-const val BAD_AUTHENTICATION = "BadAuthentication"
-
-const val SERVER_ERROR = "Error 500"
-
 const val TAG = "GmsAccountErrorResolve"
 
 /**
  * @return `null` if it is unknown how to resolve the problem, an
  * appropriate `Resolution` otherwise
  */
-fun Context.resolveAuthErrorMessage(s: String): Resolution? = if (s.startsWith("Error=")) {
-    resolveAuthErrorMessage(s.drop("Error=".length))
-} else if (s.contains(SERVER_ERROR)) {
-    Reauthenticate
-} else when (s) {
+fun Context.resolveAuthErrorMessage(s: String): Resolution? = when (authErrorCode(s)) {
     DEVICE_MANAGEMENT_SCREENLOCK_REQUIRED -> listOf(
         Requirement.ENABLE_CHECKIN,
         Requirement.ENABLE_GCM,
@@ -139,7 +128,7 @@ fun <T> Resolution.initiateFromBackgroundBlocking(context: Context, account: Acc
             return null
         }
         Reauthenticate -> {
-            Log.w(TAG, "Your account credentials have expired! Please remove the account, then sign in again.")
+            Log.w(TAG, "Account sign-in required")
             if (SDK_INT >= 21) {
                 context.sendAccountReAuthNotification(account)
             }
@@ -171,7 +160,7 @@ fun <T> Resolution.initiateFromForegroundBlocking(context: Context, account: Acc
             return null
         }
         Reauthenticate -> {
-            Log.w(TAG, "Your account credentials have expired! Please remove the account, then sign in again.")
+            Log.w(TAG, "Account sign-in required")
             Intent(context, LoginActivity::class.java).apply {
                 putExtra(LoginActivity.EXTRA_RE_AUTH_ACCOUNT, account)
             }.let {

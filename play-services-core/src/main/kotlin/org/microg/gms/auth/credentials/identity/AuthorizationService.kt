@@ -37,6 +37,7 @@ import com.google.android.gms.common.api.internal.IStatusCallback
 import com.google.android.gms.common.internal.ConnectionInfo
 import com.google.android.gms.common.internal.GetServiceRequest
 import com.google.android.gms.common.internal.IGmsCallbacks
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
@@ -47,11 +48,11 @@ import org.microg.gms.auth.AuthConstants
 import org.microg.gms.auth.credentials.FEATURES
 import org.microg.gms.auth.signin.AuthSignInActivity
 import org.microg.gms.auth.signin.SignInConfigurationService
-import org.microg.gms.auth.signin.checkAccountAuthStatus
+import org.microg.gms.auth.signin.checkAccountGrants
 import org.microg.gms.auth.signin.getOAuthManager
 import org.microg.gms.auth.signin.getServerAuthTokenManager
 import org.microg.gms.auth.signin.performSignIn
-import org.microg.gms.auth.signin.scopeUris
+import org.microg.gms.auth.signin.performSignOut
 import org.microg.gms.common.AccountUtils
 import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
@@ -79,7 +80,10 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
     companion object {
         private val nextRequestCode = AtomicInteger(0)
         private val httpClient: OkHttpClient by lazy {
-            OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build()
+            OkHttpClient.Builder()
+                .callTimeout(15, TimeUnit.SECONDS)
+                .followRedirects(false)
+                .build()
         }
     }
 
@@ -180,7 +184,7 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
         )
         return AuthorizationResult(
             null, null, null,
-            request?.requestedScopes.orEmpty().map { it.scopeUri },
+            emptyList(),
             null,
             pendingIntent,
         )
@@ -215,63 +219,59 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
             if (authResponse.auth == null) return null
             return VerifyWithGoogleResult().apply {
                 serverAuthToken = authResponse.auth
-                grantedScopes = authResponse.grantedScopes?.split(" ")?.map { Scope(it) } ?: options.scopeUris.toList()
+                grantedScopes = authResponse.grantedScopes?.split(" ")?.filter { it.isNotEmpty() }
+                    ?.map { Scope(it) }.orEmpty()
             }
         }
 
-        val granted = checkAccountAuthStatus(context, packageName, options.scopes.toList(), account)
-        if (!granted) return null
-        return VerifyWithGoogleResult().apply { grantedScopes = options.scopeUris.toList() }
+        val granted = checkAccountGrants(context, packageName, options.scopes.toList(), account) ?: return null
+        return VerifyWithGoogleResult().apply { grantedScopes = granted }
     }
 
     override fun revokeAccess(callback: IStatusCallback?, request: RevokeAccessRequest?) {
         Log.d(TAG, "revokeAccess called")
         lifecycleScope.launchWhenStarted {
-            runCatching { performRevoke(request) }.onFailure { Log.w(TAG, "revokeAccess failed") }
-            runCatching { callback?.onResult(Status.SUCCESS) }
+            val status = try {
+                performRevoke(request)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not complete account disconnect")
+                CommonStatusCodes.INTERNAL_ERROR
+            }
+            runCatching { callback?.onResult(Status(status)) }
         }
     }
 
-    private suspend fun performRevoke(request: RevokeAccessRequest?) {
-        val account: Account? = request?.account
-            ?: AccountUtils.get(context).getSelectedAccount(packageName)
-            ?: SignInConfigurationService.getDefaultAccount(context, packageName)
-
-        if (account != null) {
-            val authOptions = SignInConfigurationService.getAuthOptions(context, packageName)
-            for (options in authOptions) {
-                val authManager = getOAuthManager(context, packageName, options, account)
-                val token = authManager.peekAuthToken() ?: continue
-                runCatching { revokeTokenRemotely(token) }
-                    .onFailure { Log.w(TAG, "remote revoke failed (continuing local invalidate)") }
-                authManager.invalidateAuthToken(token)
-                authManager.isPermitted = false
-            }
+    private suspend fun performRevoke(request: RevokeAccessRequest?): Int {
+        val account = request?.account ?: return CommonStatusCodes.DEVELOPER_ERROR
+        val authOptions = SignInConfigurationService.getAuthOptions(context, packageName)
+        try {
+            return revokeGrants(
+                authOptions,
+                tokenFor = { getOAuthManager(context, packageName, it, account).peekAuthToken() },
+                revoke = ::revokeTokenRemotely,
+                clearLocal = { performSignOut(context, packageName, it, account) }
+            )
+        } finally {
+            AccountUtils.get(context).removeSelectedAccount(packageName)
+            SignInConfigurationService.setAuthInfo(context, packageName, null, null)
         }
-
-        AccountUtils.get(context).removeSelectedAccount(packageName)
-        SignInConfigurationService.setAuthInfo(context, packageName, null, null)
     }
 
-    private suspend fun revokeTokenRemotely(token: String) {
-        withContext(Dispatchers.IO) {
-            val body = FormBody.Builder().add("token", token).build()
-            val request = Request.Builder().url(REVOKE_ENDPOINT).post(body).build()
-            httpClient.newCall(request).execute().use { response ->
-                Log.d(TAG, "revoke endpoint status=${response.code}")
-            }
-        }
+    private suspend fun revokeTokenRemotely(token: String): Int = withContext(Dispatchers.IO) {
+        val body = FormBody.Builder().add("token", token).build()
+        val request = Request.Builder().url(REVOKE_ENDPOINT).post(body).build()
+        httpClient.newCall(request).execute().use { it.code }
     }
 
     override fun clearToken(callback: IStatusCallback?, request: ClearTokenRequest?) {
         Log.d(TAG, "clearToken called")
         lifecycleScope.launchWhenStarted {
-            runCatching {
-                request?.token?.takeIf { it.isNotEmpty() }?.let {
-                    AccountManager.get(context).invalidateAuthToken(AuthConstants.DEFAULT_ACCOUNT_TYPE, it)
-                }
-            }.onFailure { Log.w(TAG, "clearToken failed") }
-            runCatching { callback?.onResult(Status.SUCCESS) }
+            val status = clearCachedToken(request?.token) {
+                AccountManager.get(context).invalidateAuthToken(AuthConstants.DEFAULT_ACCOUNT_TYPE, it)
+            }
+            runCatching { callback?.onResult(Status(status)) }
         }
     }
 
