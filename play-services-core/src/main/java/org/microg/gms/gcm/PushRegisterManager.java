@@ -65,7 +65,7 @@ public class PushRegisterManager {
     public static Bundle completeRegisterRequest(Context context, GcmDatabase database,
                                                  String requestId, RegisterRequest request) {
         try {
-            prepare(context, request);
+            prepare(context, request, request.app);
             if (request.delete && database.getRegistration(request.app, request.appSignature) == null) {
                 Bundle result = new Bundle();
                 result.putString(EXTRA_UNREGISTERED, attachRequestId(request.app, requestId));
@@ -94,9 +94,18 @@ public class PushRegisterManager {
         }
     }
 
-    private static void prepare(Context context, RegisterRequest request) {
-        if (request.app != null) {
-            ExtendedPackageInfo packageInfo = new ExtendedPackageInfo(context, request.app);
+    static RegisterResponse registerInternal(Context context, GcmDatabase database, RegisterRequest request)
+            throws IOException {
+        // The server category is not the local APK. Never read a co-installed provider's version or target SDK.
+        prepare(context, request, context.getPackageName());
+        request.internalSubscription();
+        // A failed service request must never delete a registration shared with another scope.
+        return registrationAllowed(context, database, request) ? request.getResponse() : null;
+    }
+
+    private static void prepare(Context context, RegisterRequest request, String localPackage) {
+        if (localPackage != null) {
+            ExtendedPackageInfo packageInfo = new ExtendedPackageInfo(context, localPackage);
             if (request.appVersion <= 0)
                 request.appVersion = packageInfo.getShortVersionCode();
             if (request.appSignature == null) {
@@ -110,17 +119,19 @@ public class PushRegisterManager {
         }
     }
 
-    private static RegisterResponse sendRegistration(Context context, GcmDatabase database,
-                                                     RegisterRequest request, boolean cleanup) throws IOException {
+    private static boolean registrationAllowed(Context context, GcmDatabase database, RegisterRequest request) {
         GcmDatabase.App app = database.getApp(request.app);
         GcmPrefs prefs = GcmPrefs.get(context);
+        if (!prefs.isEnabled() || !CheckinPreferences.isEnabled(context)) return false;
+        if (app == null ? prefs.getConfirmNewApps() : !app.allowRegister) return false;
         LastCheckinInfo current = LastCheckinInfo.read(context);
-        if (!prefs.isEnabled() || (app != null && !app.allowRegister) ||
-                (app == null && prefs.getConfirmNewApps()) || !CheckinPreferences.isEnabled(context) ||
-                !CheckinState.isUsable(current) || request.androidId != current.getAndroidId() ||
-                request.securityToken != current.getSecurityToken()) {
-            throw new IOException("Registration unavailable");
-        }
+        return CheckinState.isUsable(current) && request.androidId == current.getAndroidId()
+                && request.securityToken == current.getSecurityToken();
+    }
+
+    private static RegisterResponse sendRegistration(Context context, GcmDatabase database,
+                                                     RegisterRequest request, boolean cleanup) throws IOException {
+        if (!registrationAllowed(context, database, request)) throw new IOException("Registration unavailable");
 
         if (!cleanup) return request.getResponse();
         // An invalid FID may have no local registration. Delete only on the server.

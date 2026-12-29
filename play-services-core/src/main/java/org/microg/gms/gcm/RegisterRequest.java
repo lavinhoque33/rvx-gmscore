@@ -20,7 +20,6 @@ package org.microg.gms.gcm;
 
 import android.content.Context;
 import android.os.Bundle;
-import android.text.TextUtils;
 
 import org.microg.gms.checkin.LastCheckinInfo;
 import org.microg.gms.common.HttpFormClient;
@@ -133,9 +132,16 @@ public class RegisterRequest extends HttpFormClient.Request {
         return this;
     }
 
+    // Only internal requests set top-level subscription fields. Client extras remain strictly X-prefixed.
+    void internalSubscription() {
+        extraParams.put(GcmConstants.EXTRA_SUBSCIPTION, sender);
+        extraParams.put(GcmConstants.EXTRA_SUBTYPE, sender);
+        extraParam(GcmConstants.EXTRA_SUBSCIPTION, sender);
+        extraParam(GcmConstants.EXTRA_SUBTYPE, sender);
+    }
+
     public RegisterRequest extraParam(String key, String value) {
-        // Ignore empty registration extras
-        if (!TextUtils.isEmpty(value)) {
+        if (value != null && !value.isEmpty()) {
             extraParams.put(extraParamKey(key), value);
         }
         return this;

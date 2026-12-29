@@ -1,9 +1,12 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
+ */
 package org.microg.gms.cryptauth
 
 import android.accounts.Account
 import android.app.KeyguardManager
 import android.content.Context
-import android.os.Bundle
 import android.util.Base64
 import android.util.Log
 import com.google.android.gms.BuildConfig
@@ -22,10 +25,8 @@ import org.microg.gms.checkin.LastCheckinInfo
 import org.microg.gms.common.Constants
 import org.microg.gms.common.DeviceConfiguration
 import org.microg.gms.common.Utils
-import org.microg.gms.gcm.GcmConstants
-import org.microg.gms.gcm.GcmDatabase
+import org.microg.gms.gcm.InternalRegistration
 import org.microg.gms.gcm.RegisterRequest
-import org.microg.gms.gcm.completeRegisterRequest
 import org.microg.gms.profile.Build
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -37,8 +38,6 @@ import kotlin.math.roundToInt
 private const val TAG = "CryptAuthFlow"
 
 private const val GCM_REGISTER_SENDER = "16502139086"
-private const val GCM_REGISTER_SUBTYPE = "16502139086"
-private const val GCM_REGISTER_SUBSCRIPTION = "16502139086"
 private const val GCM_REGISTER_SCOPE = "GCM"
 private const val GCM_REGISTER_CLIV = "iid-202414000"
 private const val GCM_REGISTER_INFO = "0wqs6iYsl_URQEb1aBJ6XhzCbHSr-hg"
@@ -60,7 +59,7 @@ suspend fun Context.sendDeviceScreenlockState(accountName: String): Boolean {
 
     // Instance ID token for use in CryptAuth query
     val instanceId = generateAppId()
-    val instanceToken = registerForCryptAuth(checkinInfo, instanceId).getString(GcmConstants.EXTRA_REGISTRATION_ID)
+    val instanceToken = registerForCryptAuth(checkinInfo, instanceId)
     if (instanceToken == null) {
         Log.w(TAG, "No instance ID was gathered. Is GCM enabled, has there been a checkin?")
         return false
@@ -98,17 +97,11 @@ suspend fun Context.sendDeviceScreenlockState(accountName: String): Boolean {
     }
 }
 
-private suspend fun Context.registerForCryptAuth(checkinInfo: LastCheckinInfo, instanceId: String): Bundle = completeRegisterRequest(
-    context = this,
-    database = GcmDatabase(this),
-    request = RegisterRequest().build(this)
+private suspend fun Context.registerForCryptAuth(checkinInfo: LastCheckinInfo, instanceId: String): String? {
+    val request = RegisterRequest().build(this)
         .checkin(checkinInfo)
-        .app("com.google.android.gms", CERTIFICATE.lowercase(), BuildConfig.VERSION_CODE)
+        .app(Constants.GMS_PACKAGE_NAME, CERTIFICATE.lowercase(), BuildConfig.VERSION_CODE)
         .sender(GCM_REGISTER_SENDER)
-        .extraParam("subscription", GCM_REGISTER_SUBSCRIPTION)
-        .extraParam("X-subscription", GCM_REGISTER_SUBSCRIPTION)
-        .extraParam("subtype", GCM_REGISTER_SUBTYPE)
-        .extraParam("X-subtype", GCM_REGISTER_SUBTYPE)
         .extraParam("app_ver", BuildConfig.VERSION_CODE.toString())
         .extraParam("osv", "29")
         .extraParam("cliv", GCM_REGISTER_CLIV)
@@ -119,7 +112,8 @@ private suspend fun Context.registerForCryptAuth(checkinInfo: LastCheckinInfo, i
             "${it.substring(0, 2)}.${it.substring(2, 4)}.${it.substring(4, 6)} (190800-{{cl}})"
         })
         .info(GCM_REGISTER_INFO)
-)
+    return InternalRegistration.SCREEN_LOCK.register(this, request)
+}
 
 private suspend fun Context.authenticateForCryptAuth(accountName: String): String? {
     val cryptAuthServiceOauth2 = AuthConstants.SCOPE_OAUTH2 + Scopes.CRYPTAUTH

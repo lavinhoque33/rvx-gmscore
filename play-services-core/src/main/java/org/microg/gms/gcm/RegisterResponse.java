@@ -57,6 +57,10 @@ public class RegisterResponse {
     }
 
     long retrySeconds(long now) {
+        return retrySeconds(retryAfter, now);
+    }
+
+    public static long retrySeconds(String retryAfter, long now) {
         if (retryAfter == null) return -1;
         String value = retryAfter.trim();
         try {

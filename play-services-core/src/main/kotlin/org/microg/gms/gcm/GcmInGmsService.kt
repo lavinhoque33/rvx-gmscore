@@ -24,7 +24,10 @@ import androidx.legacy.content.WakefulBroadcastReceiver
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.microg.gms.auth.AuthConstants
 import org.microg.gms.auth.AuthManager
@@ -43,13 +46,12 @@ private const val KEY_GCM_REG_ACCOUNT_LIST = "accountList"
 
 private const val GMS_GCM_REGISTER_SCOPE = "GCM"
 private const val GMS_GCM_REGISTER_SENDER = "745476177629"
-private const val GMS_GCM_REGISTER_SUBTYPE = "745476177629"
-private const val GMS_GCM_REGISTER_SUBSCRIPTION = "745476177629"
 private const val GCM_GROUP_SENDER = "google.com"
 private const val GCM_GMS_REG_REFRESH_S = 604800L
 private const val GMS_GCM_OAUTH_SERVICE = "oauth2:https://www.googleapis.com/auth/gcm"
 
 class GcmInGmsService : LifecycleService() {
+    private val registrationLock = Mutex()
     private var sp: SharedPreferences? = null
     private var accountManager: AccountManager? = null
     private val chimeGmsRegistrationHelper by lazy { ChimeGmsRegistrationHelper(this) }
@@ -90,20 +92,23 @@ class GcmInGmsService : LifecycleService() {
 
     private suspend fun handleIntent(intent: Intent) {
         val action = intent.action
-        if (checkGmsGcmStatus()) {
-            Log.d(TAG, "handleIntent: checkGmsGcmStatus -> reset")
-            runCatching { registerGcmInGms(this, intent) }.onFailure {
-                Log.w(TAG, "handleIntent: registerGcmInGms error")
+        val registered = registrationLock.withLock {
+            if (!needsRegistration()) return@withLock true
+            try {
+                registerGcmInGms()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: RuntimeException) {
+                Log.w(TAG, "Account messaging registration unavailable")
+                false
             }
-            return
         }
+        if (!registered) return
         when (action) {
             GcmConstants.ACTION_C2DM_RECEIVE -> {
-                Log.d(TAG, "start handle gcm message")
-                val callerIntent = Intent(ACTION_GCM_MESSAGE_RECEIVE)
-                callerIntent.setPackage(BuildConfig.APPLICATION_ID)
-                callerIntent.putExtras(intent)
-                sendOrderedBroadcast(callerIntent, null)
+                // Continue the original delivery after refresh; never rebroadcast the registration trigger.
+                val message = Intent(ACTION_GCM_MESSAGE_RECEIVE).setPackage(BuildConfig.APPLICATION_ID)
+                sendOrderedBroadcast(message.putExtras(intent), null)
             }
             ACTION_GCM_REGISTER_ALL_ACCOUNTS,
             ACTION_GCM_CONNECTED -> {
@@ -178,51 +183,35 @@ class GcmInGmsService : LifecycleService() {
         needRegisterAccounts.forEach { updateGroupsWithAccount(it, regId) }
     }
 
-    private suspend fun registerGcmInGms(context: Context, intent: Intent) {
-        Log.i(TAG, "Registering GMS")
-        val regId = withContext(Dispatchers.IO) {
-            val request = RegisterRequest().build(context)
-                .checkin(LastCheckinInfo.read(context))
-                .app(Constants.GMS_PACKAGE_NAME, Constants.GMS_PACKAGE_SIGNATURE_SHA1, BuildConfig.VERSION_CODE)
-                .sender(GMS_GCM_REGISTER_SENDER)
-                .extraParam("subscription", GMS_GCM_REGISTER_SUBSCRIPTION)
-                .extraParam("X-subscription", GMS_GCM_REGISTER_SUBSCRIPTION)
-                .extraParam("subtype", GMS_GCM_REGISTER_SUBTYPE)
-                .extraParam("X-subtype", GMS_GCM_REGISTER_SUBTYPE)
-                .extraParam("scope", GMS_GCM_REGISTER_SCOPE)
-            val gcmDatabase = GcmDatabase(context)
-            ensureAppRegistrationAllowed(context, gcmDatabase, request.app)
-            completeRegisterRequest(context, gcmDatabase, request).getString(GcmConstants.EXTRA_REGISTRATION_ID)
-        }
-        if (regId == null) {
-            Log.w(TAG, "registerGcmInGms reg id is null")
-            return
-        }
-        val sharedPreferencesEditor = sp?.edit()
-        sharedPreferencesEditor?.putLong(KEY_GCM_ANDROID_ID, LastCheckinInfo.read(context).androidId)
-        sharedPreferencesEditor?.putString(KEY_GCM_REG_ID, regId)
-        sharedPreferencesEditor?.putString(KEY_GCM_REG_SENDER, GMS_GCM_REGISTER_SENDER)
-        sharedPreferencesEditor?.putLong(KEY_GCM_REG_TIME, System.currentTimeMillis())
-        sharedPreferencesEditor?.remove(KEY_GCM_REG_ACCOUNT_LIST)
-        chimeGmsRegistrationHelper.resetAllData()
-        if (sharedPreferencesEditor?.commit() == false) {
-            Log.d(TAG, "Failed to write GMS registration")
-        } else {
-            Log.d(TAG, "registerGcmInGms: registration stored, resending trigger")
-            Intent(intent.action).apply {
-                setPackage(BuildConfig.APPLICATION_ID)
-                putExtras(intent)
-            }.let { sendBroadcast(it) }
-        }
+    private suspend fun registerGcmInGms(): Boolean = withContext(Dispatchers.IO) {
+        val context = this@GcmInGmsService
+        val checkin = LastCheckinInfo.read(context)
+        val request = RegisterRequest().build(context)
+            .checkin(checkin)
+            .app(Constants.GMS_PACKAGE_NAME, Constants.GMS_PACKAGE_SIGNATURE_SHA1, BuildConfig.VERSION_CODE)
+            .sender(GMS_GCM_REGISTER_SENDER)
+            .extraParam("scope", GMS_GCM_REGISTER_SCOPE)
+        val regId = InternalRegistration.ACCOUNT.register(context, request) ?: return@withContext false
+        val stored = requireNotNull(sp).edit()
+            .putLong(KEY_GCM_ANDROID_ID, checkin.androidId)
+            .putString(KEY_GCM_REG_ID, regId)
+            .putString(KEY_GCM_REG_SENDER, GMS_GCM_REGISTER_SENDER)
+            .putLong(KEY_GCM_REG_TIME, System.currentTimeMillis())
+            .remove(KEY_GCM_REG_ACCOUNT_LIST)
+            .commit()
+        if (stored) chimeGmsRegistrationHelper.resetAllData()
+        stored
     }
 
-    private fun checkGmsGcmStatus(): Boolean {
+    private fun needsRegistration(): Boolean {
         val targetId = LastCheckinInfo.read(this).androidId
         val regSender = sp?.getString(KEY_GCM_REG_SENDER, null)
         val regId = sp?.getString(KEY_GCM_REG_ID, null)
         val androidId = sp?.getLong(KEY_GCM_ANDROID_ID, 0)
         val regTime = sp?.getLong(KEY_GCM_REG_TIME, 0) ?: 0L
-        return targetId != androidId || regSender == null || regId == null || regTime + GCM_GMS_REG_REFRESH_S * 1000 < System.currentTimeMillis()
+        val age = System.currentTimeMillis() - regTime
+        return targetId == 0L || targetId != androidId || regSender != GMS_GCM_REGISTER_SENDER ||
+            regId.isNullOrBlank() || age !in 0 until GCM_GMS_REG_REFRESH_S * 1000
     }
 }
 

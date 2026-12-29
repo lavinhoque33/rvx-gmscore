@@ -17,6 +17,16 @@
     <string name="rvx_transport_send_failed">Android did not accept the broadcast</string>
     <string name="rvx_transport_registered">App registration succeeded</string>
     <string name="rvx_transport_register_failed">App registration failed</string>
+    <string name="rvx_internal_registered">Companion service registration succeeded</string>
+    <string name="rvx_account_registration_failed">Companion account messaging registration failed</string>
+    <string name="rvx_account_registration_throttled">Companion account messaging registration rate limited</string>
+    <string name="rvx_cert_registration_failed">Companion app certification registration failed</string>
+    <string name="rvx_cert_scope_rejected">App certification scope rejected. App push registrations are separate.</string>
+    <string name="rvx_cert_registration_throttled">Companion app certification registration rate limited</string>
+    <string name="rvx_lock_registration_failed">Companion screen lock registration failed</string>
+    <string name="rvx_lock_registration_throttled">Companion screen lock registration rate limited</string>
+    <string name="rvx_device_key_rejected">App certification key request rejected</string>
+    <string name="rvx_device_key_unavailable">App certification key service unavailable</string>
     <string name="rvx_transport_throttled">App registration rate limited</string>
     <string name="rvx_transport_checked_in">Device check-in succeeded</string>
     <string name="rvx_transport_checkin_failed">Device check-in failed</string>

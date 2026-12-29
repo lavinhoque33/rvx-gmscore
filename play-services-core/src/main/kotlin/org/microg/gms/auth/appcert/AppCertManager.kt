@@ -7,7 +7,7 @@
 package org.microg.gms.auth.appcert
 
 import android.content.Context
-import android.database.Cursor
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import com.android.volley.NetworkResponse
@@ -18,20 +18,21 @@ import com.android.volley.toolbox.Volley
 import com.google.android.gms.BuildConfig
 import com.google.android.gms.droidguard.DroidGuardClient
 import com.google.android.gms.tasks.await
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.ByteString.Companion.of
 import org.microg.gms.checkin.LastCheckinInfo
 import org.microg.gms.common.Constants
-import org.microg.gms.gcm.GcmConstants
-import org.microg.gms.gcm.GcmDatabase
+import org.microg.gms.gcm.ConnectionHealth
+import org.microg.gms.gcm.InternalRegistration
 import org.microg.gms.gcm.RegisterRequest
-import org.microg.gms.gcm.completeRegisterRequest
+import org.microg.gms.gcm.RegisterResponse
+import org.microg.gms.gcm.RegistrationRetry
+import org.microg.gms.gcm.TransportEvent
 import org.microg.gms.profile.Build
 import org.microg.gms.profile.ProfileManager
-import org.microg.gms.settings.SettingsContract.CheckIn
-import org.microg.gms.settings.SettingsContract.getSettings
 import org.microg.gms.utils.digest
 import org.microg.gms.utils.getCertificates
 import org.microg.gms.utils.singleInstanceOf
@@ -58,16 +59,21 @@ class AppCertManager(private val context: Context) {
 
     suspend fun fetchDeviceKey(): Boolean {
         ProfileManager.ensureInitialized(context)
-        if (deviceKeyCacheTime == 0L) readDeviceKey()
         deviceKeyLock.withLock {
             try {
+                if (deviceKeyCacheTime == 0L) readDeviceKey()
                 val currentTime = System.currentTimeMillis()
-                if (deviceKeyCacheTime > 0 && currentTime - deviceKeyCacheTime < DEVICE_KEY_TIMEOUT) {
+                if (deviceKeyCacheTime > 0 && currentTime - deviceKeyCacheTime in 0 until DEVICE_KEY_TIMEOUT) {
                     return deviceKey != null
                 }
-                Log.w(TAG, "DeviceKeys for app certifications are experimental")
-                deviceKeyCacheTime = currentTime
+                if (!keyRetry.ready(SystemClock.elapsedRealtime())) return false
                 val lastCheckinInfo = LastCheckinInfo.read(context)
+                val registration = RegisterRequest().build(context)
+                    .checkin(lastCheckinInfo)
+                    .app(Constants.GMS_PACKAGE_NAME, Constants.GMS_PACKAGE_SIGNATURE_SHA1, BuildConfig.VERSION_CODE)
+                    .sender(REGISTER_SENDER)
+                    .extraParam("scope", REGISTER_SCOPE)
+                val token = InternalRegistration.CERTIFICATION.register(context, registration) ?: return false
                 val androidId = lastCheckinInfo.androidId
                 val sessionId = Random.nextLong()
                 val data = hashMapOf(
@@ -78,19 +84,11 @@ class AppCertManager(private val context: Context) {
                 )
                 val droidGuardResult = try {
                     DroidGuardClient.getResults(context, "devicekey", data).await()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     null
                 }
-                val token = completeRegisterRequest(context, GcmDatabase(context), RegisterRequest().build(context)
-                        .checkin(lastCheckinInfo)
-                        .app("com.google.android.gms", Constants.GMS_PACKAGE_SIGNATURE_SHA1, BuildConfig.VERSION_CODE)
-                        .sender(REGISTER_SENDER)
-                        .extraParam("subscription", REGISTER_SUBSCRIPTION)
-                        .extraParam("X-subscription", REGISTER_SUBSCRIPTION)
-                        .extraParam("subtype", REGISTER_SUBTYPE)
-                        .extraParam("X-subtype", REGISTER_SUBTYPE)
-                        .extraParam("scope", REGISTER_SCOPE))
-                        .getString(GcmConstants.EXTRA_REGISTRATION_ID)
                 val request = DeviceKeyRequest(
                         droidGuardResult = droidGuardResult,
                         androidId = lastCheckinInfo.androidId,
@@ -100,7 +98,8 @@ class AppCertManager(private val context: Context) {
                 )
                 Log.d(TAG, "Requesting device key")
                 val deferredResponse = CompletableDeferred<ByteArray?>()
-                queue.add(object : Request<ByteArray?>(Method.POST, "https://android.googleapis.com/auth/devicekey", null) {
+                val endpoint = "https://android.googleapis.com/auth/devicekey"
+                val call = object : Request<ByteArray?>(Method.POST, endpoint, null) {
                     override fun getBody(): ByteArray = request.encode()
 
                     override fun getBodyContentType(): String = "application/octet-stream"
@@ -114,13 +113,7 @@ class AppCertManager(private val context: Context) {
                     }
 
                     override fun deliverError(error: VolleyError) {
-                        if (error.networkResponse != null) {
-                            Log.d(TAG, "Device key request rejected by server")
-                        } else {
-                            Log.d(TAG, "Device key request got no response")
-                        }
-                        deviceKeyCacheTime = 0
-                        deferredResponse.complete(null)
+                        deferredResponse.completeExceptionally(error)
                     }
 
                     override fun deliverResponse(response: ByteArray?) {
@@ -135,49 +128,53 @@ class AppCertManager(private val context: Context) {
                                 "device" to androidId.toString(16)
                         )
                     }
-                })
-                val deviceKeyBytes = deferredResponse.await() ?: return false
-                context.openFileOutput("device_key", Context.MODE_PRIVATE).use {
-                    it.write(deviceKeyBytes)
                 }
-                context.getFileStreamPath("device_key").setLastModified(currentTime)
-                deviceKey = DeviceKey.ADAPTER.decode(deviceKeyBytes)
+                queue.add(call)
+                val bytes = try {
+                    deferredResponse.await() ?: throw VolleyError()
+                } catch (e: CancellationException) {
+                    call.cancel()
+                    throw e
+                }
+                val key = DeviceKey.ADAPTER.decode(bytes)
+                if (key.macSecret == null) throw VolleyError()
+                context.openFileOutput("device_key", Context.MODE_PRIVATE).use { it.write(bytes) }
+                deviceKeyCacheTime = currentTime
+                deviceKey = key
+                keyRetry.succeeded()
                 return true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Fetching device key failed")
+                val response = (e as? VolleyError)?.networkResponse
+                val status = response?.statusCode ?: 0
+                val seconds = RegisterResponse.retrySeconds(response?.headers?.get("Retry-After"),
+                    System.currentTimeMillis())
+                keyRetry.failed(SystemClock.elapsedRealtime(), status, seconds)
+                val event = if (status in 400..499) TransportEvent.DEVICE_KEY_REJECTED
+                    else TransportEvent.DEVICE_KEY_UNAVAILABLE
+                ConnectionHealth.record(context, event)
                 return false
             }
         }
     }
 
     suspend fun getSpatulaHeader(packageName: String): String? {
-        val deviceKey = deviceKey ?: if (fetchDeviceKey()) deviceKey else null
-        val packageCertificateHash = context.packageManager.getCertificates(packageName).firstOrNull()?.digest("SHA1")?.toBase64(Base64.NO_WRAP)
-        val proto = if (deviceKey != null) {
-            val macSecret = deviceKey.macSecret?.toByteArray()
-            if (macSecret == null) {
-                Log.w(TAG, "Invalid device key: no MAC secret")
-                return null
-            }
-            val mac = Mac.getInstance("HMACSHA256")
-            mac.init(SecretKeySpec(macSecret, "HMACSHA256"))
-            val hmac = mac.doFinal("$packageName$packageCertificateHash".toByteArray())
-            SpatulaHeaderProto(
-                    packageInfo = SpatulaHeaderProto.PackageInfo(packageName, packageCertificateHash),
-                    hmac = of(*hmac),
-                    deviceId = deviceKey.deviceId,
-                    keyId = deviceKey.keyId,
-                    keyCert = deviceKey.keyCert ?: of()
-            )
-        } else {
-            Log.d(TAG, "Using fallback spatula header based on Android ID")
-            val androidId = getSettings(context, CheckIn.getContentUri(context), arrayOf(CheckIn.ANDROID_ID)) { cursor: Cursor -> cursor.getLong(0) }
-            SpatulaHeaderProto(
-                    packageInfo = SpatulaHeaderProto.PackageInfo(packageName, packageCertificateHash),
-                    deviceId = androidId
-            )
-            return null // TODO
-        }
+        if (!fetchDeviceKey()) return null
+        val key = deviceKey ?: return null
+        val packageCertificateHash = context.packageManager.getCertificates(packageName).firstOrNull()
+            ?.digest("SHA1")?.toBase64(Base64.NO_WRAP) ?: return null
+        val macSecret = key.macSecret?.toByteArray() ?: return null
+        val mac = Mac.getInstance("HMACSHA256")
+        mac.init(SecretKeySpec(macSecret, "HMACSHA256"))
+        val hmac = mac.doFinal("$packageName$packageCertificateHash".toByteArray())
+        val proto = SpatulaHeaderProto(
+            packageInfo = SpatulaHeaderProto.PackageInfo(packageName, packageCertificateHash),
+            hmac = of(*hmac),
+            deviceId = key.deviceId,
+            keyId = key.keyId,
+            keyCert = key.keyCert ?: of()
+        )
         Log.d(TAG, "Created spatula header")
         return Base64.encodeToString(proto.encode(), Base64.NO_WRAP)
     }
@@ -186,8 +183,7 @@ class AppCertManager(private val context: Context) {
         private const val TAG = "AppCertManager"
         private const val DEVICE_KEY_TIMEOUT = 60 * 60 * 1000L
         private const val REGISTER_SENDER = "745476177629"
-        private const val REGISTER_SUBTYPE = "745476177629"
-        private const val REGISTER_SUBSCRIPTION = "745476177629"
+        private val keyRetry = RegistrationRetry()
         private const val REGISTER_SCOPE = "DeviceKeyRequest"
         private val deviceKeyLock = Mutex()
         private var deviceKey: DeviceKey? = null

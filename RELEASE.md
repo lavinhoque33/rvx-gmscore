@@ -12,6 +12,9 @@ Optional companion based on microG 0.3.19.252432. Android package `app.rvx.andro
   Revoking local access does not withdraw Google-side consent or clear credentials already held by an app.
 - Messaging diagnostics show recent connection changes, dispatch failures and background restrictions.
   Reconnect manually or test a local notification. A local test does not check remote delivery.
+  Companion service registration errors are shown separately from client registration failures. The companion
+  waits at least a day before retrying a rejected app certification scope, even after a restart.
+  YouTube and Music can still register. Registration alone does not confirm that remote notifications arrive.
 - Check for updates and review release notes before installing. Official builds offer daily checks on
   Android 5 and newer. Prerelease notifications are optional.
 - Preview a diagnostic report before sharing, or save and restore update and messaging preferences.

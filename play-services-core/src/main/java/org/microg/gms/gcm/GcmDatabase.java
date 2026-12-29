@@ -210,8 +210,8 @@ public class GcmDatabase extends SQLiteOpenHelper {
     /**
      * Only fixed categories are stored, never raw server responses.
      */
-    private static String toErrorCategory(String error) {
-        if (TextUtils.isEmpty(error)) return error;
+    static String toErrorCategory(String error) {
+        if (error == null || error.isEmpty()) return error;
 
         String trimmedError = error.trim();
         return KNOWN_ERRORS.contains(trimmedError) ? trimmedError : ERROR_CATEGORY_UNKNOWN;
