@@ -4,14 +4,32 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/nav_settings"
-    app:startDestination="@id/settingsFragment">
+    app:startDestination="@id/rvxDashboard">
 
-    <!-- Start -->
+    <fragment
+        android:id="@+id/rvxDashboard"
+        android:name="org.microg.gms.ui.RvxDashboardFragment"
+        android:label="@string/rvx_companion_name" />
+
+    <fragment
+        android:id="@+id/messagingDiagnosticsFragment"
+        android:name="org.microg.gms.ui.MessagingDiagnosticsFragment"
+        android:label="@string/rvx_dashboard_diagnostics" />
+
+    <fragment
+        android:id="@+id/rvxUpdates"
+        android:name="org.microg.gms.update.UpdatesFragment"
+        android:label="@string/rvx_updates_title" />
+
+    <fragment
+        android:id="@+id/rvxBackup"
+        android:name="org.microg.gms.ui.RvxBackupFragment"
+        android:label="@string/rvx_dashboard_backup" />
 
     <fragment
         android:id="@+id/settingsFragment"
         android:name="org.microg.gms.ui.SettingsFragment"
-        android:label="@string/rvx_companion_name">
+        android:label="@string/rvx_dashboard_advanced">
         <action
             android:id="@+id/openSelfcheck"
             app:destination="@id/selfcheckFragment" />

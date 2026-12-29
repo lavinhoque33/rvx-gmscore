@@ -4,7 +4,9 @@
   ~ Modified by lavin33, 2026-12-04
   -->
 <resources>
-    <string name="rvx_companion_information">Lite supports QR and barcode scanning. For face detection or document
-        scanning, install the full edition. Both editions use the same account and settings.
-        Use a test account only. Diagnostic logs may contain sensitive data. Do not share them.</string>
+    <string name="rvx_companion_information">RVX GmsCore Lite is an optional companion for sign-in and notifications.
+        It runs alongside Google Play services and other GmsCore apps.\n\nSelect RVX GmsCore (app.rvx) when patching
+        each app, then open it to sign in and allow notifications. Accounts do not transfer between providers.
+        Lite includes QR and barcode scanning.\n\nCompatibility is experimental.
+        Share only the previewed support report, never raw logs.</string>
 </resources>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2026 lavin33
+  ~ SPDX-License-Identifier: Apache-2.0
+  ~ Modified by lavin33, 2026-12-04
+  -->
+<resources>
+    <string name="rvx_messaging_title">Messaging diagnostics</string>
+    <string name="rvx_msg_connection">Cloud Messaging connection</string>
+    <string name="rvx_msg_connected">Connected</string>
+    <string name="rvx_msg_unavailable">Connection status unavailable</string>
+    <string name="rvx_msg_disabled">Cloud Messaging is off</string>
+    <string name="rvx_msg_checkin">Device registration is off</string>
+    <string name="rvx_msg_offline">No active network</string>
+    <string name="rvx_msg_network_disabled">Messaging is off for this network</string>
+    <string name="rvx_msg_reconnect">Reconnect</string>
+    <string name="rvx_msg_requested">Reconnect requested. Check connection status for the result.</string>
+    <string name="rvx_msg_not_requested">Reconnect not requested. Check network and registration settings.</string>
+    <string name="rvx_msg_history">Recent connection events</string>
+    <string name="rvx_msg_event">%1$s · %2$s</string>
+    <string name="rvx_msg_none">Not recorded</string>
+    <string name="rvx_msg_test">Post a local test notification</string>
+    <string name="rvx_msg_test_hint">Tests only this app. No cloud message is sent or delivered to another app.</string>
+    <string name="rvx_msg_channel">Local notification tests</string>
+    <string name="rvx_msg_test_title">Local notification test</string>
+    <string name="rvx_msg_test_body">Created on this device. This does not test cloud delivery or client apps.</string>
+    <string name="rvx_msg_posted">Local test sent to Android. Check the notification shade.</string>
+    <string name="rvx_msg_test_failed">Android could not accept the local notification.</string>
+    <string name="rvx_msg_test_settings">Notification settings for this app</string>
+    <string name="rvx_msg_blocked">Allow notifications in Android settings to run the local test.</string>
+    <string name="rvx_msg_channel_blocked">Enable the local test channel in Android settings.</string>
+    <string name="rvx_msg_allowed">App notifications allowed. Individual channels and device settings still apply.</string>
+    <string name="rvx_msg_android">Android notification settings</string>
+    <string name="rvx_msg_permission_yes">Notification permission granted. Check individual channels in Android.</string>
+    <string name="rvx_msg_permission_no">Notification permission not granted. Review permissions in Android.</string>
+    <string name="rvx_msg_permission_unknown">Check notification access in Android app settings.</string>
+    <string name="rvx_msg_background">Background activity and app settings</string>
+    <string name="rvx_msg_background_hint">Check battery restrictions and background data if messages arrive late.</string>
+    <string name="rvx_msg_settings_unavailable">Android settings are unavailable.</string>
+    <string name="rvx_msg_account">Review account permissions</string>
+    <string name="rvx_msg_delivery">Messaging activity</string>
+    <string name="rvx_msg_registration">Registration</string>
+    <string name="rvx_msg_reg_error">A registration or removal error was recorded.</string>
+    <string name="rvx_msg_ask">Approval required on the first registration request.</string>
+    <string name="rvx_msg_denied">New registrations are blocked for this app.</string>
+    <string name="rvx_msg_wake_wait">Allow registration first to change background startup.</string>
+    <string name="rvx_msg_wake_confirm">Saving this choice also explicitly allows this app to register. Continue?</string>
+    <string name="rvx_msg_received">Last message received by the service</string>
+    <string name="rvx_msg_dispatch">Last dispatch attempt to the app</string>
+    <string name="rvx_msg_failures">Recorded delivery failures</string>
+    <string name="rvx_msg_error">Last delivery error</string>
+    <string name="rvx_msg_traffic">Total traffic, including outgoing messages</string>
+    <string name="rvx_msg_display">Dispatch does not confirm that the app processed or displayed a notification.</string>
+</resources>

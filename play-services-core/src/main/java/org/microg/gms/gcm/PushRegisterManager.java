@@ -76,9 +76,18 @@ public class PushRegisterManager {
                     ? request.getResponse()
                     : RegisterResponse.register(request.app, request.sender,
                             cleanup -> sendRegistration(context, database, request, cleanup));
-            return handleResponse(database, request, response, requestId);
+            Bundle result = handleResponse(database, request, response, requestId);
+            if (!request.delete) {
+                boolean throttled = response.status == 429 || response.status == 503
+                        || result.getLong(EXTRA_RETRY_AFTER, 0) > 0;
+                TransportEvent event = result.containsKey(EXTRA_REGISTRATION_ID) ? TransportEvent.REGISTERED
+                        : throttled ? TransportEvent.THROTTLED : TransportEvent.REGISTER_FAILED;
+                ConnectionHealth.record(context, event, request.app);
+            }
+            return result;
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "Registration request failed");
+            if (!request.delete) ConnectionHealth.record(context, TransportEvent.REGISTER_FAILED, request.app);
             Bundle result = new Bundle();
             result.putString(EXTRA_ERROR, attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId));
             return result;

@@ -18,6 +18,9 @@
 
 package org.microg.gms.auth.login;
 
+import org.microg.gms.accountaction.AccountHealth;
+import org.microg.gms.auth.AccountPolicy;
+
 import android.accounts.Account;
 import android.accounts.AccountAuthenticatorResponse;
 import android.accounts.AccountManager;
@@ -188,6 +191,10 @@ public class LoginActivity extends AssistantActivity {
             reAuthAccount = getIntent().getParcelableExtra(EXTRA_RE_AUTH_ACCOUNT);
             isReAuth = reAuthAccount != null;
         }
+        if ((this instanceof AccountRepairActivity && !isReAuth) || (isReAuth && !hasRepairTarget())) {
+            finish();
+            return;
+        }
         if (android.os.Build.VERSION.SDK_INT < 21 || isReAuth) {
             init();
         } else {
@@ -231,13 +238,25 @@ public class LoginActivity extends AssistantActivity {
         if (response != null) {
             response.onError(AccountManager.ERROR_CODE_CANCELED, "Canceled");
         }
-        if (SDK_INT >= 21) { finishAndRemoveTask(); } else finish();
+        finishLogin();
     }
 
     @Override
     public void onBackPressed() {
         super.onBackPressed();
         loginCanceled();
+    }
+
+    private void finishLogin() {
+        if (SDK_INT >= 21 && !(this instanceof AccountRepairActivity)) finishAndRemoveTask();
+        else finish();
+    }
+
+    private boolean hasRepairTarget() {
+        for (Account account : accountManager.getAccountsByType(accountType)) {
+            if (account.equals(reAuthAccount)) return true;
+        }
+        return false;
     }
 
     private void init() {
@@ -355,12 +374,19 @@ public class LoginActivity extends AssistantActivity {
                 .getResponseAsync(new HttpFormClient.Callback<AuthResponse>() {
                     @Override
                     public void onResponse(AuthResponse response) {
-                        Account account = new Account(response.email, accountType);
-                        if (isReAuth && reAuthAccount != null && reAuthAccount.name.equals(account.name)) {
-                            accountManager.removeAccount(account, future -> saveAccount(account, response), null);
-                        } else {
-                            saveAccount(account, response);
+                        if (isReAuth && (isFinishing() || isDestroyed())) return;
+                        if (isReAuth && (!hasRepairTarget() || TextUtils.isEmpty(response.token)
+                                || !AccountPolicy.INSTANCE.canRepair(reAuthAccount.name, response.email,
+                                        accountManager.getUserData(reAuthAccount, "GoogleUserId"),
+                                        response.accountId))) {
+                            runOnUiThread(() -> {
+                                showError(R.string.rvx_account_repair_failed);
+                                setNextButtonText(android.R.string.ok);
+                            });
+                            state = -2;
+                            return;
                         }
+                        saveAccount(new Account(response.email, accountType), response);
                     }
 
                     @Override
@@ -376,7 +402,12 @@ public class LoginActivity extends AssistantActivity {
     }
 
     private void saveAccount(Account account, AuthResponse response) {
-        if (accountManager.addAccountExplicitly(account, response.token, null)) {
+        if (isReAuth || accountManager.addAccountExplicitly(account, response.token, null)) {
+            if (isReAuth) {
+                // Updating in place preserves other app grants, sync settings and account visibility.
+                accountManager.setPassword(account, response.token);
+                AccountHealth.authenticated(accountManager, account);
+            }
             accountManager.setAuthToken(account, "SID", response.Sid);
             accountManager.setAuthToken(account, "LSID", response.LSid);
             accountManager.setUserData(account, "flags", "1");
@@ -436,13 +467,13 @@ public class LoginActivity extends AssistantActivity {
                         String accountId = PeopleManager.loadUserInfo(LoginActivity.this, account);
                         if (!TextUtils.isEmpty(accountId))
                             accountManager.setUserData(account, "GoogleUserId", accountId);
-                        if (isAuthVisible(LoginActivity.this) && SDK_INT >= 26) {
+                        if (!isReAuth && isAuthVisible(LoginActivity.this) && SDK_INT >= 26) {
                             accountManager.setAccountVisibility(account, PACKAGE_NAME_KEY_LEGACY_NOT_VISIBLE, VISIBILITY_USER_MANAGED_VISIBLE);
                         }
                         checkin(true);
                         returnSuccessResponse(account);
                         notifyGcmGroupUpdate(account.name);
-                        if (SDK_INT >= 21) { finishAndRemoveTask(); } else finish();
+                        finishLogin();
                     }
 
                     @Override

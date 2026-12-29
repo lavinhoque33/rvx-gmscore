@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by lavin33, 2026-12-04 -->
+<resources>
+    <string name="rvx_updates_title">Companion updates</string>
+    <string name="rvx_updates_version">Installed version</string>
+    <string name="rvx_updates_daily">Check daily</string>
+    <string name="rvx_updates_daily_info">Check GitHub for RVX GmsCore updates. Downloads start only on request.</string>
+    <string name="rvx_updates_private">Only official releases support daily checks and in-app updates.</string>
+    <string name="rvx_updates_legacy">Android 5 or later is required for daily checks.</string>
+    <string name="rvx_updates_notifications">Enable update notifications in Android settings</string>
+    <string name="rvx_updates_preview">Include prereleases</string>
+    <string name="rvx_updates_preview_info">Check for early builds too. They may be less reliable.</string>
+    <string name="rvx_updates_check">Check now</string>
+    <string name="rvx_updates_manual">Look for a newer RVX GmsCore release on GitHub.</string>
+    <string name="rvx_updates_checking">Checking GitHub…</string>
+    <string name="rvx_updates_current">No newer compatible release found.</string>
+    <string name="rvx_updates_found">A newer version is available.</string>
+    <string name="rvx_updates_check_failed">Could not check for a compatible release. Try again later.</string>
+    <string name="rvx_updates_available">RVX GmsCore %1$s is available. Tap to review the update.</string>
+    <string name="rvx_updates_notes">Release notes</string>
+    <string name="rvx_updates_preview_name">%1$s (prerelease)</string>
+    <string name="rvx_updates_no_notes">No notes were published for this release.</string>
+    <string name="rvx_updates_download">Download and verify</string>
+    <string name="rvx_updates_asset">%1$s · %2$s</string>
+    <string name="rvx_updates_downloading">Downloading and verifying the update…</string>
+    <string name="rvx_updates_failed">Download or verification failed. Nothing was installed.</string>
+    <string name="rvx_updates_verified">Verified the update and its signing certificate.</string>
+    <string name="rvx_updates_install">Review and install in Android</string>
+    <string name="rvx_updates_permission">Allow installs from this app</string>
+    <string name="rvx_updates_permission_info">Grant permission in Android, then return here to install.</string>
+    <string name="rvx_updates_not_installed">Installation was canceled or blocked by Android.</string>
+    <string name="rvx_updates_unavailable">No compatible system app is available for this action.</string>
+    <string name="rvx_updates_save">Save verified APK to install manually</string>
+    <string name="rvx_updates_saving">Saving the verified APK…</string>
+    <string name="rvx_updates_saved">Open the saved APK from your file manager to review and install it.</string>
+    <string name="rvx_updates_save_failed">Could not save the APK. Try again.</string>
+    <string name="rvx_updates_skip">Skip this version</string>
+    <string name="rvx_updates_unskip">Stop skipping this version</string>
+    <string name="rvx_updates_later">Remind me later</string>
+    <string name="rvx_updates_reminder">Notify me at the first daily check after 24 hours.</string>
+    <string name="rvx_updates_deferred">Reminder scheduled for the next check after 24 hours.</string>
+</resources>

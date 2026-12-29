@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by lavin33, 2026-12-04 -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference
+        android:key="export"
+        android:title="@string/rvx_backup_export"
+        android:icon="@drawable/ic_rvx_backup" />
+    <Preference
+        android:key="import"
+        android:title="@string/rvx_backup_restore"
+        android:icon="@drawable/ic_refresh" />
+    <org.microg.gms.ui.FooterPreference
+        android:selectable="false"
+        android:title="@string/rvx_backup_scope" />
+</PreferenceScreen>

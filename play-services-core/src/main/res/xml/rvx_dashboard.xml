@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by lavin33, 2026-12-04 -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference
+        android:key="health"
+        android:icon="@drawable/ic_circle_pending"
+        android:title="@string/rvx_checking" />
+    <PreferenceCategory android:key="clients" android:title="@string/rvx_clients" />
+    <PreferenceCategory android:title="@string/rvx_service_health">
+        <Preference
+            android:key="accounts"
+            android:icon="@drawable/ic_manage_accounts"
+            android:title="@string/pref_accounts_title" />
+        <Preference
+            android:key="registration"
+            android:icon="@drawable/ic_device_login"
+            android:title="@string/service_name_checkin" />
+        <Preference
+            android:key="push"
+            android:icon="@drawable/ic_cloud_bell"
+            android:title="@string/service_name_mcs" />
+        <Preference
+            android:key="battery"
+            android:icon="@drawable/ic_rvx_battery"
+            android:title="@string/rvx_battery" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/rvx_tools">
+        <Preference
+            android:key="diagnostics"
+            android:icon="@drawable/ic_check_list"
+            android:title="@string/rvx_dashboard_diagnostics"
+            android:summary="@string/rvx_diagnostics_summary" />
+        <Preference
+            android:key="report"
+            android:icon="@drawable/ic_info_outline"
+            android:title="@string/rvx_report"
+            android:summary="@string/rvx_report_summary" />
+        <Preference
+            android:key="updates"
+            android:icon="@drawable/ic_refresh"
+            android:title="@string/rvx_updates_title" />
+        <Preference
+            android:key="backup"
+            android:icon="@drawable/ic_rvx_backup"
+            android:title="@string/rvx_dashboard_backup" />
+        <Preference
+            android:key="advanced"
+            android:icon="@drawable/dots_horizontal"
+            android:title="@string/rvx_dashboard_advanced"
+            android:summary="@string/rvx_advanced_summary" />
+    </PreferenceCategory>
+</PreferenceScreen>

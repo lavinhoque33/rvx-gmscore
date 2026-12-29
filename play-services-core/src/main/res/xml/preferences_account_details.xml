@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by lavin33, 2026-12-04 -->
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -6,6 +7,27 @@
         app:iconSpaceReserved="false"
         app:key="pref_account_details_header"
         app:selectable="false" />
+
+    <Preference
+        app:icon="@drawable/ic_manage_accounts"
+        app:key="rvx_reauthenticate"
+        app:title="@string/rvx_account_reauth" />
+
+    <Preference
+        app:icon="@drawable/ic_refresh"
+        app:key="rvx_refresh"
+        app:title="@string/rvx_account_refresh" />
+
+    <Preference
+        app:icon="@drawable/ic_google_logo"
+        app:key="rvx_manage"
+        app:title="@string/rvx_account_manage" />
+
+    <Preference
+        app:icon="@drawable/ic_check_list"
+        app:key="rvx_access"
+        app:summary="@string/rvx_account_apps_note"
+        app:title="@string/rvx_account_apps" />
 
     <PreferenceCategory
         app:iconSpaceReserved="false"
@@ -51,5 +73,10 @@
             app:title="@string/pref_account_system_sync_title" />
 
     </PreferenceCategory>
+
+    <Preference
+        app:icon="@drawable/ic_delete"
+        app:key="rvx_remove"
+        app:title="@string/rvx_account_remove" />
 
 </PreferenceScreen>

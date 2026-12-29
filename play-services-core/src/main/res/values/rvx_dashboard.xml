@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by lavin33, 2026-12-04 -->
+<resources>
+    <string name="rvx_checking">Checking services…</string>
+    <string name="rvx_clients">Connected apps</string>
+    <string name="rvx_service_health">Service health</string>
+    <string name="rvx_tools">Support and maintenance</string>
+    <string name="rvx_dashboard_diagnostics">Messaging diagnostics</string>
+    <string name="rvx_diagnostics_summary">Test a local notification, reconnect or review connection history</string>
+    <string name="rvx_dashboard_advanced">Advanced settings</string>
+    <string name="rvx_advanced_summary">All microG features, optional permissions and system checks</string>
+    <string name="rvx_optional_checks">Optional system features. YouTube and Music do not need all these permissions
+        or a replacement for system Play services.</string>
+    <string name="rvx_no_clients">Connect an app</string>
+    <string name="rvx_setup">Select RVX GmsCore (app.rvx) under GmsCore support when patching each client.
+        Open the client, sign in separately and allow notifications. Installing this companion alone does not change
+        an existing client or move its accounts.</string>
+    <string name="rvx_other_provider">Uses %1$s instead of RVX</string>
+    <string name="rvx_client_summary">%1$s\n%2$s</string>
+    <string name="rvx_clients_summary">RVX apps: %1$d · Registered for push: %2$d\nTap to refresh</string>
+    <string name="rvx_push_registered">Registered for push</string>
+    <string name="rvx_push_missing">Not registered for push</string>
+    <string name="rvx_push_denied">Notification permission off</string>
+    <string name="rvx_client_disabled">App disabled</string>
+    <string name="rvx_health_unavailable">Status unavailable</string>
+    <string name="rvx_health_retry">Tap to check again</string>
+    <string name="rvx_no_account">No RVX account · Tap to add one</string>
+    <string name="rvx_accounts_summary">Accounts on this companion: %1$d</string>
+    <string name="rvx_registered_device">Last registration: %1$s</string>
+    <string name="rvx_checkin_pending">Waiting for device registration</string>
+    <string name="rvx_disabled">Disabled</string>
+    <string name="rvx_push_connected">Messaging connected</string>
+    <string name="rvx_push_disconnected">Messaging disconnected</string>
+    <string name="rvx_disabled_push">Messaging disabled</string>
+    <string name="rvx_disabled_checkin">Device registration disabled</string>
+    <string name="rvx_battery">Battery and background access</string>
+    <string name="rvx_power_restricted">Background activity restricted</string>
+    <string name="rvx_power_optimized">Battery optimization on</string>
+    <string name="rvx_power_exempt">Battery optimization off</string>
+    <string name="rvx_power_legacy">Check background access in Android settings</string>
+    <string name="rvx_power_help">%1$s\n\nIf notifications are delayed, allow background activity for RVX GmsCore.
+        On phones with sleeping app lists, check those lists too. Removing battery restrictions may increase power use.
+        This does not change notification permissions in YouTube or Music.</string>
+    <string name="rvx_power_allow">Request exemption</string>
+    <string name="rvx_android_app_settings">App settings</string>
+    <string name="rvx_no_handler">No app is available for this action.</string>
+    <string name="rvx_report">Export diagnostic report</string>
+    <string name="rvx_report_summary">Preview a report without accounts, device IDs or message contents</string>
+    <string name="rvx_share">Share</string>
+    <string name="rvx_dashboard_backup">Backup and restore</string>
+</resources>

@@ -46,7 +46,7 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
         try {
             boolean force = "android.provider.Telephony.SECRET_CODE".equals(intent.getAction());
 
-            if (CheckinPreferences.isEnabled(context) || force) {
+            if (CheckinPreferences.isEnabled(context)) {
                 LastCheckinInfo info = LastCheckinInfo.read(context);
                 if (!force && info.getAndroidId() != 0 && info.getSecurityToken() != 0
                         && info.getLastCheckin() > System.currentTimeMillis() - REGULAR_CHECKIN_INTERVAL) {
@@ -57,7 +57,7 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
 
                 ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
                 NetworkInfo networkInfo = cm.getActiveNetworkInfo();
-                if (networkInfo != null && networkInfo.isConnected() || force) {
+                if (networkInfo != null && networkInfo.isConnected()) {
                     Intent subIntent = new Intent(context, CheckinService.class);
                     subIntent.putExtra(EXTRA_FORCE_CHECKIN, force);
                     startWakefulService(new ForegroundServiceContext(context), subIntent);

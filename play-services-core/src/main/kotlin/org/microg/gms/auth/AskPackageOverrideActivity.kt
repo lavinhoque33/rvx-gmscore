@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth
@@ -105,8 +106,11 @@ class AskPackageOverrideActivity : AppCompatActivity(), OnCancelListener, OnClic
         if (which == DialogInterface.BUTTON_POSITIVE) {
             val requestingDigestString = requestingPackageCertificate.digest("SHA-256").toHexString("")
             val overrideCertificateDigestString = overrideCertificate.digest("SHA-256").toHexString("")
-            val overrideUserDataKey = "override.$requestingPackage:$requestingDigestString:$overridePackage:$overrideCertificateDigestString"
-            AccountManager.get(this).setUserData(Account(accountName, accountType), overrideUserDataKey, "1")
+            val overrideUserDataKey = "override.$requestingPackage:$requestingDigestString:" +
+                "$overridePackage:$overrideCertificateDigestString"
+            val account = Account(accountName, accountType)
+            LocalAccess.track(this, account, requestingPackage, overrideUserDataKey)
+            AccountManager.get(this).setUserData(account, overrideUserDataKey, "1")
             finishResult(RESULT_OK, Intent().apply { putExtra("retry", true) })
         } else {
             finishResult(RESULT_CANCELED)

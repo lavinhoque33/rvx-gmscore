@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 package org.microg.gms.checkin
 
@@ -26,6 +27,8 @@ object CheckinPreferences {
         }
         if (enabled) {
             context.sendOrderedBroadcast(Intent(context, TriggerReceiver::class.java), null)
+        } else {
+            org.microg.gms.gcm.McsService.stop(context)
         }
     }
 

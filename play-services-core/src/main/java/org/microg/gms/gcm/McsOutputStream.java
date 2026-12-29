@@ -44,7 +44,7 @@ public class McsOutputStream extends Thread implements Handler.Callback, Closeab
     private int streamId = 0;
 
     private final Handler mainHandler;
-    private Handler myHandler;
+    private volatile Handler myHandler;
 
     private volatile boolean closed = false;
 
@@ -67,7 +67,8 @@ public class McsOutputStream extends Thread implements Handler.Callback, Closeab
     public void run() {
         Looper.prepare();
         myHandler = new Handler(this);
-        mainHandler.dispatchMessage(mainHandler.obtainMessage(MSG_OUTPUT_READY));
+        if (closed) return;
+        mainHandler.sendEmptyMessage(MSG_OUTPUT_READY);
         Looper.loop();
     }
 
@@ -78,12 +79,12 @@ public class McsOutputStream extends Thread implements Handler.Callback, Closeab
                 try {
                     Log.d(TAG, "Sending MCS message");
                     writeInternal((Message) msg.obj, msg.arg1);
-                    mainHandler.dispatchMessage(mainHandler.obtainMessage(MSG_OUTPUT_DONE, msg.arg1, msg.arg2, msg.obj));
+                    mainHandler.obtainMessage(MSG_OUTPUT_DONE, msg.arg1, msg.arg2).sendToTarget();
                 } catch (IOException e) {
                     if (closed) {
                         Log.d(TAG, "We were closed already. Ignoring IOException");
                     } else {
-                        mainHandler.dispatchMessage(mainHandler.obtainMessage(MSG_OUTPUT_ERROR, e));
+                        mainHandler.obtainMessage(MSG_OUTPUT_ERROR, e).sendToTarget();
                     }
                 }
                 return true;
@@ -105,7 +106,7 @@ public class McsOutputStream extends Thread implements Handler.Callback, Closeab
     public void close() {
         if (!closed) {
             closed = true;
-            myHandler.getLooper().quit();
+            if (myHandler != null) myHandler.getLooper().quit();
             interrupt();
         }
     }

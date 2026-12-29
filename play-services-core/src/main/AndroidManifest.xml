@@ -175,6 +175,7 @@
     <uses-permission android:name="${vendorGroupId}.org.microg.gms.STATUS_BROADCAST" />
 
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission
@@ -302,6 +303,15 @@
                 android:resource="@xml/file_provider_paths"/>
         </provider>
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rvx_update_paths" />
+        </provider>
         <!-- Device Checkin -->
 
         <service android:name="org.microg.gms.checkin.CheckinService">
@@ -387,10 +397,12 @@
 
         <receiver
             android:name="org.microg.gms.gcm.ServiceInfoReceiver"
+            android:exported="false"
             android:process=":persistent" />
 
         <receiver
             android:name="org.microg.gms.gcm.TriggerReceiver"
+            android:exported="false"
             android:process=":persistent">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -523,6 +535,12 @@
         </activity>
 
         <activity
+            android:name="org.microg.gms.auth.login.AccountRepairActivity"
+            android:configChanges="keyboardHidden|keyboard|orientation|screenSize"
+            android:exported="false"
+            android:process=":ui"
+            android:theme="@style/Theme.LoginBlue" />
+        <activity
             android:name="org.microg.gms.auth.login.LoginActivity"
             android:configChanges="keyboardHidden|keyboard|orientation|screenSize"
             android:exported="true"
@@ -561,11 +579,13 @@
 
         <service
             android:name="org.microg.gms.update.UpdateCheckJobService"
+            android:process=":ui"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
             android:name="org.microg.gms.update.UpdateCheckScheduleReceiver"
+            android:process=":ui"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

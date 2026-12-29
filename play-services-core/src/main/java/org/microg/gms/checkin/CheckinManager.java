@@ -29,6 +29,8 @@ import org.microg.gms.auth.AuthRequest;
 import org.microg.gms.common.Constants;
 import org.microg.gms.common.DeviceConfiguration;
 import org.microg.gms.common.Utils;
+import org.microg.gms.gcm.ConnectionHealth;
+import org.microg.gms.gcm.TransportEvent;
 import org.microg.gms.gservices.GServices;
 import org.microg.gms.settings.SettingsContract;
 
@@ -47,6 +49,18 @@ public class CheckinManager {
             return null;
         if (!CheckinPreferences.isEnabled(context))
             return null;
+        try {
+            LastCheckinInfo result = requestCheckin(context, info);
+            if (result != null) ConnectionHealth.record(context, TransportEvent.CHECKED_IN);
+            return result;
+        } catch (IOException | RuntimeException e) {
+            ConnectionHealth.record(context, TransportEvent.CHECKIN_FAILED);
+            throw e;
+        }
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private static LastCheckinInfo requestCheckin(Context context, LastCheckinInfo info) throws IOException {
         List<CheckinClient.Account> accounts = new ArrayList<CheckinClient.Account>();
         AccountManager accountManager = AccountManager.get(context);
         String accountType = AuthConstants.DEFAULT_ACCOUNT_TYPE;

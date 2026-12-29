@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?><!--
   ~ SPDX-FileCopyrightText: 2020 microG Project Team
   ~ SPDX-License-Identifier: Apache-2.0
+  ~ Modified by lavin33, 2026-12-04
   -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -11,6 +12,44 @@
         tools:icon="@android:mipmap/sym_def_app_icon"
         tools:title="@tools:sample/lorem"
         app:allowDividerBelow="false" />
+
+    <PreferenceCategory
+        android:title="@string/rvx_msg_delivery"
+        app:iconSpaceReserved="false">
+        <Preference
+            android:key="pref_push_app_status"
+            android:title="@string/rvx_msg_registration"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="received"
+            android:title="@string/rvx_msg_received"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="dispatch"
+            android:title="@string/rvx_msg_dispatch"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="failures"
+            android:title="@string/rvx_msg_failures"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="last_error"
+            android:title="@string/rvx_msg_error"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="traffic"
+            android:title="@string/rvx_msg_traffic"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <org.microg.gms.ui.FooterPreference
+            android:selectable="false"
+            android:title="@string/rvx_msg_display" />
+    </PreferenceCategory>
 
     <PreferenceCategory
         android:key="prefcat_push_app_settings"
@@ -49,9 +88,17 @@
         android:layout="@layout/preference_category_no_label"
         app:iconSpaceReserved="false">
         <Preference
-            android:key="pref_push_app_status"
-            android:selectable="false"
-            tools:summary="Messages: 1000 (37 MB)\nLast message: 22 min ago\nRegistered since: 3 month ago"
-            app:iconSpaceReserved="false" />
+            android:key="notifications"
+            android:icon="@drawable/ic_cloud_bell"
+            android:title="@string/rvx_msg_android" />
+        <Preference
+            android:key="background"
+            android:icon="@drawable/ic_expand_apps"
+            android:title="@string/rvx_msg_background"
+            android:summary="@string/rvx_msg_background_hint" />
+        <Preference
+            android:key="accounts"
+            android:icon="@drawable/ic_manage_accounts"
+            android:title="@string/rvx_msg_account" />
     </PreferenceCategory>
 </PreferenceScreen>

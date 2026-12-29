@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: 2026 lavin33
+  ~ SPDX-License-Identifier: Apache-2.0
+  ~ Modified by lavin33, 2026-12-04
+  -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:title="@string/rvx_messaging_title">
+
+    <Preference
+        android:key="connection"
+        android:icon="@drawable/ic_cloud_bell"
+        android:selectable="false"
+        android:title="@string/rvx_msg_connection" />
+    <Preference
+        android:key="reconnect"
+        android:icon="@drawable/ic_check_list"
+        android:enabled="false"
+        android:title="@string/rvx_msg_reconnect" />
+    <Preference
+        android:key="local_test"
+        android:icon="@drawable/ic_cloud_bell"
+        android:summary="@string/rvx_msg_test_hint"
+        android:title="@string/rvx_msg_test" />
+    <Preference
+        android:key="notifications"
+        android:icon="@drawable/ic_check_list"
+        android:title="@string/rvx_msg_test_settings" />
+    <Preference
+        android:key="background"
+        android:icon="@drawable/ic_expand_apps"
+        android:summary="@string/rvx_msg_background_hint"
+        android:title="@string/rvx_msg_background" />
+
+    <PreferenceCategory
+        android:key="clients"
+        android:title="@string/prefcat_push_apps_title"
+        app:iconSpaceReserved="false" />
+    <PreferenceCategory
+        android:title="@string/rvx_msg_history"
+        app:iconSpaceReserved="false">
+        <Preference
+            android:key="history"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

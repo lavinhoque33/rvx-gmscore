@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?><!--
   ~ SPDX-FileCopyrightText: 2020 microG Project Team
   ~ SPDX-License-Identifier: Apache-2.0
+  ~ Modified by lavin33, 2026-12-04
   -->
 
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:title="Push notifications">
+    android:title="@string/service_name_mcs">
 
     <org.microg.gms.ui.SwitchBarPreference
         android:title="@string/gcm_enable_switch"
         android:key="pref_push_enabled"
         android:persistent="false" />
+
+    <Preference
+        android:key="messaging_diagnostics"
+        android:icon="@drawable/ic_check_list"
+        android:title="@string/rvx_messaging_title" />
 
     <PreferenceCategory
         android:key="prefcat_push_apps"

@@ -15,6 +15,7 @@ import android.net.Uri;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import org.microg.gms.accountaction.AccountHealth;
 import org.microg.gms.accountaction.AuthError;
 import org.microg.gms.accountaction.ErrorResolverKt;
 import org.microg.gms.accountaction.Reauthenticate;
@@ -123,7 +124,9 @@ public class AuthManager {
     }
 
     public void setPermitted(boolean value) {
-        setUserData(buildPermKey(), value ? "1" : "0");
+        String key = buildPermKey();
+        if (value) LocalAccess.track(context, getAccount(), packageName, key);
+        setUserData(key, value ? "1" : "0");
         if (SDK_INT >= 26 && value && packageName != null) {
             // Make account persistently visible as we already granted access
             accountManager.setAccountVisibility(getAccount(), packageName, AccountManager.VISIBILITY_VISIBLE);
@@ -136,11 +139,10 @@ public class AuthManager {
                 return true;
             }
         }
-        String perm = getUserData(buildPermKey());
-        if (!"1".equals(perm)) {
-            return false;
-        }
-        return true;
+        String key = buildPermKey();
+        if (!"1".equals(getUserData(key))) return false;
+        LocalAccess.track(context, getAccount(), packageName, key);
+        return "1".equals(getUserData(key));
     }
 
     public void setExpiry(long expiry) {
@@ -194,7 +196,10 @@ public class AuthManager {
 
     public String peekAuthToken() {
         Log.d(TAG, "peekAuthToken");
-        return getAccountManager().peekAuthToken(getAccount(), buildTokenKey());
+        String key = buildTokenKey();
+        if (getAccountManager().peekAuthToken(getAccount(), key) == null) return null;
+        LocalAccess.track(context, getAccount(), packageName, "perm." + key);
+        return getAccountManager().peekAuthToken(getAccount(), key);
     }
 
     public String getAuthToken() {
@@ -226,6 +231,7 @@ public class AuthManager {
 
     private void setAuthToken(String service, String auth, String grantedScopes) {
         String key = buildTokenKey(service);
+        if (auth != null) LocalAccess.track(context, getAccount(), packageName, "perm." + key);
         setUserData("GRANTS." + key, GrantedScopes.encode(auth, grantedScopes));
         getAccountManager().setAuthToken(getAccount(), key, auth);
         if (SDK_INT >= 26 && packageName != null && auth != null) {
@@ -384,7 +390,14 @@ public class AuthManager {
         } else {
             request.callerIsApp();
         }
-        AuthResponse response = request.getResponse();
+        AuthResponse response;
+        try {
+            response = request.getResponse();
+        } catch (NotOkayException rejection) {
+            AccountHealth.rejection(getAccountManager(), getAccount(), rejection.getResponseBody());
+            throw rejection;
+        }
+        if (response.auth != null) AccountHealth.authenticated(getAccountManager(), getAccount());
         response.grantedScopes = GrantedScopes.normalize(response.grantedScopes);
         if (!isPermitted() && !isTrustGooglePermitted(context)) {
             response.auth = null;

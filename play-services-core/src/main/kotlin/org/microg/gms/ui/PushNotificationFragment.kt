@@ -1,14 +1,14 @@
 /*
  * SPDX-FileCopyrightText: 2020, microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.ui
 
-import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
-import android.os.Handler
-import android.text.format.DateUtils
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
@@ -20,6 +20,11 @@ import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.gms.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.microg.gms.checkin.CheckinPreferences
 import org.microg.gms.gcm.GcmDatabase
@@ -33,104 +38,89 @@ class PushNotificationFragment : PreferenceFragmentCompat() {
     private lateinit var pushApps: PreferenceCategory
     private lateinit var pushAppsAll: Preference
     private lateinit var pushAppsNone: Preference
-    private lateinit var database: GcmDatabase
-    private val handler = Handler()
-    private val updateRunnable = Runnable { updateStatus() }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        database = GcmDatabase(context)
-    }
+    private var refresh: Job? = null
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        addPreferencesFromResource(R.xml.preferences_push_notifications)
-    }
-
-    @SuppressLint("RestrictedApi")
-    override fun onBindPreferences() {
-        switchBarPreference = preferenceScreen.findPreference("pref_push_enabled") ?: switchBarPreference
-        pushStatusCategory = preferenceScreen.findPreference("prefcat_push_status") ?: pushStatusCategory
-        pushStatus = preferenceScreen.findPreference("pref_push_status") ?: pushStatus
-        pushApps = preferenceScreen.findPreference("prefcat_push_apps") ?: pushApps
-        pushAppsAll = preferenceScreen.findPreference("pref_push_apps_all") ?: pushAppsAll
-        pushAppsNone = preferenceScreen.findPreference("pref_push_apps_none") ?: pushAppsNone
+        setPreferencesFromResource(R.xml.preferences_push_notifications, rootKey)
+        switchBarPreference = requireNotNull(findPreference<SwitchBarPreference>("pref_push_enabled"))
+        pushStatusCategory = requireNotNull(findPreference<PreferenceCategory>("prefcat_push_status"))
+        pushStatus = requireNotNull(findPreference<Preference>("pref_push_status"))
+        pushApps = requireNotNull(findPreference<PreferenceCategory>("prefcat_push_apps"))
+        pushAppsAll = requireNotNull(findPreference<Preference>("pref_push_apps_all"))
+        pushAppsNone = requireNotNull(findPreference<Preference>("pref_push_apps_none"))
         pushAppsAll.setOnPreferenceClickListener {
             findNavController().navigate(requireContext(), R.id.openAllGcmApps)
             true
         }
+        requireNotNull(findPreference<Preference>("messaging_diagnostics")).setOnPreferenceClickListener {
+            findNavController().navigate(requireContext(), R.id.messagingDiagnosticsFragment)
+            true
+        }
         switchBarPreference.setOnPreferenceChangeListener { _, newValue ->
-            val newStatus = newValue as Boolean
-            GcmPrefs.setEnabled(requireContext(), newStatus)
+            GcmPrefs.setEnabled(requireContext(), newValue as Boolean)
             true
         }
     }
 
     override fun onResume() {
         super.onResume()
-
-        switchBarPreference.isEnabled = CheckinPreferences.isEnabled(requireContext())
-        switchBarPreference.isChecked = GcmPrefs.get(requireContext()).isEnabled
-
-        updateStatus()
-        updateContent()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        database.close()
-        handler.removeCallbacks(updateRunnable)
-    }
-
-    private fun updateStatus() {
-        handler.postDelayed(updateRunnable, UPDATE_INTERVAL)
-        val appContext = requireContext().applicationContext
-        lifecycleScope.launchWhenStarted {
-            val statusInfo = getGcmServiceInfo(appContext)
-            switchBarPreference.isChecked = statusInfo.configuration.enabled
-            pushStatusCategory.isVisible = statusInfo != null && statusInfo.configuration.enabled
-            pushStatus.summary = if (statusInfo != null && statusInfo.connected) {
-                appContext.getString(R.string.gcm_network_state_connected, DateUtils.getRelativeTimeSpanString(statusInfo.startTimestamp, System.currentTimeMillis(), 0))
-            } else {
-                appContext.getString(R.string.gcm_network_state_disconnected)
+        val context = requireContext().applicationContext
+        switchBarPreference.isEnabled = CheckinPreferences.isEnabled(context)
+        switchBarPreference.isChecked = GcmPrefs.get(context).isEnabled
+        refresh = viewLifecycleOwner.lifecycleScope.launch {
+            launch { updateContent(context) }
+            while (isActive) {
+                try {
+                    val info = getGcmServiceInfo(context)
+                    if (!isActive) break
+                    switchBarPreference.isChecked = info.configuration.enabled
+                    pushStatusCategory.isVisible = info.configuration.enabled
+                    pushStatus.summary = context.connectionSummary(info)
+                } catch (_: TimeoutCancellationException) {
+                    pushStatus.setSummary(R.string.rvx_msg_unavailable)
+                }
+                delay(1000)
             }
         }
     }
 
-    private fun updateContent() {
-        lifecycleScope.launchWhenResumed {
-            val context = requireContext()
-            val (apps, showAll) = withContext(Dispatchers.IO) {
-                val apps = database.appList.sortedByDescending { it.lastMessageTimestamp }
-                val res = apps.map { app ->
-                    app to context.packageManager.getApplicationInfoIfExists(app.packageName)
-                }.mapNotNull { (app, info) ->
-                    if (info == null) null else app to info
-                }.take(3).mapIndexed { idx, (app, applicationInfo) ->
-                    val pref = AppIconPreference(context)
-                    pref.order = idx
-                    pref.applicationInfo = applicationInfo
-                    pref.onPreferenceClickListener = Preference.OnPreferenceClickListener {
-                        findNavController().navigate(requireContext(), R.id.openGcmAppDetails, bundleOf(
-                                "package" to app.packageName
-                        ))
-                        true
-                    }
-                    pref.key = "pref_push_app_" + app.packageName
-                    pref
-                }.let { it to (it.size < apps.size) }
-                database.close()
-                res
+    override fun onPause() {
+        refresh?.cancel()
+        super.onPause()
+    }
+
+    private suspend fun updateContent(context: Context) {
+        val (apps, showAll) = withContext(Dispatchers.IO) {
+            val clients = RvxClients.installed(context).filter { it.forRvx }
+            val byPackage = linkedMapOf<String, ApplicationInfo>()
+            for (client in clients) byPackage[client.packageName] = client.applicationInfo
+
+            val recent = GcmDatabase(context).use { it.appList }.sortedByDescending { it.lastMessageTimestamp }
+            for (app in recent) {
+                if (byPackage.size >= 3) break
+                if (app.packageName in byPackage) continue
+                val info = context.packageManager.messagingApp(app.packageName) ?: continue
+                byPackage[app.packageName] = info
             }
-            pushAppsAll.isVisible = showAll
-            pushApps.removeAll()
-            for (app in apps) {
-                pushApps.addPreference(app)
-            }
-            if (showAll) {
-                pushApps.addPreference(pushAppsAll)
-            } else if (apps.isEmpty()) {
-                pushApps.addPreference(pushAppsNone)
-            }
+            byPackage.values to recent.any { it.packageName !in byPackage }
+        }
+        pushApps.removeAll()
+        for ((index, info) in apps.withIndex()) {
+            pushApps.addPreference(AppIconPreference(requireContext()).apply {
+                order = index
+                applicationInfo = info
+                setOnPreferenceClickListener {
+                    val args = bundleOf("package" to info.packageName)
+                    findNavController().navigate(requireContext(), R.id.openGcmAppDetails, args)
+                    true
+                }
+            })
+        }
+        if (showAll) {
+            pushAppsAll.order = apps.size
+            pushApps.addPreference(pushAppsAll)
+        } else if (apps.isEmpty()) {
+            pushApps.addPreference(pushAppsNone)
         }
     }
 
@@ -154,7 +144,6 @@ class PushNotificationFragment : PreferenceFragmentCompat() {
     }
 
     companion object {
-        private const val UPDATE_INTERVAL = 1000L
         private const val MENU_ADVANCED = Menu.FIRST
     }
 }

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 lavin33
+     SPDX-License-Identifier: Apache-2.0
+     Written by lavin33, 2026-12-04
+     Modified by lavin33, 2026-12-04 -->
+<resources>
+    <string name="rvx_account_present">Added on this device. Online sign-in not checked.</string>
+    <string name="rvx_account_reauth_needed">Google requested a new sign-in.</string>
+    <string name="rvx_account_disabled">Google reported this account as disabled.</string>
+    <string name="rvx_account_deleted">Google reported this account as deleted.</string>
+    <string name="rvx_account_reauth">Sign in again</string>
+    <string name="rvx_account_repair_failed">Could not verify the selected account. Sign in with the same account.</string>
+    <string name="rvx_account_refresh">Refresh account information</string>
+    <string name="rvx_account_refreshed">Account information refreshed.</string>
+    <string name="rvx_account_refresh_failed">Could not refresh account information. Check your connection.</string>
+    <string name="rvx_account_manage">Manage your Google Account</string>
+    <string name="rvx_account_internal">Open in RVX GmsCore</string>
+    <string name="rvx_account_browser">Open Google Account in a browser</string>
+    <string name="rvx_account_browser_note">Select the correct account in your browser.</string>
+    <string name="rvx_account_remove">Remove from RVX GmsCore</string>
+    <string name="rvx_account_remove_explain">Remove %1$s from RVX GmsCore on this device? Apps using this sign-in
+        may lose access. This does not delete your Google Account or remove it from Google Play services.</string>
+    <string name="rvx_account_remove_failed">Could not remove this account.</string>
+    <string name="rvx_account_unavailable">Account action unavailable.</string>
+    <string name="rvx_account_apps">Review app access</string>
+    <string name="rvx_account_apps_note">Review local permissions, cached tokens and visibility. Older permissions
+        may only appear after the app uses them again.</string>
+    <string name="rvx_account_granted">Local account permission granted</string>
+    <string name="rvx_account_cached">Cached token</string>
+    <string name="rvx_account_visible">Account visible</string>
+    <string name="rvx_account_none">No known local access. Older permissions may appear after use.</string>
+    <string name="rvx_account_count">Local permissions: %1$d</string>
+    <string name="rvx_account_revoke">Revoke local access</string>
+    <string name="rvx_account_revoke_explain">Remove local permissions, cached tokens and explicit visibility for
+        %1$s on %2$s? This does not revoke access at Google or clear tokens held by the app. Google consent,
+        system permissions or trust settings may allow access again.</string>
+    <string name="rvx_account_revoked">Local access removed.</string>
+    <string name="rvx_account_revoke_failed">Could not confirm removal of all local access.</string>
+</resources>

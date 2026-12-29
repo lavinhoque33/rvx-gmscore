@@ -34,6 +34,7 @@ import org.microg.gms.gcm.mcs.LoginResponse;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.CountDownLatch;
 
 import static org.microg.gms.gcm.McsConstants.MCS_CLOSE_TAG;
 import static org.microg.gms.gcm.McsConstants.MCS_DATA_MESSAGE_STANZA_TAG;
@@ -77,17 +78,30 @@ public class McsInputStream extends Thread implements Closeable {
             while (!Thread.currentThread().isInterrupted() && !closed) {
                 android.os.Message msg = read();
                 if (msg != null) {
-                    mainHandler.dispatchMessage(msg);
+                    // Preserve read backpressure: never ACK a stream ID ahead of processing its stanza.
+                    CountDownLatch consumed = new CountDownLatch(1);
+                    if (!mainHandler.post(() -> {
+                        try {
+                            streamId++;
+                            mainHandler.dispatchMessage(msg);
+                        } finally {
+                            msg.recycle();
+                            consumed.countDown();
+                        }
+                    })) break;
+                    consumed.await();
                 } else {
-                    mainHandler.dispatchMessage(mainHandler.obtainMessage(MSG_TEARDOWN));
+                    mainHandler.sendEmptyMessage(MSG_TEARDOWN);
                     break; // if input is empty, do not continue looping
                 }
             }
+        } catch (InterruptedException e) {
+            interrupt();
         } catch (IOException e) {
             if (closed) {
                 Log.d(TAG, "We were closed already. Ignoring IOException");
             } else {
-                mainHandler.dispatchMessage(mainHandler.obtainMessage(MSG_INPUT_ERROR, e));
+                mainHandler.obtainMessage(MSG_INPUT_ERROR, e).sendToTarget();
             }
         }
         try {
@@ -146,8 +160,7 @@ public class McsInputStream extends Thread implements Closeable {
         Message message = read(mcsTag, bytes, len);
         if (message == null) return null;
         Log.d(TAG, "Incoming MCS message decoded");
-        streamId++;
-        return mainHandler.obtainMessage(MSG_INPUT, mcsTag, streamId, message);
+        return mainHandler.obtainMessage(MSG_INPUT, mcsTag, streamId + 1, message);
     }
 
     private static Message read(int mcsTag, byte[] bytes, int len) throws IOException {

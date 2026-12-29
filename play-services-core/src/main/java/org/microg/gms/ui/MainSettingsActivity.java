@@ -77,7 +77,23 @@ public class MainSettingsActivity extends AppCompatActivity {
 
         appBarConfiguration = new AppBarConfiguration.Builder(getNavController().getGraph()).build();
         NavigationUI.setupWithNavController(toolbarLayout, toolbar, getNavController(), appBarConfiguration);
+        if (savedInstanceState == null) openUpdatesIfRequested(intent);
         showDialogIfNeeded();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openUpdatesIfRequested(intent);
+    }
+
+    private void openUpdatesIfRequested(Intent intent) {
+        if (!intent.getBooleanExtra("rvx_open_updates", false)) return;
+        NavController nav = getNavController();
+        if (nav.getCurrentDestination() != null && nav.getCurrentDestination().getId() != R.id.rvxUpdates) {
+            nav.navigate(R.id.rvxUpdates);
+        }
     }
 
     @Override

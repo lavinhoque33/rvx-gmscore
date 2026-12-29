@@ -41,6 +41,25 @@ Already patched for another vendor? Installing this APK alone will not redirect 
 vendor above, retaining the client's signing key and package name to update in place. Keep your previous broker
 if any other apps still use it. Root-mounted clients using system services do not need this companion.
 
+## Using the dashboard
+
+Open **RVX GmsCore** to see which clients use this provider. Tap a client to review local permissions or
+messaging activity. A different provider means the client needs repatching, not another sign-in. Under
+**Google Accounts**, choose an account to sign in again or review and remove local access. Older grants
+may appear only after use. Removing local access does not revoke consent at Google.
+
+If notifications are delayed, check **Battery and background access** and **Messaging diagnostics**.
+A local test checks this companion's notification channel, not remote delivery or a client's channels.
+Review **Export diagnostic report** before sharing. Do not share raw logs.
+
+**Backup and restore** saves only update choices, messaging intervals and confirmation for new apps.
+The file cannot transfer accounts, permissions or registration IDs. Other microG features remain in
+**Advanced settings**. The optional permissions there are not all needed for YouTube or Music.
+
+Official builds can check GitHub for stable updates daily on Android 5 and newer. Prereleases are optional.
+Review the release notes and confirm installation yourself. On Android 4.4–6, save the verified APK first
+and open it in your file manager. An unofficial build cannot update in place to the official signer.
+
 ## Verify an APK
 
 Use the Android SDK's `apksigner verify --print-certs` on the downloaded APK. The **signer certificate SHA-256**

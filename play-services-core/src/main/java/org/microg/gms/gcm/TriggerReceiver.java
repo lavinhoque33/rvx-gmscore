@@ -18,13 +18,19 @@
 
 package org.microg.gms.gcm;
 
+import android.app.ActivityManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.os.SystemClock;
 import android.util.Log;
 
+import androidx.core.app.PendingIntentCompat;
 import androidx.legacy.content.WakefulBroadcastReceiver;
 
 import org.microg.gms.checkin.CheckinPreferences;
@@ -34,20 +40,39 @@ import org.microg.gms.common.ForegroundServiceContext;
 import static android.os.Build.VERSION.SDK_INT;
 import static org.microg.gms.gcm.McsConstants.ACTION_CONNECT;
 import static org.microg.gms.gcm.McsConstants.ACTION_HEARTBEAT;
+import static org.microg.gms.gcm.McsConstants.ACTION_RECONNECT;
 
 public class TriggerReceiver extends WakefulBroadcastReceiver {
     private static final String TAG = "GmsGcmTrigger";
     private static final String ACTION_ENSURE_CONNECTED = "org.microg.gms.gcm.ENSURE_CONNECTED";
-    private static boolean registered = false;
+    static final String MANUAL = "org.microg.gms.gcm.MANUAL";
+    private static final String AVAILABLE = "org.microg.gms.gcm.AVAILABLE";
+    private static boolean registered;
 
-    /**
-     * "Project Svelte" is just there to f**k things up...
-     */
-    public synchronized static void register(Context context) {
-        if (SDK_INT >= 24 && !registered) {
-            IntentFilter intentFilter = new IntentFilter("android.net.conn.CONNECTIVITY_CHANGE");
-            context.getApplicationContext().registerReceiver(new TriggerReceiver(), intentFilter);
+    private static synchronized void register(Context context) {
+        if (SDK_INT >= 23 && !registered) {
+            IntentFilter filter = new IntentFilter(android.os.PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
+            if (SDK_INT >= 24) filter.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
+            context.getApplicationContext().registerReceiver(new TriggerReceiver(), filter);
             registered = true;
+        }
+    }
+
+    // A dynamic receiver alone cannot wake a process killed while the device was offline at boot.
+    static void awaitNetwork(Context context, boolean enable) {
+        if (SDK_INT < 24) return;
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        Intent intent = new Intent(AVAILABLE, null, context, TriggerReceiver.class);
+        PendingIntent callback = PendingIntentCompat.getBroadcast(context, 2, intent,
+                enable ? 0 : PendingIntent.FLAG_NO_CREATE, false);
+        if (callback == null) return;
+        if (enable) {
+            NetworkRequest request = new NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build();
+            cm.registerNetworkCallback(request, callback);
+        } else {
+            cm.unregisterNetworkCallback(callback);
+            callback.cancel();
         }
     }
 
@@ -55,57 +80,59 @@ public class TriggerReceiver extends WakefulBroadcastReceiver {
         context.sendBroadcast(new Intent(ACTION_ENSURE_CONNECTED, null, context, TriggerReceiver.class));
     }
 
+    static boolean eligible(Context context, NetworkInfo network) {
+        return network != null && network.isConnected() && CheckinPreferences.isEnabled(context)
+                && GcmPrefs.get(context).isEnabledFor(network);
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
+        String action = intent.getAction();
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        GcmPrefs prefs = GcmPrefs.get(context);
+        if (!prefs.isEnabled() || !CheckinPreferences.isEnabled(context)) {
+            McsService.stop(context);
+            return;
+        }
+        register(context);
+        NetworkInfo network = cm.getActiveNetworkInfo();
+        if (network == null || !network.isConnected() || !prefs.isEnabledFor(network)) {
+            McsService.pause(context);
+            if (!AVAILABLE.equals(action)) awaitNetwork(context, true);
+            return;
+        }
+        awaitNetwork(context, false);
+        long now = SystemClock.elapsedRealtime();
+        boolean manual = MANUAL.equals(action);
+        if (McsService.recovery.waiting(now)) {
+            McsService.scheduleReconnect(context);
+            return;
+        }
+        if (manual && !McsService.recovery.acceptManual(now)) return;
+        LastCheckinInfo info = LastCheckinInfo.read(context);
+        if (info.getAndroidId() == 0 || info.getSecurityToken() == 0) {
+            context.sendBroadcast(new Intent(context, org.microg.gms.checkin.TriggerReceiver.class));
+            return;
+        }
+        boolean heartbeat = ACTION_HEARTBEAT.equals(action) || ExtensionsKt.ACTION_GCM_RECONNECT.equals(action)
+                || "android.provider.Telephony.SECRET_CODE".equals(action);
+        if (SDK_INT >= 23 && android.os.PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED.equals(action)) {
+            android.os.PowerManager power = (android.os.PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            if (power.isDeviceIdleMode()) return;
+            heartbeat = true;
+        }
+        String command = manual ? ACTION_RECONNECT : heartbeat ? ACTION_HEARTBEAT : ACTION_CONNECT;
         try {
-            boolean force = "android.provider.Telephony.SECRET_CODE".equals(intent.getAction());
-            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-            GcmPrefs prefs = GcmPrefs.get(context);
-            if (!prefs.isEnabled() || !CheckinPreferences.isEnabled(context)) return;
-
-            if (ConnectivityManager.CONNECTIVITY_ACTION.equals(intent.getAction())) {
-                McsService.resetCurrentDelay();
-            }
-
-            LastCheckinInfo info = LastCheckinInfo.read(context);
-            if (info.getAndroidId() == 0 || info.getSecurityToken() == 0) {
-                Log.d(TAG, "Requesting check-in...");
-                context.sendBroadcast(new Intent(context, org.microg.gms.checkin.TriggerReceiver.class));
-                return;
-            }
-
-            force |= "android.intent.action.BOOT_COMPLETED".equals(intent.getAction());
-
-            NetworkInfo networkInfo = cm.getActiveNetworkInfo();
-
-            if (!force) {
-                if (networkInfo == null || !networkInfo.isConnected()) {
-                    Log.d(TAG, "Ignoring trigger: network is offline, scheduling new attempt.");
-                    McsService.scheduleReconnect(context);
-                    return;
-                } else if (!prefs.isEnabledFor(networkInfo)) {
-                    Log.d(TAG, "Ignoring trigger: gcm is disabled for active network type");
-                    McsService.stop(context);
-                    return;
-                }
-            }
-
-            if (!McsService.isConnected(context) || force) {
-                Log.d(TAG, "Not connected to GCM but should be, asking the service to start up.");
-                startWakefulService(new ForegroundServiceContext(context),
-                        new Intent(ACTION_CONNECT, null, context, McsService.class));
-            } else if (!ACTION_ENSURE_CONNECTED.equals(intent.getAction())) {
-                if (ConnectivityManager.CONNECTIVITY_ACTION.equals(intent.getAction())) {
-                    Log.d(TAG, "Ignoring trigger: service is running. schedule reconnect instead.");
-                    McsService.scheduleReconnect(context);
-                } else {
-                    Log.d(TAG, "Ignoring trigger: service is running. heartbeat instead.");
-                    startWakefulService(new ForegroundServiceContext(context),
-                            new Intent(ACTION_HEARTBEAT, null, context, McsService.class));
-                }
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to handle trigger");
+            if (startWakefulService(new ForegroundServiceContext(context),
+                    new Intent(command, null, context, McsService.class)) != null) return;
+        } catch (IllegalStateException | SecurityException e) {
+            Log.w(TAG, "Background connection start denied");
+        }
+        if (SDK_INT >= 28 && context.getSystemService(ActivityManager.class).isBackgroundRestricted()) {
+            ConnectionHealth.record(context, TransportEvent.BLOCKED);
+        } else {
+            ConnectionHealth.record(context, TransportEvent.CONNECT_FAILED);
+            McsService.scheduleReconnect(context);
         }
     }
 

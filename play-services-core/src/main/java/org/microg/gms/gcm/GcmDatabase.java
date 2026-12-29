@@ -139,6 +139,16 @@ public class GcmDatabase extends SQLiteOpenHelper {
         return Collections.emptyList();
     }
 
+    /** Status screens only need membership, not the registration IDs. */
+    public synchronized Set<String> getRegisteredPackages() {
+        Set<String> packages = new HashSet<>();
+        try (Cursor rows = getReadableDatabase().query(true, TABLE_REGISTRATIONS, new String[]{FIELD_PACKAGE_NAME},
+                null, null, null, null, null, null)) {
+            while (rows.moveToNext()) packages.add(rows.getString(0));
+        }
+        return packages;
+    }
+
     public synchronized List<Registration> getRegistrationList() {
         SQLiteDatabase db = getReadableDatabase();
         Cursor cursor = db.query(TABLE_REGISTRATIONS, null, null, null, null, null, null);
@@ -156,7 +166,8 @@ public class GcmDatabase extends SQLiteOpenHelper {
 
     public synchronized List<Registration> getRegistrationsByApp(String packageName) {
         SQLiteDatabase db = getReadableDatabase();
-        Cursor cursor = db.query(TABLE_REGISTRATIONS, null, FIELD_PACKAGE_NAME + " LIKE ?", new String[]{packageName}, null, null, null);
+        Cursor cursor = db.query(TABLE_REGISTRATIONS, null, FIELD_PACKAGE_NAME + " = ?",
+                new String[]{packageName}, null, null, null);
         if (cursor != null) {
             List<Registration> result = new ArrayList<>();
             while (cursor.moveToNext()) {
@@ -274,7 +285,8 @@ public class GcmDatabase extends SQLiteOpenHelper {
 
     public synchronized void noteAppUnregistered(String packageName, String signature) {
         SQLiteDatabase db = getWritableDatabase();
-        db.delete(TABLE_REGISTRATIONS, FIELD_PACKAGE_NAME + " LIKE ? AND " + FIELD_SIGNATURE + " LIKE ?", new String[]{packageName, signature});
+        db.delete(TABLE_REGISTRATIONS, FIELD_PACKAGE_NAME + " = ? AND " + FIELD_SIGNATURE + " = ?",
+                new String[]{packageName, signature});
     }
 
     public App getApp(String packageName) {
@@ -301,7 +313,8 @@ public class GcmDatabase extends SQLiteOpenHelper {
     }
 
     private Registration getRegistration(SQLiteDatabase db, String packageName, String signature) {
-        Cursor cursor = db.query(TABLE_REGISTRATIONS, null, FIELD_PACKAGE_NAME + " LIKE ? AND " + FIELD_SIGNATURE + " LIKE ?", new String[]{packageName, signature}, null, null, null, "1");
+        Cursor cursor = db.query(TABLE_REGISTRATIONS, null, FIELD_PACKAGE_NAME + " = ? AND " + FIELD_SIGNATURE + " = ?",
+                new String[]{packageName, signature}, null, null, null, "1");
         if (cursor != null) {
             try {
                 if (cursor.moveToNext()) {

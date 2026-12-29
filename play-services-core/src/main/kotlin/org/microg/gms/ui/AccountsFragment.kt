@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.ui
@@ -25,10 +26,9 @@ import com.google.android.gms.BuildConfig
 import com.google.android.gms.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.microg.gms.accountaction.AccountHealth
 import org.microg.gms.auth.AuthConstants
-import org.microg.gms.gcm.ACTION_GCM_CONNECTED
 import org.microg.gms.gcm.ACTION_GCM_REGISTER_ALL_ACCOUNTS
-import org.microg.gms.people.DatabaseHelper
 import org.microg.gms.people.PeopleManager
 import org.microg.gms.settings.SettingsContract
 import org.microg.gms.settings.SettingsContract.Auth
@@ -46,20 +46,6 @@ val TWO_STATE_SETTINGS = listOf(
 )
 
 class AccountsFragment : PreferenceFragmentCompat() {
-
-    // TODO: This should use some better means of accessing the database
-    private fun getDisplayName(account: Account): String? {
-        val databaseHelper = DatabaseHelper(context)
-        val cursor = databaseHelper.getOwner(account.name)
-        return try {
-            if (cursor.moveToNext()) {
-                cursor.getColumnIndex("display_name").takeIf { it >= 0 }?.let { cursor.getString(it) }.takeIf { !it.isNullOrBlank() }
-            } else null
-        } finally {
-            cursor.close()
-            databaseHelper.close()
-        }
-    }
 
     private fun getCircleBitmapDrawable(bitmap: Bitmap?) =
         if (bitmap != null) RoundedBitmapDrawableFactory.create(resources, bitmap.let {
@@ -108,8 +94,10 @@ class AccountsFragment : PreferenceFragmentCompat() {
         accounts.map { account ->
             val photo = PeopleManager.getOwnerAvatarBitmap(context, account.name, false)
             val preference = Preference(context).apply {
-                title = getDisplayName(account)
-                summary = account.name
+                val displayName = PeopleManager.getDisplayName(context, account.name)
+                title = displayName?.takeIf { it.isNotBlank() } ?: account.name
+                val status = getString(AccountHealth.status(accountManager, account))
+                summary = if (displayName.isNullOrBlank()) status else "${account.name}\n$status"
                 icon = getCircleBitmapDrawable(photo)
                 key = "account:${account.name}"
                 order = 0

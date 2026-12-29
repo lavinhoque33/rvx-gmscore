@@ -141,6 +141,7 @@ class PushRegisterService : LifecycleService() {
             result
         } catch (e: Exception) {
             Log.w(TAG, "Failed to handle registration")
+            if (!delete) ConnectionHealth.record(this, TransportEvent.REGISTER_FAILED, packageName)
             Bundle().apply {
                 putString(EXTRA_ERROR, PushRegisterManager.attachRequestId(ERROR_SERVICE_NOT_AVAILABLE, requestId))
             }

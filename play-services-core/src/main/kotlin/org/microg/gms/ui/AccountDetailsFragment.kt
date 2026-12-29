@@ -1,19 +1,24 @@
 /*
  * SPDX-FileCopyrightText: 2026 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.ui
 
 import android.accounts.Account
 import android.accounts.AccountManager
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
@@ -21,8 +26,17 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.gms.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.microg.gms.accountaction.AccountHealth
+import org.microg.gms.accountsettings.ui.ACTION_MY_ACCOUNT
+import org.microg.gms.accountsettings.ui.EXTRA_ACCOUNT_NAME
+import org.microg.gms.accountsettings.ui.MainActivity
 import org.microg.gms.auth.AuthConstants
+import org.microg.gms.auth.login.AccountRepairActivity
+import org.microg.gms.auth.login.LoginActivity
+import org.microg.gms.people.PeopleManager
 import org.microg.gms.location.reporting.ManagedAccountLocationSettings
 import org.microg.gms.location.reporting.REPORTING_SETTINGS_CHANGED_ACTION
 import org.microg.gms.location.reporting.isTimelineEnabledOnDevice
@@ -68,10 +82,15 @@ class AccountDetailsFragment : PreferenceFragmentCompat() {
         timelineUpload = requireNotNull(findPreference(PREF_ACCOUNT_TIMELINE_UPLOAD))
         deviceNotice = requireNotNull(findPreference(PREF_ACCOUNT_TIMELINE_DEVICE_NOTICE))
 
-        findPreference<Preference>(PREF_ACCOUNT_DETAILS_HEADER)?.apply {
-            title = account.name
-            summary = getString(R.string.pref_account_type_google)
+        action("rvx_reauthenticate") {
+            val intent = Intent(requireContext(), AccountRepairActivity::class.java)
+                .putExtra(LoginActivity.EXTRA_RE_AUTH_ACCOUNT, account)
+            if (!open(intent)) message(R.string.rvx_account_unavailable)
         }
+        action("rvx_refresh") { refreshProfile(it) }
+        action("rvx_manage") { manageAccount() }
+        action("rvx_access") { AccountAccess.review(this, account) }
+        action("rvx_remove") { confirmRemoval(it) }
         timeline.setOnPreferenceChangeListener { _, newValue ->
             val settings = accountSettings
             if (newValue is Boolean && settings != null) {
@@ -103,6 +122,99 @@ class AccountDetailsFragment : PreferenceFragmentCompat() {
         renderSettings(null, loading = true)
     }
 
+    private fun action(key: String, block: (Preference) -> Unit) {
+        requireNotNull(findPreference<Preference>(key)).setOnPreferenceClickListener {
+            val manager = AccountManager.get(requireContext())
+            if (account in manager.getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)) {
+                block(it)
+            } else {
+                findNavController().popBackStack()
+            }
+            true
+        }
+    }
+
+    private fun message(text: Int) = Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show()
+
+    private fun open(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
+    private fun manageAccount() {
+        if (Build.VERSION.SDK_INT < 21) return offerBrowser()
+        val internal = Intent(requireContext(), MainActivity::class.java)
+            .setAction(ACTION_MY_ACCOUNT)
+            .putExtra(EXTRA_ACCOUNT_NAME, account.name)
+        val options = arrayOf(getString(R.string.rvx_account_internal), getString(R.string.rvx_account_browser))
+        showAccountDialog(AlertDialog.Builder(requireContext())
+            .setTitle(R.string.rvx_account_manage)
+            .setItems(options) { _, choice ->
+                if (choice != 0 || !open(internal)) offerBrowser()
+            }
+            .setNegativeButton(android.R.string.cancel, null))
+    }
+
+    private fun offerBrowser() {
+        showAccountDialog(AlertDialog.Builder(requireContext())
+            .setTitle(R.string.rvx_account_browser)
+            .setMessage(R.string.rvx_account_browser_note)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val publicPage = Intent(Intent.ACTION_VIEW, Uri.parse("https://myaccount.google.com/"))
+                if (!open(publicPage)) message(R.string.rvx_account_unavailable)
+            })
+    }
+
+    private fun updateHeader() {
+        val context = requireContext()
+        findPreference<Preference>(PREF_ACCOUNT_DETAILS_HEADER)?.apply {
+            val name = PeopleManager.getDisplayName(context, account.name)
+            title = if (name.isNullOrBlank()) account.name else "$name\n${account.name}"
+            summary = getString(AccountHealth.status(AccountManager.get(context), account))
+        }
+    }
+
+    private fun refreshProfile(preference: Preference) {
+        val context = requireContext().applicationContext
+        preference.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.launch {
+            val refreshed = withContext(Dispatchers.IO) {
+                !PeopleManager.loadUserInfo(context, account).isNullOrBlank()
+            }
+            preference.isEnabled = true
+            updateHeader()
+            message(if (refreshed) R.string.rvx_account_refreshed else R.string.rvx_account_refresh_failed)
+        }
+    }
+
+    private fun confirmRemoval(preference: Preference) {
+        val manager = AccountManager.get(requireContext())
+        showAccountDialog(AlertDialog.Builder(requireContext())
+            .setTitle(R.string.rvx_account_remove)
+            .setMessage(getString(R.string.rvx_account_remove_explain, account.name))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.rvx_account_remove) { _, _ ->
+                preference.isEnabled = false
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val removed = withContext(Dispatchers.IO) {
+                        @Suppress("DEPRECATION")
+                        runCatching { manager.removeAccount(account, null, null).result }.getOrDefault(false)
+                    }
+                    preference.isEnabled = true
+                    if (removed) {
+                        findNavController().popBackStack()
+                    } else {
+                        message(R.string.rvx_account_remove_failed)
+                    }
+                }
+            })
+    }
+
     override fun onResume() {
         super.onResume()
         if (!AccountManager.get(requireContext())
@@ -111,6 +223,7 @@ class AccountDetailsFragment : PreferenceFragmentCompat() {
             findNavController().popBackStack()
             return
         }
+        updateHeader()
         timelineEnabledOnDevice = isTimelineEnabledOnDevice(requireContext())
         timelineUploadEnabledOnDevice = isTimelineUploadEnabledOnDevice(requireContext())
         loadSettings(forceRefresh = true)

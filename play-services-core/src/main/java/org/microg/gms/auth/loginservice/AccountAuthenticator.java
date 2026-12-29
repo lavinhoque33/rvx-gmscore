@@ -100,8 +100,10 @@ public class AccountAuthenticator extends AbstractAccountAuthenticator {
         String requestingDigestString = PackageManagerUtilsKt.toHexString(PackageManagerUtilsKt.digest(PackageManagerUtilsKt.getCertificates(context.getPackageManager(), requestingPackage).get(0), "SHA-256"), "");
         String overrideCertificateDigestString = PackageManagerUtilsKt.toHexString(PackageManagerUtilsKt.digest(overrideCertificate, "SHA-256"), "");
         String overrideUserDataKey = "override." + requestingPackage + ":" + requestingDigestString + ":" + overridePackage + ":" + overrideCertificateDigestString;
-        String hasOverride = AccountManager.get(context).getUserData(account, overrideUserDataKey);
-        return "1".equals(hasOverride);
+        AccountManager manager = AccountManager.get(context);
+        if (!"1".equals(manager.getUserData(account, overrideUserDataKey))) return false;
+        LocalAccess.track(context, account, requestingPackage, overrideUserDataKey);
+        return "1".equals(manager.getUserData(account, overrideUserDataKey));
     }
 
     @Override

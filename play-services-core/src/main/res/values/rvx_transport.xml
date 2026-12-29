@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by lavin33, 2026-12-04 -->
+<resources>
+    <string name="rvx_transport_connected">Connected to cloud messaging</string>
+    <string name="rvx_transport_disconnected">Cloud messaging disconnected</string>
+    <string name="rvx_transport_connect_failed">Could not establish a secure connection</string>
+    <string name="rvx_transport_login_failed">Cloud messaging sign-in failed</string>
+    <string name="rvx_transport_timeout">Cloud messaging stopped responding</string>
+    <string name="rvx_transport_io_failed">Cloud messaging connection interrupted</string>
+    <string name="rvx_transport_switched">Active network changed</string>
+    <string name="rvx_transport_blocked">Android blocked the background connection</string>
+    <string name="rvx_transport_received">Incoming message received</string>
+    <string name="rvx_transport_dispatched">Message dispatch attempted</string>
+    <string name="rvx_transport_no_route">No eligible message receiver</string>
+    <string name="rvx_transport_not_allowed">App registration missing or blocked</string>
+    <string name="rvx_transport_unavailable">Receiving app unavailable</string>
+    <string name="rvx_transport_send_failed">Android did not accept the broadcast</string>
+    <string name="rvx_transport_registered">App registration succeeded</string>
+    <string name="rvx_transport_register_failed">App registration failed</string>
+    <string name="rvx_transport_throttled">App registration rate limited</string>
+    <string name="rvx_transport_checked_in">Device check-in succeeded</string>
+    <string name="rvx_transport_checkin_failed">Device check-in failed</string>
+    <string name="rvx_transport_channel">Background restrictions</string>
+    <string name="rvx_transport_help">Allow background activity in app settings to receive push messages.</string>
+</resources>

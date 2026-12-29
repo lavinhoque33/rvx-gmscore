@@ -6,6 +6,17 @@ Optional companion based on microG 0.3.19.252432. Android package `app.rvx.andro
 
 ## Changes since r1
 
+- The dashboard shows which apps use RVX GmsCore and which are configured for another provider. Tap an app
+  to review its local account access, notification settings and messaging activity.
+- Sign in again, refresh account information or revoke local access without reinstalling the companion.
+  Revoking local access does not withdraw Google-side consent or clear credentials already held by an app.
+- Messaging diagnostics show recent connection changes, dispatch failures and background restrictions.
+  Reconnect manually or test a local notification. A local test does not check remote delivery.
+- Check for updates and review release notes before installing. Official builds offer daily checks on
+  Android 5 and newer. Prerelease notifications are optional.
+- Preview a diagnostic report before sharing, or save and restore update and messaging preferences.
+  Backups exclude accounts, app grants and device registration.
+
 - Apps patched for RVX can find the companion's account, configuration and Cast controller services.
 - Expired credentials and permission requests are distinguished from connectivity errors. Cached account
   responses preserve known grants. Disconnecting locally no longer counts as successful remote revocation.

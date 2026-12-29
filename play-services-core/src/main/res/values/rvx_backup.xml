@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modified by lavin33, 2026-12-04 -->
+<resources>
+    <string name="rvx_backup_export">Save settings to a file</string>
+    <string name="rvx_backup_restore">Restore settings</string>
+    <string name="rvx_backup_scope">Includes update preferences, confirmation for new apps and messaging intervals.
+        Accounts, credentials, app access, device registration, message history and service switches stay on this
+        device. You can review changes before applying them.</string>
+    <string name="rvx_backup_confirm">Replace these settings?</string>
+    <string name="rvx_backup_review">Daily update checks: %1$s\nPrereleases: %2$s\nConfirm new apps: %3$s\n\nMessaging
+        intervals\nMobile: %4$s\nWi-Fi: %5$s\nRoaming: %6$s\nOther: %7$s</string>
+    <string name="rvx_backup_auto">Automatic</string>
+    <string name="rvx_backup_on">Enabled</string>
+    <string name="rvx_backup_minutes">%1$d min</string>
+    <string name="rvx_backup_save_error">Could not save settings. Choose a writable location.</string>
+    <string name="rvx_backup_invalid">Cannot read this backup. Choose a valid RVX GmsCore settings file.</string>
+    <string name="rvx_backup_restore_error">Could not restore all settings. Review your current preferences.</string>
+    <string name="rvx_backup_saved">Settings saved</string>
+    <string name="rvx_backup_restored">Settings restored</string>
+</resources>

@@ -12,12 +12,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.io.Serializable
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 
 private const val ACTION_SERVICE_INFO_REQUEST = "org.microg.gms.gcm.SERVICE_INFO_REQUEST"
 private const val ACTION_SERVICE_INFO_RESPONSE = "org.microg.gms.gcm.SERVICE_INFO_RESPONSE"
@@ -52,35 +51,29 @@ class ServiceInfoReceiver : BroadcastReceiver() {
     }
 }
 
-private suspend fun sendToServiceInfoReceiver(intent: Intent, context: Context): ServiceInfo = suspendCoroutine {
-    ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+suspend fun getGcmServiceInfo(context: Context): ServiceInfo = withTimeout(5_000L) {
+    val app = context.applicationContext
+    val result = CompletableDeferred<ServiceInfo>()
+    val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            context.unregisterReceiver(this)
-            val serviceInfo = try {
-                intent.getSerializableExtra(EXTRA_SERVICE_INFO) as ServiceInfo
-            } catch (e: Exception) {
-                it.resumeWithException(e)
-                return
-            }
             try {
-                it.resume(serviceInfo)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to deliver service info")
+                result.complete(intent.getSerializableExtra(EXTRA_SERVICE_INFO) as ServiceInfo)
+            } catch (e: RuntimeException) {
+                result.completeExceptionally(e)
             }
         }
-    }, IntentFilter(ACTION_SERVICE_INFO_RESPONSE), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+    ContextCompat.registerReceiver(
+        app, receiver, IntentFilter(ACTION_SERVICE_INFO_RESPONSE), ContextCompat.RECEIVER_NOT_EXPORTED
+    )
     try {
-        context.sendOrderedBroadcast(intent, null)
-    } catch (e: Exception) {
-        it.resumeWithException(e)
+        // The socket lives in :persistent. Only our own process can answer this request.
+        app.sendBroadcast(Intent(ACTION_SERVICE_INFO_REQUEST, null, app, ServiceInfoReceiver::class.java))
+        result.await()
+    } finally {
+        app.unregisterReceiver(receiver)
     }
 }
-
-suspend fun getGcmServiceInfo(context: Context): ServiceInfo = sendToServiceInfoReceiver(
-    // this is still using a broadcast, because it calls into McsService in the persistent process
-        Intent(context, ServiceInfoReceiver::class.java).apply {
-            action = ACTION_SERVICE_INFO_REQUEST
-        }, context)
 
 suspend fun setGcmServiceConfiguration(context: Context, configuration: ServiceConfiguration) = withContext(Dispatchers.IO) {
     GcmPrefs.write(context, configuration)
