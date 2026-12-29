@@ -167,7 +167,8 @@ Please set up a password, PIN, or pattern lock screen."</string>
     <string name="prefs_account_security">Sign-in &amp; security</string>
 
     <string name="pref_auth_trust_google_title">Trust Google for app permissions</string>
-    <string name="pref_auth_trust_google_summary">When disabled, the user is asked before an app\'s authorization request is sent to Google. Some applications will fail to use the Google account if this is disabled.</string>
+    <string name="pref_auth_trust_google_summary">When off, apps need local permission to receive access.
+        Requests may still reach Google. Some apps may not work until you review their requests.</string>
     <string name="pref_auth_visible_title">Allow apps to find accounts</string>
     <string name="pref_auth_visible_summary">When enabled, all applications on this device will be able to see email address of your Google Accounts without prior authorization.</string>
     <string name="pref_auth_include_android_id_title">Authenticate with device registration</string>

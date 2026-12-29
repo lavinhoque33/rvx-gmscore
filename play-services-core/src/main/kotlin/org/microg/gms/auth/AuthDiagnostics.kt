@@ -58,11 +58,35 @@ internal enum class AuthEvent {
     }
 }
 
-internal data class AuthDecision(val route: AuthRoute, val trust: Boolean, val granted: Boolean) {
+internal data class AuthDecision(
+    val route: AuthRoute,
+    val trust: Boolean,
+    val granted: Boolean,
+    val request: RequestInfo? = null
+) {
     companion object {
-        fun decode(route: String?, trust: String?, granted: String?): AuthDecision? {
+        fun decode(
+            route: String?, trust: String?, granted: String?,
+            family: String? = null, count: String? = null, delegated: String? = null, relation: String? = null
+        ): AuthDecision? {
             val source = AuthRoute.entries.firstOrNull { it.name == route } ?: return null
-            return AuthDecision(source, bit(trust) ?: return null, bit(granted) ?: return null)
+            return AuthDecision(
+                source, bit(trust) ?: return null, bit(granted) ?: return null,
+                decodeRequest(family, count, delegated, relation)
+            )
+        }
+
+        private fun decodeRequest(
+            family: String?, count: String?, delegated: String?, relation: String?
+        ): RequestInfo? {
+            val type = RequestFamily.entries.firstOrNull { it.name == family } ?: return null
+            val comparison = GrantRelation.entries.firstOrNull { it.name == relation } ?: return null
+            val scopes = count?.let {
+                val number = it.toIntOrNull() ?: return null
+                if (number !in 0..100 || number.toString() != it) return null
+                number
+            }
+            return RequestInfo(type, scopes, bit(delegated) ?: return null, comparison)
         }
 
         private fun bit(value: String?) = when (value) {
@@ -127,10 +151,11 @@ internal class AuthHistory {
     )
 }
 
-private class AuthStore(context: Context) : SQLiteOpenHelper(context, "rvx_auth_health.db", null, 2) {
+private class AuthStore(context: Context) : SQLiteOpenHelper(context, "rvx_auth_health.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE events(pkg TEXT, time INTEGER, stage TEXT, code TEXT, " +
-            "route TEXT, trust INTEGER, granted INTEGER)")
+            "route TEXT, trust INTEGER, granted INTEGER, family TEXT, scope_count INTEGER, " +
+            "delegated INTEGER, relation TEXT)")
         db.execSQL("CREATE INDEX client ON events(pkg)")
     }
 
@@ -143,13 +168,20 @@ private class AuthStore(context: Context) : SQLiteOpenHelper(context, "rvx_auth_
             db.execSQL("UPDATE events SET code='REMOTE_CONSENT_REQUIRED' " +
                 "WHERE code='CONSENT_REQUIRED' AND stage='FAILURE'")
         }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE events ADD COLUMN family TEXT")
+            db.execSQL("ALTER TABLE events ADD COLUMN scope_count INTEGER")
+            db.execSQL("ALTER TABLE events ADD COLUMN delegated INTEGER")
+            db.execSQL("ALTER TABLE events ADD COLUMN relation TEXT")
+        }
     }
 
     fun append(pkg: String, time: Long, stage: AuthStage, event: AuthEvent, decision: AuthDecision?) {
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val id = db.insertOrThrow("events", null, ContentValues(if (decision == null) 4 else 7).apply {
+            val size = if (decision == null) 4 else if (decision.request == null) 7 else 11
+            val id = db.insertOrThrow("events", null, ContentValues(size).apply {
                 put("pkg", pkg)
                 put("time", time)
                 put("stage", event.stage(stage).name)
@@ -158,6 +190,12 @@ private class AuthStore(context: Context) : SQLiteOpenHelper(context, "rvx_auth_
                     put("route", decision.route.name)
                     put("trust", decision.trust)
                     put("granted", decision.granted)
+                    decision.request?.let { request ->
+                        put("family", request.family.name)
+                        put("scope_count", request.scopeCount)
+                        put("delegated", request.delegated)
+                        put("relation", request.relation.name)
+                    }
                 }
             })
             // Keep one latest observation per stage even if a burst of cache hits rotates the timeline.
@@ -176,14 +214,18 @@ private class AuthStore(context: Context) : SQLiteOpenHelper(context, "rvx_auth_
 
     fun read(pkg: String): AuthSnapshot {
         val history = AuthHistory()
-        val query = "SELECT stage,code,time,route,trust,granted FROM events WHERE pkg=? ORDER BY rowid DESC"
+        val query = "SELECT stage,code,time,route,trust,granted,family,scope_count,delegated,relation " +
+            "FROM events WHERE pkg=? ORDER BY rowid DESC"
         readableDatabase.rawQuery(query, arrayOf(pkg)).use { cursor ->
             while (cursor.moveToNext()) {
                 val source = cursor.getString(0)
                 val code = cursor.getString(1)
                 val stage = AuthStage.entries.firstOrNull { it.name == source } ?: continue
                 val event = AuthEvent.entries.firstOrNull { it.name == code } ?: continue
-                val decision = AuthDecision.decode(cursor.getString(3), cursor.getString(4), cursor.getString(5))
+                val decision = AuthDecision.decode(
+                    cursor.getString(3), cursor.getString(4), cursor.getString(5),
+                    cursor.getString(6), cursor.getString(7), cursor.getString(8), cursor.getString(9)
+                )
                 history.accept(stage, AuthObservation(event, cursor.getLong(2), decision))
             }
         }
@@ -205,10 +247,7 @@ internal object AuthDiagnostics {
     fun record(context: Context, pkg: String?, event: AuthEvent) = record(context, pkg, event, null)
 
     @JvmStatic
-    fun record(context: Context, pkg: String?, event: AuthEvent, route: AuthRoute, trust: Boolean, granted: Boolean) =
-        record(context, pkg, event, AuthDecision(route, trust, granted))
-
-    private fun record(context: Context, pkg: String?, event: AuthEvent, decision: AuthDecision?) {
+    fun record(context: Context, pkg: String?, event: AuthEvent, decision: AuthDecision?) {
         val stage = when (event) {
             AuthEvent.CACHE_HIT, AuthEvent.CACHE_EXPIRED, AuthEvent.CACHE_MISS, AuthEvent.INVALIDATED -> AuthStage.CACHE
             else -> AuthStage.LOCAL
@@ -220,10 +259,7 @@ internal object AuthDiagnostics {
     fun renewal(context: Context, pkg: String?, event: AuthEvent) = renewal(context, pkg, event, null)
 
     @JvmStatic
-    fun renewal(context: Context, pkg: String?, event: AuthEvent, route: AuthRoute, trust: Boolean, granted: Boolean) =
-        renewal(context, pkg, event, AuthDecision(route, trust, granted))
-
-    private fun renewal(context: Context, pkg: String?, event: AuthEvent, decision: AuthDecision?) {
+    fun renewal(context: Context, pkg: String?, event: AuthEvent, decision: AuthDecision?) {
         val stage = if (event == AuthEvent.RENEWED) AuthStage.SUCCESS else AuthStage.FAILURE
         append(context, pkg, stage, event, decision)
     }

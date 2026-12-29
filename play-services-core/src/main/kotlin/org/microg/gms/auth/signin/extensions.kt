@@ -127,8 +127,8 @@ internal fun requirePresentAccount(context: Context, packageName: String, accoun
 private fun AuthManager.requirePermission(context: Context, packageName: String, client: String?) {
     if (isPermitted || AuthPrefs.isTrustGooglePermitted(context)) return
 
-    AuthDiagnostics.record(context, packageName, AuthEvent.LOCAL_PERMISSION_REQUIRED, route, false, false)
-    ConsentRecovery.offerSignIn(context, packageName, account, service, client, includeEmail, includeProfile, route)
+    AuthDiagnostics.record(context, packageName, AuthEvent.LOCAL_PERMISSION_REQUIRED, decision(false, false))
+    ConsentRecovery.offerSignIn(context, packageName, this, client)
     SignInFailure.CONSENT.reject()
 }
 

@@ -7,6 +7,20 @@
     <string name="rvx_review_override">%1$s is requesting access as %2$s.</string>
     <string name="rvx_review_delegate">Delegated access for %1$s</string>
     <string name="rvx_review_identity">Verify your identity for sign-in</string>
+    <string name="rvx_review_youtube_content">See, edit, and permanently delete your YouTube videos,
+        ratings, comments and captions</string>
+    <string name="rvx_review_youtube_members">See your active YouTube channel members, their current membership levels
+        and when they joined</string>
+    <string name="rvx_review_youtube_audit">View private information about your YouTube channel relevant to an audit
+        with a YouTube partner</string>
+    <string name="rvx_review_unverified_category">Unverified permission %1$d (possible topic: %2$s)</string>
+    <string name="rvx_review_topic_identity">identity or delegation</string>
+    <string name="rvx_review_topic_alerts">account alerts, not device notification settings</string>
+    <string name="rvx_review_topic_reauthentication">account reauthentication</string>
+    <string name="rvx_review_topic_photos">photos</string>
+    <string name="rvx_review_topic_people">people</string>
+    <string name="rvx_review_topic_connected_apps">connected apps</string>
+    <string name="rvx_review_topic_assistant">digital assistant</string>
     <string name="rvx_review_unverified">Unverified permission %1$d</string>
     <string name="rvx_review_unverified_product">Unverified permission %1$d (mentions %2$s)</string>
     <string name="rvx_review_unverified_description">We can’t verify what access this gives the app.

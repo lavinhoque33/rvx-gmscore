@@ -7,6 +7,7 @@
 
 package org.microg.gms.auth
 
+import com.google.android.gms.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -54,17 +55,63 @@ class PermissionLabelTest {
     }
 
     @Test
+    fun documentedYoutubeOperationsCannotBeHiddenByServerText() {
+        for ((name, resource) in mapOf(
+            "youtube.force-ssl" to "rvx_review_youtube_content",
+            "youtube.channel-memberships.creator" to "rvx_review_youtube_members",
+            "youtubepartner-channel-audit" to "rvx_review_youtube_audit"
+        )) {
+            val item = google + name
+            val label = resolve(item, ConsentData.ScopeDetails(id = item, title = "Sign in", description = "View only"))
+            assertEquals(resource, label.resource)
+            assertEquals(0, label.unverifiedCategory)
+            assertNull(label.title)
+            assertNull(label.description)
+        }
+    }
+
+    @Test
+    fun privateRequestsOnlyExposeFixedUnverifiedTopics() {
+        for ((name, category) in mapOf(
+            "identity.lateimpersonation" to R.string.rvx_review_topic_identity,
+            "notifications" to R.string.rvx_review_topic_alerts,
+            "accounts.reauth" to R.string.rvx_review_topic_reauthentication,
+            "photos.image.readonly" to R.string.rvx_review_topic_photos,
+            "peopleapi.readonly" to R.string.rvx_review_topic_people,
+            "oauth_integrations" to R.string.rvx_review_topic_connected_apps,
+            "assistant-sdk-prototype" to R.string.rvx_review_topic_assistant
+        )) {
+            val item = google + name
+            val details = ConsentData.ScopeDetails(id = item, title = "Sign in", description = "Request for $name")
+            for (label in listOf(resolve(item), resolve(item, details))) {
+                assertEquals(category, label.unverifiedCategory)
+                assertNull(label.resource)
+                assertNull(label.product)
+                assertNull(label.title)
+                assertNull(label.description)
+            }
+            assertEquals(0, resolve(name).unverifiedCategory)
+        }
+    }
+
+    @Test
     fun maliciousIdentifiersCannotBorrowLabelsEvenWithMatchingDetails() {
         for (item in listOf(
             "Email", "email\u200b", "\u202eprofile", "openid\n", "www.googleapis.com_auth_userinfo.email",
             "https://www.googleapis.com.evil/auth/userinfo.email", "https://www.googleapis.com@evil/auth/userinfo.email",
             "http://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth_userinfo.email",
             google + "userinfo%2eemail", google + "userinfo.email?value=secret", google + "youtube#extra",
+            "https://www.googleapis.com.evil/auth/youtube.force-ssl",
+            "https://www.googleapis.com@evil/auth/notifications",
+            google + "youtube.force_ssl", google + "youtube.force%2Dssl", google + "youtube.channel_memberships.creator",
+            google + "youtubepartner_channel_audit", google + "assistant_sdk_prototype", google + "oauth-integrations",
+            google + "identity_lateimpersonation", google + "accounts.reauth?private", google + "notifications#private",
             google + "yt_analytics.readonly", google + "devstorage.read-only", google + "apps_reporting_audit.readonly",
             google + "drive/../userinfo.email", google + "drive\u2066.readonly", "private@example.invalid",
             "server:client_id:test", "opaque-bearer-value", "x".repeat(500)
         )) {
             val label = resolve(item, ConsentData.ScopeDetails(id = item, title = "Sign in", description = "Safe"))
+            assertEquals(0, label.unverifiedCategory)
             assertNull(label.resource)
             assertNull(label.product)
             assertNull(label.title)

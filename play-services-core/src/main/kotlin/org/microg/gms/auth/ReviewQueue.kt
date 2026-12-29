@@ -7,6 +7,8 @@ package org.microg.gms.auth
 /** Both fields are local, length-delimited fingerprints. Never expose them in history or reports. */
 internal data class ReviewKey(val account: String, val request: String)
 
+internal class QueueHead<T>(val target: T, val key: ReviewKey, val count: Int)
+
 internal const val REVIEW_LIFETIME = 5 * 60_000L
 private const val CAPACITY = 32
 
@@ -70,9 +72,11 @@ internal class ReviewQueue<T : Any>(
     }
 
     @Synchronized
-    fun pending(pkg: String): T? {
+    fun pending(pkg: String): QueueHead<T>? {
         prune()
-        return entries.values.firstOrNull { it.pkg == pkg }?.takeIf { it.state == State.WAITING }?.target
+        val head = entries.values.firstOrNull { it.pkg == pkg } ?: return null
+        if (head.state != State.WAITING) return null
+        return QueueHead(head.target, head.key, entries.values.count { it.pkg == pkg })
     }
 
     @Synchronized

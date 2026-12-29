@@ -93,6 +93,41 @@ internal object LocalAccess {
         }
     }
 
+    // Read-only: no indexing, visibility changes or permission writes while explaining a decision. Limit
+    // AccountManager calls on denial even if an app has generated thousands of nonce-specific token keys.
+    @JvmStatic
+    fun relation(context: Context, account: Account, app: String, shape: GrantShape): GrantRelation {
+        if (account.type != AuthConstants.DEFAULT_ACCOUNT_TYPE) return GrantRelation.UNKNOWN
+        val manager = AccountManager.get(context)
+        return try {
+            compareGrant(app, shape) { manager.getUserData(account, it) }
+        } catch (_: SecurityException) {
+            GrantRelation.UNKNOWN
+        } catch (_: IllegalArgumentException) {
+            GrantRelation.UNKNOWN
+        }
+    }
+
+    internal inline fun compareGrant(app: String, shape: GrantShape, read: (String) -> String?): GrantRelation {
+        if (!AccountPolicy.matches(app, shape.key)) return GrantRelation.UNKNOWN
+        when (read(shape.key)) {
+            "1" -> return GrantRelation.MATCHING
+            "0" -> return GrantRelation.REVOKED
+        }
+        val size = read(COUNT + app)?.let { it.toIntOrNull() ?: return GrantRelation.UNKNOWN } ?: 0
+        if (size < 0) return GrantRelation.UNKNOWN
+        var fallback = if (size > 64) GrantRelation.UNKNOWN else GrantRelation.NO_GRANT
+        for (index in size - 1 downTo maxOf(0, size - 64)) {
+            val key = read("$ENTRY$app:$index") ?: continue
+            if (!AccountPolicy.matches(app, key) || key.startsWith("override.") ||
+                key.startsWith("perm.$app:v2:") || read(key) != "1") continue
+            val previous = RecentRequests.find(key)
+            if (previous != null) return shape.difference(previous)
+            fallback = GrantRelation.OTHER_GRANT
+        }
+        return fallback
+    }
+
     private fun AccountManager.clear(account: Account, key: String) {
         setUserData(account, key, null)
         if (!key.startsWith("perm.")) return

@@ -29,6 +29,9 @@ import org.microg.gms.auth.AuthObservation
 import org.microg.gms.auth.AuthRoute
 import org.microg.gms.auth.AuthSnapshot
 import org.microg.gms.auth.ConsentRecovery
+import org.microg.gms.auth.GrantRelation
+import org.microg.gms.auth.RequestFamily
+import org.microg.gms.auth.RequestInfo
 import org.microg.gms.gcm.ConnectionHealth
 import org.microg.gms.gcm.GcmDatabase
 import org.microg.gms.gcm.GcmPrefs
@@ -187,7 +190,7 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
             if (!isResumed) return@launch
             if (pending != null) {
                 try {
-                    requireActivity().startIntentSender(pending.intentSender, null, 0, 0, 0)
+                    requireActivity().startIntentSender(pending.target.intentSender, null, 0, 0, 0)
                     return@launch
                 } catch (_: IntentSender.SendIntentException) {
                     // The request was canceled between lookup and launch.
@@ -239,16 +242,16 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
             row("last_error").setSummary(health.lastError.takeIf { it != 0 } ?: R.string.rvx_msg_none)
             row("accounts").summary = withContext(Dispatchers.IO) { AccountAccess.summary(context, client) }
             // Checking the queue can expire a request. Another request may remain even after an approval.
-            val pending = installed && withContext(Dispatchers.IO) { ConsentRecovery.pending(context, client) != null }
+            val pending = if (installed) {
+                withContext(Dispatchers.IO) { ConsentRecovery.pending(context, client) }
+            } else null
             val snapshot = withContext(Dispatchers.IO) { AuthDiagnostics.read(context, client) }
             showAuthentication(snapshot)
-            review.isVisible = pending || when (snapshot.latest?.event) {
-                AuthEvent.LOCAL_PERMISSION_REQUIRED, AuthEvent.TOKEN_WITHHELD, AuthEvent.REMOTE_CONSENT_REQUIRED,
-                AuthEvent.CONSENT_REQUIRED -> true
-                else -> false
+            review.isVisible = pending != null
+            review.isEnabled = pending != null && reviewing?.isActive != true
+            review.summary = pending?.let {
+                getString(R.string.rvx_auth_review_hint, it.count, describeRequest(it.info))
             }
-            review.isEnabled = pending && reviewing?.isActive != true
-            review.setSummary(if (pending) R.string.rvx_auth_review_hint else R.string.rvx_auth_retry)
         }
     }
 
@@ -299,7 +302,45 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
         }
         val trust = if (decision.trust) R.string.rvx_auth_trusted else R.string.rvx_auth_untrusted
         val grant = if (decision.granted) R.string.rvx_auth_granted else R.string.rvx_auth_no_grant
-        return getString(R.string.rvx_auth_decision, label, getString(route), getString(trust), getString(grant))
+        val context = getString(R.string.rvx_auth_decision, label, getString(route), getString(trust), getString(grant))
+        val request = decision.request ?: return context
+        return "$context\n${describeRequest(request)}"
+    }
+
+    private fun describeRequest(request: RequestInfo): String {
+        val family = when (request.family) {
+            RequestFamily.OAUTH -> R.string.rvx_auth_oauth
+            RequestFamily.ID_TOKEN -> R.string.rvx_auth_id_token
+            RequestFamily.SERVER_CODE -> R.string.rvx_auth_server_code
+            RequestFamily.WEB_LOGIN -> R.string.rvx_auth_web_login
+            RequestFamily.LEGACY_OAUTH -> R.string.rvx_auth_legacy_oauth
+            RequestFamily.SERVICE -> R.string.rvx_auth_service
+        }
+        val type = when (val count = request.scopeCount) {
+            null -> getString(family)
+            100 -> getString(R.string.rvx_auth_many_scopes, getString(family))
+            else -> resources.getQuantityString(R.plurals.rvx_auth_scopes, count, getString(family), count)
+        }
+        val delegation = if (request.delegated) R.string.rvx_auth_delegated else R.string.rvx_auth_not_delegated
+        return getString(R.string.rvx_auth_request, type, getString(delegation), comparison(request.relation))
+    }
+
+    private fun comparison(relation: GrantRelation): String {
+        val difference = when (relation) {
+            GrantRelation.MATCHING -> return getString(R.string.rvx_auth_match)
+            GrantRelation.NO_GRANT -> return getString(R.string.rvx_auth_none_saved)
+            GrantRelation.OTHER_GRANT -> return getString(R.string.rvx_auth_other_saved)
+            GrantRelation.REVOKED -> return getString(R.string.rvx_auth_revoked)
+            GrantRelation.UNKNOWN -> return getString(R.string.rvx_auth_no_comparison)
+            GrantRelation.DIFFERENT_CALLER -> R.string.rvx_auth_caller_difference
+            GrantRelation.DIFFERENT_CLIENT -> R.string.rvx_auth_client_difference
+            GrantRelation.DIFFERENT_DELEGATION -> R.string.rvx_auth_delegation_difference
+            GrantRelation.DIFFERENT_CLAIMS -> R.string.rvx_auth_claims_difference
+            GrantRelation.DIFFERENT_FAMILY -> R.string.rvx_auth_family_difference
+            GrantRelation.DIFFERENT_SCOPES -> R.string.rvx_auth_scope_difference
+            GrantRelation.DIFFERENT_SERVICE -> R.string.rvx_auth_service_difference
+        }
+        return getString(R.string.rvx_auth_difference, getString(difference))
     }
 
     private fun AuthEvent.label() = when (this) {

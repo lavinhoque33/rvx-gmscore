@@ -81,6 +81,40 @@ class AuthDiagnosticsTest {
         assertNull(AuthDecision.decode("SIGN_IN", "0", "1 private text"))
     }
 
+    @Test fun legacyDecisionsDoNotAcquireInventedRequestDetails() {
+        val legacy = AuthDecision(AuthRoute.IDENTITY, false, false)
+        assertEquals(legacy, AuthDecision.decode("IDENTITY", "0", "0", null, null, null, null))
+
+        val compound = RequestInfo(RequestFamily.OAUTH, 4, true, GrantRelation.DIFFERENT_SCOPES)
+        val decoded = AuthDecision.decode("IDENTITY", "0", "0", "OAUTH", "4", "1", "DIFFERENT_SCOPES")
+        assertEquals(legacy.copy(request = compound), decoded)
+        val history = AuthHistory()
+        history.accept(AuthStage.SUCCESS, AuthObservation(AuthEvent.RENEWED, 42, decoded))
+        assertEquals(compound, history.snapshot().latest?.decision?.request)
+        assertEquals(42L, history.snapshot().success)
+    }
+
+    @Test fun invalidRequestFieldsCannotFabricateComparisonsOrEraseLegacyDecisions() {
+        fun decode(
+            family: String? = "OAUTH", count: String? = "2", delegated: String? = "0", relation: String? = "MATCHING"
+        ) = AuthDecision.decode("DIRECT", "1", "1", family, count, delegated, relation)
+
+        val base = AuthDecision(AuthRoute.DIRECT, true, true)
+        for (bad in listOf(null, "", "unknown")) {
+            assertEquals(base, decode(family = bad))
+            assertEquals(base, decode(relation = bad))
+            assertEquals(base, decode(delegated = bad))
+        }
+        assertEquals(base, decode(delegated = "2"))
+        for (bad in listOf("-1", "101", "4294967296", "1.2", "2 scopes", "")) {
+            assertEquals(base, decode(count = bad))
+        }
+        for (count in listOf(null, 0, 100)) {
+            val request = RequestInfo(RequestFamily.OAUTH, count, false, GrantRelation.MATCHING)
+            assertEquals(base.copy(request = request), decode(count = count?.toString()))
+        }
+    }
+
     @Test fun ambiguousLegacyConsentDoesNotClaimARejectedRenewal() {
         val history = AuthHistory()
         val legacy = AuthObservation(AuthEvent.valueOf("CONSENT_REQUIRED"), 10)

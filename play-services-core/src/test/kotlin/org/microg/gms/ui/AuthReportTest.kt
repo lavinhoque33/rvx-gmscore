@@ -13,6 +13,9 @@ import org.microg.gms.auth.AuthEvent
 import org.microg.gms.auth.AuthRoute
 import org.microg.gms.auth.AuthObservation
 import org.microg.gms.auth.AuthSnapshot
+import org.microg.gms.auth.GrantRelation
+import org.microg.gms.auth.RequestFamily
+import org.microg.gms.auth.RequestInfo
 
 class AuthReportTest {
     private val hit = AuthObservation(event = AuthEvent.CACHE_HIT, time = 1800000000123L)
@@ -67,6 +70,18 @@ class AuthReportTest {
             assertEquals("none recorded", reportAuth(AuthSnapshot(latest = review)))
             assertEquals(baseline, reportAuth(AuthSnapshot(history = listOf(review, hit))))
             assertEquals(baseline, reportAuth(AuthSnapshot(failure = review, latest = hit, review = review)))
+        }
+    }
+
+    @Test fun requestDetailsNeverChangeTheExportEvenOnRenewalFailures() {
+        val expected = reportAuth(AuthSnapshot(cache = hit, failure = failure, history = listOf(hit, failure)))
+        for (relation in GrantRelation.entries) {
+            val request = RequestInfo(RequestFamily.SERVER_CODE, 37, true, relation)
+            val decision = AuthDecision(AuthRoute.IDENTITY, false, relation == GrantRelation.MATCHING, request)
+            val cached = hit.copy(decision = decision)
+            val rejected = failure.copy(decision = decision)
+            val snapshot = AuthSnapshot(cache = cached, failure = rejected, history = listOf(cached, rejected))
+            assertEquals(expected, reportAuth(snapshot))
         }
     }
 

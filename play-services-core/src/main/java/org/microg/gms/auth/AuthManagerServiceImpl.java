@@ -132,12 +132,6 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         boolean tokenRequest = !AuthConstants.SCOPE_GET_ACCOUNT_ID.equals(scope);
         if (tokenRequest) Log.d(TAG, "Token requested");
 
-        /*
-         * TODO: This scope seems to be invalid (according to https://developers.google.com/oauthplayground/),
-         * but is used in some applications anyway. Removing it is unlikely a good solution, but works for now.
-         */
-        scope = scope.replace("https://www.googleapis.com/auth/identity.plus.page.impersonation ", "");
-
         result.putString(KEY_ACCOUNT_NAME, account.name);
         result.putString(KEY_ACCOUNT_TYPE, AuthConstants.DEFAULT_ACCOUNT_TYPE);
         if (!AuthConstants.DEFAULT_ACCOUNT_TYPE.equals(account.type)) {
@@ -213,7 +207,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
             }
         }
         intent.putExtra(EXTRA_CONSENT_DATA, encoded);
-        ConsentRecovery.registerClient(context, request, intent);
+        ConsentRecovery.registerClient(context, request, intent, authManager);
         PendingIntent target = putRecovery(result, intent);
         if (notify) notifyPermission(request.getRequester(), authManager, target);
     }
@@ -232,8 +226,8 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
             Log.w(TAG, "Notification unavailable");
         }
         try {
-            AuthDiagnostics.record(context, packageName, AuthEvent.NOTIFICATION_BLOCKED, AuthRoute.DIRECT,
-                    AuthPrefs.isTrustGooglePermitted(context), authManager.isPermitted());
+            AuthDiagnostics.record(context, packageName, AuthEvent.NOTIFICATION_BLOCKED,
+                    authManager.decision(AuthPrefs.isTrustGooglePermitted(context), authManager.isPermitted()));
         } catch (SecurityException | IllegalArgumentException | IllegalStateException e) {
             Log.w(TAG, "Notification decision unavailable");
         }

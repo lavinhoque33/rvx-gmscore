@@ -12,16 +12,16 @@ import java.security.MessageDigest
 /** AccountManager supplies the account boundary. Neither service text nor URI query syntax delimits fields. */
 internal class GrantIdentity(
     app: String,
-    installedSigner: String,
-    target: String,
-    effectiveSigner: String,
-    networkApp: String,
-    service: String,
-    clientId: String?,
-    delegation: Int,
-    delegatee: String?,
-    email: String?,
-    profile: String?,
+    private val installedSigner: String,
+    private val target: String,
+    private val effectiveSigner: String,
+    private val networkApp: String,
+    private val service: String,
+    private val clientId: String?,
+    private val delegation: Int,
+    private val delegatee: String?,
+    private val email: String?,
+    private val profile: String?,
     private val legacy: String,
     private val legacyExact: Boolean
 ) {
@@ -42,6 +42,22 @@ internal class GrantIdentity(
 
     val permissionKey = "grant.$family"
     val legacyPermission = "perm.$legacy"
+
+    fun shape(): GrantShape {
+        RecentRequests.find(permissionKey)?.let { return it }
+        val info = RequestInfo.classify(service, scopes?.size, delegation != 0)
+        val audience = when (info.family) {
+            RequestFamily.ID_TOKEN -> service.substringAfter("audience:server:client_id:")
+            RequestFamily.SERVER_CODE -> service.substringAfter("oauth2:server:client_id:", "")
+                .substringBefore(":api_scope:")
+            else -> null
+        }
+        return RecentRequests.remember(GrantShape(
+            permissionKey, info, digestFields(installedSigner, target, effectiveSigner, networkApp),
+            digestFields(clientId, audience), digestFields(delegation.toString(), delegatee),
+            digestFields(email, profile)
+        ))
+    }
 
     // Only broker-generated consent sessions and ID nonces are ephemeral. Their tokens are never interchangeable.
     fun tokenKey(transientOptions: String?): String =

@@ -292,9 +292,14 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
                 if (resource != 0) label = context.getString(resource);
             }
             if (label == null) {
-                label = item.product == null
-                        ? context.getString(R.string.rvx_review_unverified, position + 1)
-                        : context.getString(R.string.rvx_review_unverified_product, position + 1, item.product);
+                if (item.unverifiedCategory != 0) {
+                    label = context.getString(R.string.rvx_review_unverified_category, position + 1,
+                            context.getString(item.unverifiedCategory));
+                } else if (item.product != null) {
+                    label = context.getString(R.string.rvx_review_unverified_product, position + 1, item.product);
+                } else {
+                    label = context.getString(R.string.rvx_review_unverified, position + 1);
+                }
                 if (description == null) description = context.getString(R.string.rvx_review_unverified_description);
             }
 

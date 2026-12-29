@@ -22,10 +22,39 @@ class ConsentRecoveryTest {
     private val other = ReviewKey("two", "read")
 
     @Test
+    fun dashboardCountsOnlyDistinctUnexpiredReviewsAndShowsTheCorrectNextFamily() {
+        val reviews = ReviewQueue<RequestFamily>({ now }, {}) { _, _ -> }
+        reviews.register("app", read, "original", RequestFamily.OAUTH)
+        reviews.register("app", read, "retry", RequestFamily.OAUTH)
+        reviews.register("other", read, "unrelated", RequestFamily.WEB_LOGIN)
+        now++
+        reviews.register("app", write, "server", RequestFamily.SERVER_CODE)
+        reviews.register("app", other, "account", RequestFamily.ID_TOKEN)
+        val first = requireNotNull(reviews.pending("app"))
+        assertEquals(3, first.count)
+        assertEquals(read, first.key)
+        assertEquals(RequestFamily.OAUTH, first.target)
+        now += REVIEW_LIFETIME - 1
+        val second = requireNotNull(reviews.pending("app"))
+        assertEquals(2, second.count)
+        assertEquals(RequestFamily.SERVER_CODE, second.target)
+        assertTrue(reviews.open("server", false))
+        assertNull(reviews.pending("app"))
+        assertTrue(reviews.claim("server"))
+        reviews.finish("server", null)
+        val remaining = requireNotNull(reviews.pending("app"))
+        assertEquals(1, remaining.count)
+        assertEquals(other, remaining.key)
+        assertEquals(RequestFamily.ID_TOKEN, remaining.target)
+        reviews.clear("app", other.account)
+        assertNull(reviews.pending("app"))
+    }
+
+    @Test
     fun retryDuringReviewAndApprovalCannotReplaceTheDisplayedPermission() {
         assertEquals("first", queue.register("app", read, "first", 1))
         assertEquals("first", queue.register("app", read, "before", 2))
-        assertEquals(1, queue.pending("app"))
+        assertEquals(1, queue.pending("app")?.target)
         assertTrue(queue.open("first", false))
         now += 10_000L
         assertEquals("first", queue.register("app", read, "retry", 3))
@@ -50,18 +79,18 @@ class ConsentRecoveryTest {
         queue.register("app", write, "second", 2)
         queue.register("app", other, "third", 3)
         queue.register("other", read, "independent", 4)
-        assertEquals(4, queue.pending("other"))
+        assertEquals(4, queue.pending("other")?.target)
         assertNull(queue.pending("app"))
         assertFalse(queue.open("second", false))
         assertTrue(queue.claim("first"))
         assertFalse(queue.claim("second"))
         queue.finish("first", null)
-        assertEquals(2, queue.pending("app"))
+        assertEquals(2, queue.pending("app")?.target)
         assertFalse(queue.claim("first"))
         assertFalse(queue.claim("second"))
         assertTrue(queue.open("second", false))
         queue.finish("second", AuthEvent.REVIEW_REJECTED)
-        assertEquals(3, queue.pending("app"))
+        assertEquals(3, queue.pending("app")?.target)
         assertFalse(queue.claim("second"))
         assertEquals(listOf("app" to AuthEvent.REVIEW_REJECTED), outcomes)
     }
@@ -75,7 +104,7 @@ class ConsentRecoveryTest {
         queue.register("app", write, "new", 3)
         now++
         assertFalse(queue.claim("original"))
-        assertEquals(3, queue.pending("app"))
+        assertEquals(3, queue.pending("app")?.target)
         assertEquals(listOf("app" to AuthEvent.REVIEW_EXPIRED), outcomes)
         assertEquals(listOf(2, 1), canceled)
         now += REVIEW_LIFETIME
@@ -111,12 +140,12 @@ class ConsentRecoveryTest {
         queue.clear("app", read.account)
         assertFalse(queue.claim("original"))
         assertFalse(queue.open("queued", false))
-        assertEquals(3, queue.pending("app"))
+        assertEquals(3, queue.pending("app")?.target)
         assertEquals(listOf(1, 2), canceled)
         assertEquals(List(2) { "app" to AuthEvent.REVIEW_REPLACED }, outcomes)
         queue.clear("app", null)
         assertNull(queue.pending("app"))
-        assertEquals(4, queue.pending("other"))
+        assertEquals(4, queue.pending("other")?.target)
     }
 
     @Test
@@ -126,9 +155,9 @@ class ConsentRecoveryTest {
         queue.register("app", other, "another", 3)
         queue.resolved("app", write)
         assertFalse(queue.open("identity", false))
-        assertEquals(1, queue.pending("app"))
+        assertEquals(1, queue.pending("app")?.target)
         queue.handledByClient("direct")
-        assertEquals(3, queue.pending("app"))
+        assertEquals(3, queue.pending("app")?.target)
         assertEquals(listOf(2, 1), canceled)
     }
 
@@ -140,7 +169,7 @@ class ConsentRecoveryTest {
         queue.finish("missing", AuthEvent.REVIEW_FAILED)
         queue.finish("missing", AuthEvent.REVIEW_REJECTED)
         assertFalse(queue.claim("missing"))
-        assertEquals(2, queue.pending("app"))
+        assertEquals(2, queue.pending("app")?.target)
         assertEquals(listOf("app" to AuthEvent.REVIEW_FAILED), outcomes)
     }
 
@@ -151,7 +180,7 @@ class ConsentRecoveryTest {
         queue.register("another", read, "new", 33)
         assertFalse(queue.open("request1", false))
         assertTrue(queue.claim("request0"))
-        assertEquals(33, queue.pending("another"))
+        assertEquals(33, queue.pending("another")?.target)
         assertEquals(listOf(1), canceled)
         assertEquals(listOf("app1" to AuthEvent.REVIEW_REPLACED), outcomes)
     }

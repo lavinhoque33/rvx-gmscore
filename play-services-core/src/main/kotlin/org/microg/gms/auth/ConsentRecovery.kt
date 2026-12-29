@@ -40,6 +40,34 @@ private const val FAIL = "fail"
 private const val CLIENT = "client"
 private const val RESOLVED = "resolved"
 private const val ACCEPTED = "accepted"
+private const val COUNT = "count"
+private const val FAMILY = "family"
+private const val SCOPES = "scope_count"
+private const val DELEGATED = "delegated"
+private const val RELATION = "relation"
+private const val COMPARISON = "comparison"
+
+internal class PendingReview(val target: PendingIntent, val count: Int, val info: RequestInfo)
+private class ReviewTarget(val intent: PendingIntent, val shape: GrantShape)
+
+private fun Bundle.putInfo(info: RequestInfo) {
+    putString(FAMILY, info.family.name)
+    info.scopeCount?.let { putInt(SCOPES, it) }
+    putBoolean(DELEGATED, info.delegated)
+    putString(RELATION, info.relation.name)
+}
+
+private fun Bundle.info(): RequestInfo? {
+    val family = RequestFamily.entries.firstOrNull { it.name == getString(FAMILY) } ?: return null
+    val relation = GrantRelation.entries.firstOrNull { it.name == getString(RELATION) } ?: return null
+    return RequestInfo(family, getInt(SCOPES, -1).takeIf { it in 0..100 }, getBoolean(DELEGATED), relation)
+}
+
+// These five opaque fields travel only to the same-UID in-memory queue, never to the dashboard or history.
+private fun Bundle.shape(): GrantShape? {
+    val fields = getStringArray(COMPARISON)?.takeIf { it.size == 5 } ?: return null
+    return GrantShape(fields[0], info() ?: return null, fields[1], fields[2], fields[3], fields[4])
+}
 
 private fun ReviewKey.bundle() = Bundle().apply {
     putString(ACCOUNT, account)
@@ -52,7 +80,7 @@ private fun Bundle.reviewKey(): ReviewKey? {
 
 /** Private IPC holds only the dashboard capability, never account credentials or an authenticator callback. */
 internal class ConsentRecoveryProvider : ContentProvider() {
-    private val queue = ReviewQueue(SystemClock::elapsedRealtime, PendingIntent::cancel) { pkg, event ->
+    private val queue = ReviewQueue<ReviewTarget>(SystemClock::elapsedRealtime, { it.intent.cancel() }) { pkg, event ->
         AuthDiagnostics.record(requireNotNull(context), pkg, event)
     }
     private val handler = object : Handler(Looper.getMainLooper()) {
@@ -63,17 +91,35 @@ internal class ConsentRecoveryProvider : ContentProvider() {
 
     override fun onCreate() = true
 
+    // A different request may have been approved since this one was queued. Recheck current account state
+    // after releasing the queue monitor. Never refresh, grant, or disclose an account by viewing this row.
+    private fun pending(pkg: String): Bundle? {
+        val head = queue.pending(pkg) ?: return null
+        val shape = head.target.shape
+        val context = requireNotNull(context)
+        val account = AccountManager.get(context).getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)
+            .firstOrNull { GrantIdentity.digestFields(it.name, it.type) == head.key.account }
+        val relation = account?.let { LocalAccess.relation(context, it, pkg, shape) } ?: GrantRelation.UNKNOWN
+        return Bundle().apply {
+            putParcelable(TARGET, head.target.intent)
+            putInt(COUNT, head.count)
+            putInfo(shape.info.withRelation(relation))
+        }
+    }
+
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         if (Binder.getCallingUid() != Process.myUid() || arg == null) return null
         when (method) {
             REGISTER -> {
                 val id = extras?.getString(ID) ?: return null
                 val target = BundleCompat.getParcelable(extras, TARGET, PendingIntent::class.java) ?: return null
-                val pinned = queue.register(arg, extras.reviewKey() ?: return null, id, target)
+                val key = extras.reviewKey() ?: return null
+                val shape = RecentRequests.remember(extras.shape() ?: return null)
+                val pinned = queue.register(arg, key, id, ReviewTarget(target, shape))
                 if (!handler.hasMessages(0)) handler.sendEmptyMessageDelayed(0, REVIEW_LIFETIME)
                 return Bundle().apply { putString(ID, pinned) }
             }
-            PENDING -> return Bundle().apply { putParcelable(TARGET, queue.pending(arg)) }
+            PENDING -> return pending(arg)
             CLEAR -> queue.clear(arg, extras?.getString(ACCOUNT))
             RESOLVED -> queue.resolved(arg, extras?.reviewKey() ?: return null)
             CLIENT -> queue.handledByClient(arg)
@@ -113,21 +159,21 @@ internal object ConsentRecovery {
     }
 
     @JvmStatic
-    fun registerClient(context: Context, request: ConsentRequest, client: Intent) {
+    fun registerClient(context: Context, request: ConsentRequest, client: Intent, manager: AuthManager) {
         val review = Intent(client).setClass(context, ReviewPermissionActivity::class.java)
         review.putExtra(AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, null as Bundle?)
-        client.putExtra(ID, register(context, request, review))
+        client.putExtra(ID, register(context, request, review, manager.reviewShape()))
     }
 
     @JvmStatic
-    fun offerSignIn(context: Context, pkg: String, account: Account, service: String, clientId: String?,
-                    email: String?, profile: String?, route: AuthRoute) {
-        val request = signIn(context, pkg, account, service, clientId, email, profile, route) ?: return
+    fun offerSignIn(context: Context, pkg: String, manager: AuthManager, clientId: String?) {
+        val request = signIn(context, pkg, manager.account, manager.service, clientId, manager.includeEmail,
+            manager.includeProfile, manager.route) ?: return
         val review = Intent(context, ReviewPermissionActivity::class.java)
         request.attach(review)
         review.putExtra(AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, null as Bundle?)
         review.putExtra(AskPermissionActivity.EXTRA_CONSENT_DATA, null as ByteArray?)
-        register(context, request, review)
+        register(context, request, review, manager.reviewShape())
     }
 
     @JvmStatic
@@ -148,13 +194,15 @@ internal object ConsentRecovery {
         null
     }
 
-    private fun register(context: Context, request: ConsentRequest, review: Intent): String? {
+    private fun register(context: Context, request: ConsentRequest, review: Intent, shape: GrantShape): String? {
         val id = UUID.randomUUID().toString()
         review.putExtra(ID, id)
         val target = UnpackingRedirectActivity.createUniquePendingIntent(context, review)
         val extras = request.reviewKey.bundle().apply {
             putString(ID, id)
             putParcelable(TARGET, target)
+            putInfo(shape.info)
+            putStringArray(COMPARISON, arrayOf(shape.key, shape.caller, shape.client, shape.delegation, shape.claims))
         }
         val result = call(context, REGISTER, request.requester, extras)
         if (result == null) {
@@ -165,9 +213,10 @@ internal object ConsentRecovery {
     }
 
     @JvmStatic
-    fun pending(context: Context, pkg: String): PendingIntent? {
+    fun pending(context: Context, pkg: String): PendingReview? {
         val result = call(context, PENDING, pkg) ?: return null
-        return BundleCompat.getParcelable(result, TARGET, PendingIntent::class.java)
+        val target = BundleCompat.getParcelable(result, TARGET, PendingIntent::class.java) ?: return null
+        return PendingReview(target, result.getInt(COUNT), result.info() ?: return null)
     }
 
     fun clear(context: Context, pkg: String, account: Account? = null) {

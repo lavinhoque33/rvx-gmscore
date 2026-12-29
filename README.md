@@ -59,7 +59,12 @@ off, review each app's request separately. When a permission notification is blo
 permission** on the app's page. Check the app, account and requested access before approving. If a permission
 is unrecognized, decline unless you understand the access being requested.
 
-Repeated requests for the same access share a review. Different requests wait for a separate decision.
+The review shows how many requests are waiting and which one comes next. Retries of the same request
+share a review. Different requests wait for a separate decision. A saved permission can cover one request
+but not another. The history shows the type of access and, when known, how it differs from a saved
+permission for that account. After a restart, the difference may be unknown until the app uses that
+permission again. Matching local access does not replace consent from Google.
+
 Check **Latest permission review** to see whether access was saved on this device. Receiving a token online
 does not by itself mean that permission was saved. If a request expired, retry from the app. Signing out
 clears local permissions for that sign-in, not other apps' access. An older approval that cannot be matched

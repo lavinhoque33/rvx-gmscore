@@ -187,6 +187,24 @@ public class AuthManager {
         return internal() ? "perm." + buildTokenKey() : identity(service).getPermissionKey();
     }
 
+    public GrantShape reviewShape() {
+        return identity(service).shape();
+    }
+
+    public AuthDecision decision(boolean trust, boolean granted) {
+        if (internal()) return null;
+        // Android can independently authorize a non-OAuth service without constructing a grant key.
+        GrantShape shape = identity == null ? null : identity.shape();
+        RequestInfo info = shape == null ? RequestInfo.Companion.classify(service, null, delegationType != 0)
+                : shape.getInfo();
+        GrantRelation relation = granted ? GrantRelation.MATCHING : GrantRelation.UNKNOWN;
+        if (!granted && shape != null && !trust && !confirmingPermission) {
+            relation = LocalAccess.relation(context, getAccount(), requester, shape);
+            if (relation == GrantRelation.MATCHING) relation = GrantRelation.UNKNOWN;
+        }
+        return new AuthDecision(route, trust, granted, info.withRelation(relation));
+    }
+
     public List<String> tokensForRevocation() {
         GrantIdentity grant = identity(service);
         String legacy = grant.legacyKey(null);
@@ -305,7 +323,7 @@ public class AuthManager {
         String token = peekAuthToken();
         long expiry = token == null ? -1 : getExpiry();
         AuthEvent result = AuthPolicy.cache(token, expiry, System.currentTimeMillis() / 1000L);
-        AuthDiagnostics.record(context, requester, result, route, trust, granted);
+        AuthDiagnostics.record(context, requester, result, decision(trust, granted));
         return result == AuthEvent.CACHE_HIT ? token : null;
     }
 
@@ -516,11 +534,11 @@ public class AuthManager {
         String credential = getAccountManager().getPassword(getAccount());
         if (!ConsentPolicy.hasValue(credential)) {
             if (!accountExists()) {
-                AuthDiagnostics.record(context, requester, AuthEvent.ACCOUNT_MISSING, route, trust, granted);
+                AuthDiagnostics.record(context, requester, AuthEvent.ACCOUNT_MISSING, decision(trust, granted));
                 throw AuthError.missingAccount();
             }
             AccountHealth.missingCredential(getAccountManager(), getAccount());
-            AuthDiagnostics.record(context, requester, AuthEvent.MISSING_CREDENTIAL, route, trust, granted);
+            AuthDiagnostics.record(context, requester, AuthEvent.MISSING_CREDENTIAL, decision(trust, granted));
             throw AuthError.missingCredential();
         }
         String revision = internal() || confirmingPermission ? null :
@@ -557,12 +575,13 @@ public class AuthManager {
             response = request.getResponse();
         } catch (NotOkayException rejection) {
             AuthError error = AuthError.fromRejection(rejection);
-            AuthDiagnostics.renewal(context, requester, AuthEvent.rejection(error.getStatus()), route, trust, granted);
+            AuthDiagnostics.renewal(context, requester, AuthEvent.rejection(error.getStatus()),
+                    decision(trust, granted));
             if (rejection.isTemporary()) throw error;
             AccountHealth.rejection(getAccountManager(), getAccount(), rejection.getResponseBody());
             throw rejection;
         } catch (IOException failure) {
-            AuthDiagnostics.renewal(context, requester, AuthEvent.NETWORK_ERROR, route, trust, granted);
+            AuthDiagnostics.renewal(context, requester, AuthEvent.NETWORK_ERROR, decision(trust, granted));
             throw failure;
         }
 
@@ -575,7 +594,7 @@ public class AuthManager {
             response.auth = null;
             response.grantedScopes = null;
             response.issueAdvice = "consent";
-            AuthDiagnostics.record(context, requester, AuthEvent.TOKEN_WITHHELD, route, trust, granted);
+            AuthDiagnostics.record(context, requester, AuthEvent.TOKEN_WITHHELD, decision(trust, granted));
             return response;
         }
         // Internal account messaging needs the actual granted scopes alongside its token metadata.
@@ -591,7 +610,9 @@ public class AuthManager {
                 storeResponse(response);
             } else if (!confirmingPermission && !LocalAccess.commit(context, getAccount(), requester, revision,
                     () -> storeResponse(response))) {
-                AuthDiagnostics.record(context, requester, AuthEvent.TOKEN_WITHHELD, route, trust, granted);
+                RequestInfo info = reviewShape().getInfo();
+                AuthDiagnostics.record(context, requester, AuthEvent.TOKEN_WITHHELD,
+                        new AuthDecision(route, trust, granted, info.withRelation(GrantRelation.REVOKED)));
                 throw AuthError.denied();
             }
         } else {
@@ -601,7 +622,7 @@ public class AuthManager {
                 response.issueAdvice = "consent";
             }
         }
-        AuthDiagnostics.renewal(context, requester, outcome, route, trust, granted);
+        AuthDiagnostics.renewal(context, requester, outcome, decision(trust, granted));
         if (outcome == AuthEvent.UNKNOWN_ERROR) throw AuthError.invalidResponse();
         return response;
     }
