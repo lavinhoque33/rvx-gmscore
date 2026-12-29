@@ -43,6 +43,7 @@ class GrantRevocationTest {
     @Test
     fun clearingDistinguishesInvalidInputFromDeniedAccess() {
         assertEquals(CommonStatusCodes.DEVELOPER_ERROR, clearCachedToken("") { error("No token") })
+        assertEquals(CommonStatusCodes.DEVELOPER_ERROR, clearCachedToken("  ") { error("No token") })
         assertEquals(CommonStatusCodes.INTERNAL_ERROR, clearCachedToken("test") { throw SecurityException() })
         var cleared: String? = null
         assertEquals(CommonStatusCodes.SUCCESS, clearCachedToken("test") { cleared = it })

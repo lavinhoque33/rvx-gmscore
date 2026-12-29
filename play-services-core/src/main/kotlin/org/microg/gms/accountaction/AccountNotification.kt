@@ -21,6 +21,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
 import com.google.android.gms.R
+import org.microg.gms.auth.login.AccountRepairActivity
 import org.microg.gms.auth.login.LoginActivity
 
 const val CHANNEL_ID = "AccountNotification"
@@ -31,8 +32,9 @@ fun Context.sendAccountReAuthNotification(account: Account) {
 
     registerAccountNotificationChannel()
 
-    val intent = Intent(this, LoginActivity::class.java).apply {
+    val intent = Intent(this, AccountRepairActivity::class.java).apply {
         putExtra(LoginActivity.EXTRA_RE_AUTH_ACCOUNT, account)
+        putExtra(android.accounts.AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, null as android.os.Bundle?)
     }.let {
         PendingIntentCompat.getActivity(
             this, account.hashCode(), it, PendingIntent.FLAG_CANCEL_CURRENT, false
@@ -44,7 +46,7 @@ fun Context.sendAccountReAuthNotification(account: Account) {
             .setSmallIcon(R.drawable.ic_manage_accounts)
             .setSound(null)
             .setContentTitle(getString(R.string.auth_action_reauth_notification_title))
-            .setContentText(account.name)
+            .setContentText(getString(R.string.rvx_account_reauth))
             .setOnlyAlertOnce(true)
             .setContentIntent(intent)
             .setAutoCancel(true)
@@ -79,7 +81,6 @@ fun Context.sendAccountActionNotification(account: Account, action: UserSatisfyR
             .setOnlyAlertOnce(true)
             .setContentTitle(getString(R.string.auth_action_notification_title))
             .setContentText(getString(R.string.auth_action_notification_content))
-            .setSubText(account.name)
             .setOnlyAlertOnce(true)
             .setContentIntent(intent)
             .setAutoCancel(true)

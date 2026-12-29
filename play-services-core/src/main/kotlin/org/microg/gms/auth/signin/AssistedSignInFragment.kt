@@ -36,6 +36,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -138,6 +139,8 @@ class AssistedSignInFragment : BottomSheetDialogFragment() {
         accounts.forEach { account ->
             val authStatus = try {
                 checkAccountAuthStatus(requireContext(), clientPackageName, options.scopes, account)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.d(TAG, "checkAccountAuthStatus: auth error")
                 null
@@ -154,7 +157,7 @@ class AssistedSignInFragment : BottomSheetDialogFragment() {
         val filterByAuthorizedAccounts = beginSignInRequest.googleIdTokenRequestOptions.filterByAuthorizedAccounts()
         val authorizedAccounts = authStatusList.filter { it.second == true }
         if (filterByAuthorizedAccounts && authorizedAccounts.isNotEmpty()) {
-            loginMethod(checkAccounts.first().first, true)
+            loginMethod(authorizedAccounts.first().first, true)
             return
         }
         multiMethod(authStatusList)
@@ -323,14 +326,16 @@ class AssistedSignInFragment : BottomSheetDialogFragment() {
             lastChooseAccount = accounts.find { it.name == accountName } ?: throw RuntimeException("account not found")
             isSigningIn = true
             delay(3000)
-            runCatching {
-                val (_, googleSignInAccount) = withContext(Dispatchers.IO) {
-                    performSignIn(requireContext(), clientPackageName, options, lastChooseAccount!!, true, beginSignInRequest.googleIdTokenRequestOptions.nonce)
+            try {
+                val (_, signedIn) = withContext(Dispatchers.IO) {
+                    performSignIn(
+                        requireContext(), clientPackageName, options, lastChooseAccount!!, true,
+                        beginSignInRequest.googleIdTokenRequestOptions.nonce
+                    )
                 }
-                loginResult(googleSignInAccount)
-            }.onFailure {
-                Log.d(TAG, "startLogin: error")
-                errorResult()
+                if (signedIn == null) errorResult(Status.CANCELED) else loginResult(signedIn)
+            } catch (e: Exception) {
+                errorResult(Status(SignInFailure.from(e).status))
             }
         }
     }
@@ -345,6 +350,7 @@ class AssistedSignInFragment : BottomSheetDialogFragment() {
     }
 
     private fun errorResult(status: Status = Status.INTERNAL_ERROR) {
+        signInBack = true
         if (activity != null && activity is AssistedSignInActivity) {
             val assistedSignInActivity = activity as AssistedSignInActivity
             assistedSignInActivity.errorResult(status)

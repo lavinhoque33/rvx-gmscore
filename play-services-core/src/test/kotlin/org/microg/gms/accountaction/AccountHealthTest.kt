@@ -15,6 +15,7 @@ class AccountHealthTest {
     @Test
     fun onlyAccountLevelFailuresAreRemembered() {
         assertEquals(AuthError.REAUTH, AccountHealth.issue("Error=BadAuthentication\nDetail=ignored"))
+        assertEquals(AuthError.REAUTH, AccountHealth.issue("Error=NeedsBrowser\nUrl=https://example.org/"))
         assertEquals("AccountDisabled", AccountHealth.issue("Error=AccountDisabled"))
         assertNull(AccountHealth.issue("Error=NeedPermission"))
         assertNull(AccountHealth.issue("Error=NetworkError"))

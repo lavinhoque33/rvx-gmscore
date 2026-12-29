@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
@@ -21,6 +22,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.microg.gms.auth.AuthDiagnostics
+import org.microg.gms.auth.AuthEvent
+import org.microg.gms.auth.AuthObservation
+import org.microg.gms.auth.AuthSnapshot
 import org.microg.gms.gcm.ConnectionHealth
 import org.microg.gms.gcm.GcmDatabase
 import org.microg.gms.gcm.GcmPrefs
@@ -183,7 +188,62 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
             row("failures").summary = NumberFormat.getIntegerInstance().format(health.failures)
             row("last_error").setSummary(health.lastError.takeIf { it != 0 } ?: R.string.rvx_msg_none)
             row("accounts").summary = withContext(Dispatchers.IO) { AccountAccess.summary(context, client) }
+            showAuthentication(withContext(Dispatchers.IO) { AuthDiagnostics.read(context, client) })
         }
+    }
+
+    private fun showAuthentication(snapshot: AuthSnapshot) {
+        val context = requireContext()
+        val empty = getString(if (snapshot.available) R.string.rvx_auth_empty else R.string.rvx_auth_unavailable)
+
+        fun describe(observation: AuthObservation): String = getString(
+            R.string.rvx_msg_event,
+            context.messagingTime(observation.time),
+            getString(observation.event.label())
+        )
+
+        fun summary(observation: AuthObservation?): String =
+            if (snapshot.available && observation != null) describe(observation) else empty
+
+        row("auth_latest").summary = summary(snapshot.latest)
+        row("auth_cache").summary = summary(snapshot.cache)
+        row("auth_failure").summary = summary(snapshot.failure)
+        row("auth_success").summary = if (snapshot.available && snapshot.success > 0) {
+            context.messagingTime(snapshot.success)
+        } else empty
+
+        row("auth_history").apply {
+            isVisible = snapshot.available && snapshot.history.isNotEmpty()
+            setOnPreferenceClickListener {
+                showAccountDialog(AlertDialog.Builder(context)
+                    .setTitle(R.string.rvx_auth_history)
+                    .setMessage(snapshot.history.joinToString("\n\n", transform = ::describe))
+                    .setPositiveButton(android.R.string.ok, null))
+                true
+            }
+        }
+    }
+
+    private fun AuthEvent.label() = when (this) {
+        AuthEvent.CACHE_HIT -> R.string.rvx_auth_cache_hit
+        AuthEvent.CACHE_EXPIRED -> R.string.rvx_auth_cache_expired
+        AuthEvent.CACHE_MISS -> R.string.rvx_auth_cache_miss
+        AuthEvent.INVALIDATED -> R.string.rvx_auth_invalidated
+        AuthEvent.RENEWED -> R.string.rvx_auth_renewed
+        AuthEvent.MISSING_CREDENTIAL -> R.string.rvx_auth_missing_credential
+        AuthEvent.ACCOUNT_MISSING -> R.string.rvx_auth_account_missing
+        AuthEvent.NOT_VISIBLE -> R.string.rvx_auth_not_visible
+        AuthEvent.CONSENT_REQUIRED -> R.string.rvx_auth_consent_required
+        AuthEvent.REAUTH_REQUIRED -> R.string.rvx_auth_reauth_required
+        AuthEvent.NETWORK_ERROR -> R.string.rvx_auth_network_error
+        AuthEvent.SERVICE_UNAVAILABLE -> R.string.rvx_auth_service_unavailable
+        AuthEvent.ACCESS_DENIED -> R.string.rvx_auth_access_denied
+        AuthEvent.ACCOUNT_DISABLED -> R.string.rvx_auth_account_disabled
+        AuthEvent.ACCOUNT_DELETED -> R.string.rvx_auth_account_deleted
+        AuthEvent.INVALID_SCOPE -> R.string.rvx_auth_invalid_scope
+        AuthEvent.INVALID_REQUEST -> R.string.rvx_auth_invalid_request
+        AuthEvent.DEVICE_REQUIRED -> R.string.rvx_auth_device_required
+        AuthEvent.UNKNOWN_ERROR -> R.string.rvx_auth_unknown_error
     }
 
     private fun registrationSummary(

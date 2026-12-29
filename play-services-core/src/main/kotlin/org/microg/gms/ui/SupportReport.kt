@@ -10,12 +10,24 @@ import android.os.Build
 import com.google.android.gms.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.microg.gms.auth.AuthDiagnostics
+import org.microg.gms.auth.AuthSnapshot
 import org.microg.gms.gcm.ConnectionHealth
 
 private val clientVersion = Regex("[0-9]{1,4}(?:\\.[0-9]{1,5}){1,3}")
 
 // Never export a client-supplied label, custom package name or free-form version suffix.
 internal fun reportVersion(version: String?): String = version?.takeIf(clientVersion::matches) ?: "unknown"
+
+// Only fixed categories leave the device. Never serialize observations or include their times.
+internal fun reportAuth(snapshot: AuthSnapshot): String {
+    if (!snapshot.available) return "unavailable"
+
+    val latest = snapshot.latest?.event ?: return "none recorded"
+    val renewal = if (snapshot.success > 0) "recorded" else "none"
+    val failure = snapshot.failure?.event?.name ?: "none"
+    return "latest=${latest.name}, successful renewal=$renewal, last renewal failure=$failure"
+}
 
 internal suspend fun supportReport(context: Context, health: CompanionHealth): String = withContext(Dispatchers.IO) {
     val abi = if (Build.VERSION.SDK_INT >= 21) Build.SUPPORTED_ABIS.firstOrNull() else Build.CPU_ABI
@@ -41,6 +53,7 @@ internal suspend fun supportReport(context: Context, health: CompanionHealth): S
             appendLine("${client.kind} ${reportVersion(version)}: push registered=${client.registered}, " +
                 "permission denied=${client.notificationsDenied}, dispatch failures=${delivery.failures}")
             if (delivery.lastError != 0) appendLine(context.getString(delivery.lastError))
+            appendLine("Authentication: ${reportAuth(AuthDiagnostics.read(context, client.packageName))}")
         }
         if (events.isNotEmpty()) appendLine("Recent service events (newest first):")
         events.forEach { appendLine(context.getString(it.label)) }

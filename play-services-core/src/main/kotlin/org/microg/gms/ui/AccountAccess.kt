@@ -37,12 +37,13 @@ object AccountAccess {
     fun summary(context: Context, packageName: String): String {
         val entries = runCatching { LocalAccess.list(context, null, packageName) }
             .getOrElse { return context.getString(R.string.rvx_account_unavailable) }
-        return context.getString(when {
-            entries.any { it.grants > 0 } -> R.string.rvx_account_granted
-            entries.any { it.cached } -> R.string.rvx_account_cached
-            entries.any { it.visible } -> R.string.rvx_account_visible
-            else -> R.string.rvx_account_none
-        })
+        if (entries.isEmpty()) return context.getString(R.string.rvx_account_none)
+
+        return buildList {
+            if (entries.any { it.grants > 0 }) add(context.getString(R.string.rvx_account_granted))
+            if (entries.any { it.cached }) add(context.getString(R.string.rvx_account_cached))
+            if (entries.any { it.visible }) add(context.getString(R.string.rvx_account_visible))
+        }.joinToString("\n")
     }
 
     fun review(fragment: Fragment, packageName: String) = show(fragment, null, packageName)

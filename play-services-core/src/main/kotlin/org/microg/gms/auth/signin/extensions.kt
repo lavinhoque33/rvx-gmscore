@@ -7,6 +7,7 @@
 package org.microg.gms.auth.signin
 
 import android.accounts.Account
+import android.accounts.AccountManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -23,7 +24,12 @@ import com.google.android.gms.common.api.Scope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.microg.gms.auth.AuthConstants
+import org.microg.gms.auth.AuthDiagnostics
+import org.microg.gms.auth.AuthEvent
+import org.microg.gms.auth.AuthPolicy
 import org.microg.gms.auth.AuthManager
+import org.microg.gms.auth.AuthPrefs
 import org.microg.gms.auth.ConsentCookiesResponse
 import org.microg.gms.auth.ConsentUrlResponse
 import org.microg.gms.auth.NonceWrapper
@@ -108,42 +114,82 @@ fun getServerAuthTokenManager(context: Context, packageName: String, options: Go
     return serverAuthTokenManager
 }
 
-suspend fun checkAccountAuthStatus(
-    context: Context, packageName: String, scopeList: List<Scope>?, account: Account
-): Boolean = checkAccountGrants(context, packageName, scopeList, account) != null
+internal fun requirePresentAccount(context: Context, packageName: String, account: Account): Account {
+    if (account in AccountManager.get(context).getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)) return account
 
-internal suspend fun checkAccountGrants(
+    AuthDiagnostics.record(context, packageName, AuthEvent.ACCOUNT_MISSING)
+    SignInFailure.MISSING.reject()
+}
+
+private fun AuthManager.requirePermission(context: Context, packageName: String) {
+    if (isPermitted || AuthPrefs.isTrustGooglePermitted(context)) return
+
+    AuthDiagnostics.record(context, packageName, AuthEvent.CONSENT_REQUIRED)
+    SignInFailure.CONSENT.reject()
+}
+
+internal suspend fun AuthManager.verifyRemoteGrants(context: Context, packageName: String) = withContext(Dispatchers.IO) {
+    forceRefreshToken = true
+    ignoreStoredPermission = true
+    requestAuth(true).also {
+        if (it.auth.isNullOrBlank()) requirePermission(context, packageName)
+        requireSilentToken(it.auth, it.issueAdvice)
+    }
+}
+
+internal fun grantManager(
     context: Context, packageName: String, scopeList: List<Scope>?, account: Account
-): List<Scope>? {
+): AuthManager {
     val scopes = scopeList.orEmpty().sortedBy { it.scopeUri }
     val authManager = AuthManager(context, account.name, packageName, "oauth2:${scopes.joinToString(" ")}")
     authManager.ignoreStoredPermission = true
     authManager.includeGrantedScopes = "1"
-
-    val response = withContext(Dispatchers.IO) { authManager.requestAuth(true) }
-    if (response.auth == null) return null
-    return response.grantedScopes?.split(" ")?.map { Scope(it) }.orEmpty()
+    return authManager
 }
 
-suspend fun performSignIn(context: Context, packageName: String, options: GoogleSignInOptions?, account: Account, permitted: Boolean = false, idNonce: String? = null, includeGrantedScopes: String? = null): Pair<String?, GoogleSignInAccount?> {
-    val authManager = getOAuthManager(context, packageName, options, account, includeGrantedScopes)
-    var authResponse = withContext(Dispatchers.IO) {
-        if (options?.includeUnacceptableScope == true || !permitted) {
-            authManager.setTokenRequestOptions(consentRequestOptions)
+suspend fun checkAccountAuthStatus(
+    context: Context, packageName: String, scopeList: List<Scope>?, account: Account
+): Boolean {
+    val authManager = grantManager(context, packageName, scopeList, account)
+    val response = withContext(Dispatchers.IO) { authManager.requestAuth(true) }
+    return !response.auth.isNullOrBlank() && hasGrants(response.grantedScopes, scopeList.orEmpty().map { it.scopeUri })
+}
+
+suspend fun performSignIn(
+    context: Context,
+    packageName: String,
+    options: GoogleSignInOptions?,
+    account: Account,
+    permitted: Boolean = false,
+    idNonce: String? = null,
+    includeGrantedScopes: String? = null
+): Pair<String?, GoogleSignInAccount?> {
+    suspend fun AuthManager.requestToken() = withContext(Dispatchers.IO) {
+        if (permitted) {
+            requestAfterApproval(true)
+        } else {
+            requirePermission(context, packageName)
+            requestAuth(true)
         }
-        if (permitted) authManager.isPermitted = true
-        authManager.requestAuth(true)
     }
-    var consentResult:String ?= null
-    if ("remote_consent" == authResponse.issueAdvice && authResponse.resolutionDataBase64 != null){
+
+    val authManager = getOAuthManager(context, packageName, options, account, includeGrantedScopes)
+    if (options?.includeUnacceptableScope == true || !permitted) {
+        authManager.setTokenRequestOptions(consentRequestOptions)
+    }
+    var authResponse = authManager.requestToken()
+    if (!permitted) requireSilentToken(authResponse.auth, authResponse.issueAdvice)
+
+    var consentResult: String? = null
+    if (authResponse.issueAdvice == "remote_consent" && authResponse.resolutionDataBase64 != null) {
         consentResult = performConsentView(context, packageName, account, authResponse.resolutionDataBase64)
         if (consentResult == null) return Pair(null, null)
         authResponse = authManager.let {
             it.putDynamicFiled(CONSENT_RESULT, consentResult)
-            withContext(Dispatchers.IO) { it.requestAuth(true) }
+            it.requestToken()
         }
     }
-    if (authResponse.auth == null) return Pair(null, null)
+    if (permitted) requireSilentToken(authResponse.auth, authResponse.issueAdvice)
     Log.d(TAG, "id token requested: ${options?.isIdTokenRequested == true}")
     val idTokenResponse = getIdTokenManager(context, packageName, options, account, includeGrantedScopes)?.let {
         if (idNonce != null) {
@@ -153,15 +199,20 @@ suspend fun performSignIn(context: Context, packageName: String, options: Google
                 nonceWrapper = NonceWrapper.build { nonce = idNonce }
             }.encode(), Base64.DEFAULT))
         }
-        it.isPermitted = authResponse.auth != null
         consentResult?.let { result -> it.putDynamicFiled(CONSENT_RESULT, result) }
-        withContext(Dispatchers.IO) { it.requestAuth(true) }
+        it.requestToken()
+    }
+    if (options?.isIdTokenRequested == true) {
+        requireSilentToken(idTokenResponse?.auth, idTokenResponse?.issueAdvice)
     }
     val serverAuthTokenResponse = getServerAuthTokenManager(context, packageName, options, account, includeGrantedScopes)?.let {
-        it.isPermitted = authResponse.auth != null
         consentResult?.let { result -> it.putDynamicFiled(CONSENT_RESULT, result) }
-        withContext(Dispatchers.IO) { it.requestAuth(true) }
+        it.requestToken()
     }
+    if (options?.isServerAuthCodeRequested == true) {
+        requireSilentToken(serverAuthTokenResponse?.auth, serverAuthTokenResponse?.issueAdvice)
+    }
+
     val googleUserId = authManager.getUserData("GoogleUserId")
     val id = if (options?.includeId == true) googleUserId else null
     val tokenId = if (options?.isIdTokenRequested == true) idTokenResponse?.auth else null
@@ -212,6 +263,7 @@ suspend fun performSignIn(context: Context, packageName: String, options: Google
 suspend fun performConsentView(context: Context, packageName: String, account: Account, dataBase64: String): String? {
     Log.d(TAG, "performConsentView: decoding consent request")
     val consentResponse = ConsentUrlResponse.ADAPTER.decode(Base64.decode(dataBase64, Base64.URL_SAFE))
+    if (!AuthPolicy.trustedConsentUrl(consentResponse.consentUrl)) SignInFailure.DENIED.reject()
     val response = getCookiesManager(context, packageName, account).let {
         it.isGmsApp = true
         withContext(Dispatchers.IO) { it.requestAuth(true) }

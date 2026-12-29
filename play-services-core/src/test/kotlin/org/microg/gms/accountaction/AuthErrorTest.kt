@@ -16,6 +16,7 @@ class AuthErrorTest {
     fun expiredCredentialsCanAppearAfterOtherFields() {
         for (body in listOf(
             " BadAuthentication\n",
+            "Error=NeedsBrowser\nUrl=https://example.org/ignore\n",
             "Error=BadAuthentication\nInfo=extra",
             "Info=a=b\r\n Error = BadAuthentication \r\nUrl=https://example.org/\r\n"
         )) {
@@ -38,7 +39,8 @@ class AuthErrorTest {
     fun ambiguousOrUntrustedFieldsDoNotBecomeRecoveryOrCallerData() {
         for (body in listOf(
             null, "", "Detail=Error=BadAuthentication", "Error=BadAuthentication\nError=NetworkError",
-            "Error=BadAuthenticationSuffix", "Error=NeedsBrowser", "Error=arbitrary details"
+            "Error=BadAuthenticationSuffix", "Error=NeedsBrowserExtra", "Error=arbitrary details",
+            "Url=NeedsBrowser", "Error=NeedsBrowser\nError=NeedPermission"
         )) {
             assertEquals("Unknown", AuthError.fromBody(body).status)
         }

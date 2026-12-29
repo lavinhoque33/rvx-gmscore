@@ -142,7 +142,8 @@ class AssistedSignInActivity : AppCompatActivity() {
         if (requestCode == REQUEST_CODE_SIGN_IN) {
             val googleSignInAccount =
                 data?.getParcelableExtra<GoogleSignInAccount>(AuthConstants.GOOGLE_SIGN_IN_ACCOUNT)
-            loginResult(googleSignInAccount)
+            val status = data?.getParcelableExtra<Status>(AuthConstants.GOOGLE_SIGN_IN_STATUS)
+            if (status != null && !status.isSuccess) errorResult(status) else loginResult(googleSignInAccount)
         } else {
             super.onActivityResult(requestCode, resultCode, data)
         }

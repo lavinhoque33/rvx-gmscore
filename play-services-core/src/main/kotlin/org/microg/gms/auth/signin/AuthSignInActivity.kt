@@ -147,8 +147,7 @@ class AuthSignInActivity : AppCompatActivity() {
                     try {
                         signIn(accounts[position])
                     } catch (e: Exception) {
-                        Log.w(TAG, "Sign-in with picked account failed")
-                        finishResult(CommonStatusCodes.INTERNAL_ERROR)
+                        finishResult(SignInFailure.from(e).status)
                     }
                 }
             }
@@ -171,8 +170,7 @@ class AuthSignInActivity : AppCompatActivity() {
                 try {
                     signIn(account)
                 } catch (e: Exception) {
-                    Log.w(TAG, "Sign-in with confirmed account failed")
-                    finishResult(CommonStatusCodes.INTERNAL_ERROR)
+                    finishResult(SignInFailure.from(e).status)
                 }
             }
         }
@@ -180,12 +178,9 @@ class AuthSignInActivity : AppCompatActivity() {
     }
 
     private suspend fun signIn(account: Account) {
-        val (accessToken, googleSignInAccount) = performSignIn(this, config?.packageName!!, config?.options, account, true, idNonce)
-        if (googleSignInAccount != null) {
-            finishResult(CommonStatusCodes.SUCCESS, account = account, googleSignInAccount = googleSignInAccount, accessToken = accessToken)
-        } else {
-            finishResult(CommonStatusCodes.INTERNAL_ERROR, "Sign in failed")
-        }
+        val (token, signedIn) = performSignIn(this, config?.packageName!!, config?.options, account, true, idNonce)
+        if (signedIn == null || token.isNullOrBlank()) return finishResult(CommonStatusCodes.CANCELED)
+        finishResult(CommonStatusCodes.SUCCESS, account = account, googleSignInAccount = signedIn, accessToken = token)
     }
 
     private fun finishResult(statusCode: Int, message: String? = null, account: Account? = null, googleSignInAccount: GoogleSignInAccount? = null, accessToken: String? = null) {
@@ -226,11 +221,11 @@ class AuthSignInActivity : AppCompatActivity() {
             bundle.putByteArray(AuthConstants.SIGN_IN_CREDENTIAL, credentialToBytes)
             bundle.putByteArray(AuthConstants.STATUS, SafeParcelableSerializer.serializeToBytes(Status.SUCCESS))
         } else {
-            bundle.putByteArray(AuthConstants.STATUS, SafeParcelableSerializer.serializeToBytes(Status.CANCELED))
+            bundle.putByteArray(AuthConstants.STATUS, SafeParcelableSerializer.serializeToBytes(Status(statusCode)))
         }
         data.putExtras(bundle)
         Log.d(TAG, "Result status code: $statusCode")
-        setResult(RESULT_OK, data)
+        setResult(if (statusCode == CommonStatusCodes.SUCCESS) RESULT_OK else RESULT_CANCELED, data)
         finish()
     }
 

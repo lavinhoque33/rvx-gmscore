@@ -45,10 +45,15 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.microg.gms.BaseService
 import org.microg.gms.auth.AuthConstants
+import org.microg.gms.auth.AuthDiagnostics
+import org.microg.gms.auth.AuthEvent
 import org.microg.gms.auth.credentials.FEATURES
 import org.microg.gms.auth.signin.AuthSignInActivity
 import org.microg.gms.auth.signin.SignInConfigurationService
-import org.microg.gms.auth.signin.checkAccountGrants
+import org.microg.gms.auth.signin.SignInFailure
+import org.microg.gms.auth.signin.grantManager
+import org.microg.gms.auth.signin.requirePresentAccount
+import org.microg.gms.auth.signin.verifyRemoteGrants
 import org.microg.gms.auth.signin.getOAuthManager
 import org.microg.gms.auth.signin.getServerAuthTokenManager
 import org.microg.gms.auth.signin.performSignIn
@@ -56,12 +61,16 @@ import org.microg.gms.auth.signin.performSignOut
 import org.microg.gms.common.AccountUtils
 import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "AuthorizationService"
 private const val REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke"
+
+internal fun verifiedScopes(grants: String?): List<String> {
+    if (grants.isNullOrBlank()) SignInFailure.UNKNOWN.reject()
+    return grants.split(' ').filter { it.isNotBlank() }
+}
 
 class AuthorizationService : BaseService(TAG, GmsService.AUTH_API_IDENTITY_AUTHORIZATION) {
 
@@ -91,45 +100,52 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
         Log.d(TAG, "authorize called")
         lifecycleScope.launchWhenStarted {
             try {
-                val result = performAuthorize(request)
-                Log.d(TAG, "authorize resolved: ${if (result.pendingIntent != null) "pendingIntent" else "silent"}, grantedScopes=${result.grantedScopes.size}")
+                val result = try {
+                    performAuthorize(request)
+                } catch (e: Exception) {
+                    if (SignInFailure.from(e) != SignInFailure.CONSENT) throw e
+                    buildPendingIntentResult(request)
+                }
                 runCatching { callback?.onAuthorized(Status.SUCCESS, result) }
-            } catch (e: InvalidAccountException) {
-                Log.w(TAG, "authorize: invalid account")
-                runCatching { callback?.onAuthorized(Status(CommonStatusCodes.INVALID_ACCOUNT), null) }
             } catch (e: Exception) {
-                Log.w(TAG, "authorize failed, falling back to PendingIntent")
-                runCatching { callback?.onAuthorized(Status.SUCCESS, buildPendingIntentResult(request)) }
+                val status = Status(SignInFailure.from(e).status)
+                runCatching { callback?.onAuthorized(status, null) }
             }
         }
     }
 
     private suspend fun performAuthorize(request: AuthorizationRequest?): AuthorizationResult {
-        require(request?.requestedScopes?.isNotEmpty() == true) { "requestedScopes cannot be null or empty" }
-
-        val requestAccount = request!!.account
-        val candidate = requestAccount ?: AccountUtils.get(context).getSelectedAccount(packageName) ?: SignInConfigurationService.getDefaultAccount(context, packageName)
-        if (candidate == null || request.forceCodeForRefreshToken) {
-            return buildPendingIntentResult(request)
+        if (request == null || request.requestedScopes.isNullOrEmpty()) SignInFailure.INVALID.reject()
+        if ((request.idTokenRequested || request.serverAuthCodeRequested) && request.serverClientId.isNullOrBlank()) {
+            SignInFailure.INVALID.reject()
         }
 
-        val account = AccountManager.get(context).getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE).firstOrNull { it == candidate } ?: run {
-            AccountUtils.get(context).removeSelectedAccount(packageName)
-            return buildPendingIntentResult(request)
-        }
+        val requestAccount = request.account
+        val candidate = requestAccount ?: AccountUtils.get(context).getSelectedAccount(packageName)
+            ?: SignInConfigurationService.getDefaultAccount(context, packageName)
+            ?: return buildPendingIntentResult(request)
 
+        val account = try {
+            requirePresentAccount(context, packageName, candidate)
+        } catch (e: Exception) {
+            if (requestAccount == null && SignInFailure.from(e) == SignInFailure.MISSING) {
+                AccountUtils.get(context).removeSelectedAccount(packageName)
+            }
+            throw e
+        }
         val hostedDomain = request.hostedDomainFilter
-        if (!hostedDomain.isNullOrEmpty() && !account.name.lowercase(Locale.ROOT).endsWith("@${hostedDomain.lowercase(Locale.ROOT)}")) {
-            throw InvalidAccountException("Account does not match hostedDomainFilter")
+        if (!hostedDomain.isNullOrEmpty() && !account.name.endsWith("@$hostedDomain", ignoreCase = true)) {
+            SignInFailure.MISSING.reject()
         }
+        if (request.forceCodeForRefreshToken) return buildPendingIntentResult(request)
 
         val crossAccount = requestAccount != null && account.name != requestAccount.name
         val options = buildSignInOptions(request, crossAccount)
         val includeGrantedScopes = if (request.offlineAccess) "0" else "1"
-        val (accessToken, signInAccount) = performSignIn(context, packageName, options, account, false, includeGrantedScopes = includeGrantedScopes)
-        if (accessToken == null || signInAccount == null) {
-            return buildPendingIntentResult(request)
-        }
+        val (accessToken, signInAccount) = performSignIn(
+            context, packageName, options, account, includeGrantedScopes = includeGrantedScopes
+        )
+        if (accessToken == null || signInAccount == null) SignInFailure.UNKNOWN.reject()
 
         if (requestAccount != null) {
             AccountUtils.get(context).saveSelectedAccount(packageName, requestAccount)
@@ -160,7 +176,8 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
     }
 
     private suspend fun buildPendingIntentResult(request: AuthorizationRequest?): AuthorizationResult {
-        val defaultAccountName = SignInConfigurationService.getDefaultAccount(context, packageName)?.name
+        val defaultAccountName = request?.account?.name ?: AccountUtils.get(context).getSelectedAccount(packageName)?.name
+            ?: SignInConfigurationService.getDefaultAccount(context, packageName)?.name
         val options = GoogleSignInOptions.Builder().apply {
             request?.requestedScopes?.forEach { requestScopes(it) }
             val clientId = request?.serverClientId
@@ -193,39 +210,41 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
     override fun verifyWithGoogle(callback: IVerifyWithGoogleCallback?, request: VerifyWithGoogleRequest?) {
         Log.d(TAG, "verifyWithGoogle called")
         lifecycleScope.launchWhenStarted {
-            val result = runCatching { performVerify(request) }
-                .onFailure { Log.w(TAG, "verifyWithGoogle failed") }
-                .getOrNull()
-            val status = if (result != null) Status.SUCCESS else Status.CANCELED
-            runCatching { callback?.onVerifed(status, result) }
+            val result = try {
+                performVerify(request)
+            } catch (e: Exception) {
+                val status = Status(SignInFailure.from(e).status)
+                runCatching { callback?.onVerifed(status, null) }
+                return@launchWhenStarted
+            }
+            runCatching { callback?.onVerifed(Status.SUCCESS, result) }
         }
     }
 
-    private suspend fun performVerify(request: VerifyWithGoogleRequest?): VerifyWithGoogleResult? {
-        val req = request?.takeIf { it.requestedScopes?.isNotEmpty() == true } ?: return null
-        val account = AccountUtils.get(context).getSelectedAccount(packageName) ?: SignInConfigurationService.getDefaultAccount(context, packageName) ?: return null
-
-        val options = GoogleSignInOptions.Builder().apply {
-            req.requestedScopes?.forEach { requestScopes(it) }
-            if (req.offlineAccess && req.serverClientId != null) {
-                requestServerAuthCode(req.serverClientId)
-            }
-        }.build()
-
-        if (req.offlineAccess && req.serverClientId != null) {
-            val authResponse = getServerAuthTokenManager(context, packageName, options, account)?.let {
-                withContext(Dispatchers.IO) { it.requestAuth(true) }
-            } ?: return null
-            if (authResponse.auth == null) return null
-            return VerifyWithGoogleResult().apply {
-                serverAuthToken = authResponse.auth
-                grantedScopes = authResponse.grantedScopes?.split(" ")?.filter { it.isNotEmpty() }
-                    ?.map { Scope(it) }.orEmpty()
-            }
+    private suspend fun performVerify(request: VerifyWithGoogleRequest?): VerifyWithGoogleResult {
+        if (request == null || request.requestedScopes.isNullOrEmpty()) SignInFailure.INVALID.reject()
+        val candidate = AccountUtils.get(context).getSelectedAccount(packageName)
+            ?: SignInConfigurationService.getDefaultAccount(context, packageName)
+            ?: SignInFailure.REAUTH.reject()
+        val account = requirePresentAccount(context, packageName, candidate)
+        val scopes = request.requestedScopes.orEmpty()
+        val manager = if (request.offlineAccess) {
+            if (request.serverClientId.isNullOrBlank()) SignInFailure.INVALID.reject()
+            val options = GoogleSignInOptions.Builder().apply {
+                scopes.forEach { requestScopes(it) }
+                requestServerAuthCode(request.serverClientId)
+            }.build()
+            getServerAuthTokenManager(context, packageName, options, account) ?: SignInFailure.INVALID.reject()
+        } else {
+            grantManager(context, packageName, scopes.toList(), account)
         }
 
-        val granted = checkAccountGrants(context, packageName, options.scopes.toList(), account) ?: return null
-        return VerifyWithGoogleResult().apply { grantedScopes = granted }
+        val response = manager.verifyRemoteGrants(context, packageName)
+        val verified = verifiedScopes(response.grantedScopes)
+        return VerifyWithGoogleResult().apply {
+            if (request.offlineAccess) serverAuthToken = response.auth
+            grantedScopes = verified.map { Scope(it) }
+        }
     }
 
     override fun revokeAccess(callback: IStatusCallback?, request: RevokeAccessRequest?) {
@@ -270,10 +289,10 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
         lifecycleScope.launchWhenStarted {
             val status = clearCachedToken(request?.token) {
                 AccountManager.get(context).invalidateAuthToken(AuthConstants.DEFAULT_ACCOUNT_TYPE, it)
+                AuthDiagnostics.record(context, packageName, AuthEvent.INVALIDATED)
             }
             runCatching { callback?.onResult(Status(status)) }
         }
     }
 
-    private class InvalidAccountException(message: String) : Exception(message)
 }

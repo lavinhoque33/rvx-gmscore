@@ -261,6 +261,12 @@ public class AuthRequest extends HttpFormClient.Request {
         return this;
     }
 
+    // A form-level rejection takes precedence over other fields, even with an HTTP 200 response.
+    @Override
+    protected boolean rejectErrorField() {
+        return true;
+    }
+
     public AuthResponse getResponse() throws IOException {
         return HttpFormClient.request(SERVICE_URL, this, AuthResponse.class);
     }

@@ -102,21 +102,22 @@ public class HttpFormClient {
         os.write(replace.trim().getBytes());
         os.close();
 
-        if (connection.getResponseCode() != 200) {
+        int status = connection.getResponseCode();
+        if (status != 200) {
             String error = connection.getResponseMessage();
-            try {
-                error = new String(Utils.readStreamToEnd(connection.getErrorStream()));
+            try (java.io.InputStream stream = connection.getErrorStream()) {
+                if (stream != null) error = new String(Utils.readStreamToEnd(stream));
             } catch (IOException e) {
-                // Ignore
+                // Keep the HTTP status even if the server closes the error stream.
             }
             if (request.parseErrorResponse()) {
-                return parseResponse(tClass, connection, error, true);
+                return parseResponse(tClass, connection, error, request);
             }
-            throw new NotOkayException(error);
+            throw new NotOkayException(status, error);
         }
 
         String result = new String(Utils.readStreamToEnd(connection.getInputStream()));
-        return parseResponse(tClass, connection, result, request.parseErrorResponse());
+        return parseResponse(tClass, connection, result, request);
     }
 
     private static String valueFromBoolVal(String value, Boolean boolVal, boolean truePresent, boolean falsePresent) {
@@ -144,7 +145,8 @@ public class HttpFormClient {
     }
 
     private static <T> T parseResponse(Class<T> tClass, HttpURLConnection connection, String result,
-                                       boolean allowMissingFields) throws IOException {
+                                       Request request) throws IOException {
+        boolean allowMissingFields = request.parseErrorResponse();
         Map<String, List<String>> headerFields = connection.getHeaderFields();
         T response;
         try {
@@ -155,8 +157,11 @@ public class HttpFormClient {
         String[] entries = result.split("\n");
         for (String s : entries) {
             String[] keyValuePair = s.split("=", 2);
-            if (allowMissingFields && keyValuePair.length != 2) continue;
+            if (keyValuePair.length != 2) continue;
             String key = keyValuePair[0].trim();
+            if ("Error".equals(key) && request.rejectErrorField()) {
+                throw new NotOkayException(connection.getResponseCode(), result);
+            }
             String value = keyValuePair[1].trim();
             try {
                 for (Field field : tClass.getDeclaredFields()) {
@@ -238,6 +243,10 @@ public class HttpFormClient {
     }
 
     public static abstract class Request {
+        protected boolean rejectErrorField() {
+            return false;
+        }
+
         protected boolean parseErrorResponse() {
             return false;
         }

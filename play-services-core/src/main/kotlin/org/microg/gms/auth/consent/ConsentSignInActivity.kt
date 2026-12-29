@@ -24,6 +24,7 @@ import android.webkit.WebViewClient
 import android.widget.ProgressBar
 import androidx.core.os.bundleOf
 import com.google.android.gms.R
+import org.microg.gms.auth.AuthPolicy
 import org.microg.gms.common.QuietWebChromeClient
 import org.microg.gms.profile.Build.generateWebViewUserAgentString
 import org.microg.gms.profile.ProfileManager
@@ -58,7 +59,7 @@ class ConsentSignInActivity : Activity() {
         progressBar = findViewById(R.id.progressBar)
         webView = findViewById<WebView>(R.id.consent_sign)
 
-        if (consentUrl == null || messenger == null) {
+        if (!AuthPolicy.trustedConsentUrl(consentUrl) || messenger == null) {
             finish()
             return
         }
@@ -90,6 +91,12 @@ class ConsentSignInActivity : Activity() {
         webView?.addJavascriptInterface(OAuthConsentInterface(), "OAuthConsent")
         webView?.webChromeClient = QuietWebChromeClient()
         webView?.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                if (AuthPolicy.trustedConsentUrl(url)) return false
+                finish()
+                return true
+            }
+
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 progressBar?.visibility = View.VISIBLE

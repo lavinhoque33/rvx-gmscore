@@ -34,7 +34,7 @@ internal suspend fun <T> revokeGrants(
 }
 
 internal inline fun clearCachedToken(token: String?, invalidate: (String) -> Unit): Int {
-    if (token.isNullOrEmpty()) return CommonStatusCodes.DEVELOPER_ERROR
+    if (token.isNullOrBlank()) return CommonStatusCodes.DEVELOPER_ERROR
     return try {
         invalidate(token)
         CommonStatusCodes.SUCCESS

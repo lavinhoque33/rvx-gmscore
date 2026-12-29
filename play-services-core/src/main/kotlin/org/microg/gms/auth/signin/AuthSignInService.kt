@@ -40,7 +40,6 @@ import com.google.android.gms.common.internal.GetServiceRequest
 import com.google.android.gms.common.internal.IGmsCallbacks
 import org.json.JSONObject
 import org.microg.gms.BaseService
-import org.microg.gms.auth.AuthPrefs
 import org.microg.gms.common.AccountUtils
 import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
@@ -95,24 +94,17 @@ class AuthSignInServiceImpl(
                     }
                 }
                 val account = currentAccount ?: SignInConfigurationService.getDefaultAccount(context, packageName)
-                Log.d(TAG, "silentSignIn: account selected: ${account != null}")
-                if (account != null && options?.isForceCodeForRefreshToken != true) {
-                    if (getOAuthManager(context, packageName, options, account).isPermitted || AuthPrefs.isTrustGooglePermitted(context)) {
-                        val (_, googleSignInAccount) = performSignIn(context, packageName, options, account)
-                        if (googleSignInAccount != null) {
-                            sendResult(googleSignInAccount, Status(CommonStatusCodes.SUCCESS))
-                        } else {
-                            sendResult(null, Status(CommonStatusCodes.DEVELOPER_ERROR))
-                        }
-                    } else {
-                        sendResult(null, Status(CommonStatusCodes.SIGN_IN_REQUIRED))
-                    }
-                } else {
+                if (account == null || options?.isForceCodeForRefreshToken == true) {
                     sendResult(null, Status(CommonStatusCodes.SIGN_IN_REQUIRED))
+                    return@launchWhenStarted
                 }
+
+                requirePresentAccount(context, packageName, account)
+                val (_, result) = performSignIn(context, packageName, options, account)
+                if (result == null) SignInFailure.UNKNOWN.reject()
+                sendResult(result, Status.SUCCESS)
             } catch (e: Exception) {
-                Log.w(TAG, "silentSignIn: failed")
-                sendResult(null, Status.INTERNAL_ERROR)
+                sendResult(null, Status(SignInFailure.from(e).status))
             }
         }
     }
@@ -135,7 +127,8 @@ class AuthSignInServiceImpl(
                 runCatching { callbacks.onSignOut(Status.SUCCESS) }
             } catch (e: Exception) {
                 Log.w(TAG, "signOut: failed")
-                runCatching { callbacks.onSignIn(null, Status.INTERNAL_ERROR) }
+                val failure = SignInFailure.from(e)
+                runCatching { callbacks.onSignOut(Status(failure.status)) }
             }
         }
     }

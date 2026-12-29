@@ -18,7 +18,6 @@
 
 package org.microg.gms.auth;
 
-import android.accounts.Account;
 import android.accounts.AccountAuthenticatorActivity;
 import android.accounts.AccountManager;
 import android.app.NotificationManager;
@@ -67,7 +66,6 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
     private static class IntentData {
         private String accountName;
         private String accountType;
-        private Account account;
 
         private String packageName;
         private String service;
@@ -89,28 +87,37 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
                 service = intent.getStringExtra(KEY_AUTHTOKEN);
                 callerUid = intent.getIntExtra(KEY_CALLER_UID, 0);
                 callerPid = intent.getIntExtra(KEY_CALLER_PID, 0);
-                fromAccountManager = intent.hasExtra(EXTRA_FROM_ACCOUNT_MANAGER);
-                if (intent.hasExtra(EXTRA_CONSENT_DATA)) {
+                fromAccountManager = intent.getBooleanExtra(EXTRA_FROM_ACCOUNT_MANAGER, false);
+                byte[] encoded = intent.getByteArrayExtra(EXTRA_CONSENT_DATA);
+                if (encoded != null) {
                     try {
-                        consentData = ConsentData.ADAPTER.decode(intent.getByteArrayExtra(EXTRA_CONSENT_DATA));
-                    } catch (Exception e) {
+                        consentData = ConsentData.ADAPTER.decode(encoded);
+                    } catch (IOException | IllegalArgumentException e) {
                         Log.w(TAG, "ConsentData decode failed");
                     }
                 }
             }
-            if (accountName != null && accountType != null) {
-                account = new Account(accountName, accountType);
-            }
         }
 
-        private void verify(Context context) throws Exception {
-            if (accountName == null || accountType == null || account == null) throw new IllegalArgumentException("Required account information missing");
-            if (packageName == null || service == null) throw new IllegalArgumentException("Required request information missing");
-            if (callerUid == 0) throw new IllegalArgumentException("Required caller information missing");
-            PackageUtils.getAndCheckPackage(context, packageName, callerUid, callerPid);
+        private ApplicationInfo verifyCaller(Context context) throws PackageManager.NameNotFoundException {
+            if (!ConsentPolicy.hasValue(accountName) || !ConsentPolicy.hasValue(service)
+                    || !ConsentPolicy.hasValue(packageName) || callerUid <= 0
+                    || !(AuthConstants.DEFAULT_ACCOUNT_TYPE.equals(accountType)
+                    || AuthConstants.WORK_ACCOUNT_TYPE.equals(accountType))) {
+                throw new IllegalArgumentException();
+            }
 
+            String checked = PackageUtils.getAndCheckPackage(context, packageName, callerUid, callerPid);
+            if (!packageName.equals(checked)) throw new SecurityException();
+
+            ApplicationInfo app = context.getPackageManager().getApplicationInfo(packageName, 0);
+            if (app.uid != callerUid) throw new SecurityException();
+            return app;
+        }
+
+        private void loadApp(Context context) throws PackageManager.NameNotFoundException {
+            ApplicationInfo applicationInfo = verifyCaller(context);
             PackageManager packageManager = context.getPackageManager();
-            ApplicationInfo applicationInfo = packageManager.getApplicationInfo(packageName, 0);
             appLabel = packageManager.getApplicationLabel(applicationInfo);
             appIcon = packageManager.getApplicationIcon(applicationInfo);
         }
@@ -118,12 +125,16 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Intent request = getIntent();
+        if (request != null && !request.getBooleanExtra(EXTRA_FROM_ACCOUNT_MANAGER, false)) {
+            request.removeExtra(AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE);
+        }
         super.onCreate(savedInstanceState);
         setContentView(R.layout.ask_permission);
-        data = new IntentData(getIntent());
+        data = new IntentData(request);
         try {
-            data.verify(this);
-        } catch (Exception e) {
+            data.loadApp(this);
+        } catch (PackageManager.NameNotFoundException | SecurityException | IllegalArgumentException e) {
             Log.w(TAG, "Verification failed");
             finish();
             return;
@@ -137,9 +148,14 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
         getWindow().setAttributes(lp);
 
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.cancel(data.packageName.hashCode());
+        nm.cancel(data.packageName, 0);
 
         authManager = new AuthManager(this, data.accountName, data.packageName, data.service);
+        authManager.setAccountType(data.accountType);
+        if (!accountAvailable()) {
+            finish();
+            return;
+        }
 
         Bitmap profileIcon = PeopleManager.getOwnerAvatarBitmap(this, data.accountName, false);
 
@@ -148,67 +164,72 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
             ((ImageView) findViewById(R.id.account_photo)).setImageBitmap(profileIcon);
         } else {
             new Thread(() -> {
-                final Bitmap profileIcon1 = PeopleManager.getOwnerAvatarBitmap(AskPermissionActivity.this, data.accountName, true);
+                Bitmap profileIcon1 = PeopleManager.getOwnerAvatarBitmap(
+                        AskPermissionActivity.this, data.accountName, true);
                 runOnUiThread(() -> ((ImageView) findViewById(R.id.account_photo)).setImageBitmap(profileIcon1));
             }).start();
         }
 
         ((ImageView) findViewById(R.id.app_icon)).setImageDrawable(data.appIcon);
-        if (isOAuth()) {
-            ((TextView) findViewById(R.id.title)).setText(getString(R.string.ask_scope_permission_title, data.appLabel));
-        } else {
-            ((TextView) findViewById(R.id.title)).setText(getString(R.string.ask_service_permission_title, data.appLabel));
-        }
+        int title = isOAuth() ? R.string.ask_scope_permission_title : R.string.ask_service_permission_title;
+        ((TextView) findViewById(R.id.title)).setText(getString(title, data.appLabel));
         findViewById(android.R.id.button1).setOnClickListener(v -> onAllow());
         findViewById(android.R.id.button2).setOnClickListener(v -> onDeny());
         ((ListView) findViewById(R.id.permissions)).setAdapter(new PermissionAdapter());
     }
 
+    private boolean accountAvailable() {
+        if (authManager.accountExists()) return true;
+        AuthDiagnostics.record(this, data.packageName, AuthEvent.ACCOUNT_MISSING);
+        return false;
+    }
+
+    private String approve() throws IOException, PackageManager.NameNotFoundException {
+        data.verifyCaller(this);
+        if (!accountAvailable()) return null;
+
+        return authManager.requestAfterApproval(data.fromAccountManager).auth;
+    }
+
     public void onAllow() {
-        authManager.setPermitted(true);
         findViewById(android.R.id.button1).setEnabled(false);
         findViewById(android.R.id.button2).setEnabled(false);
         findViewById(R.id.progress_bar).setVisibility(VISIBLE);
         findViewById(R.id.no_progress_bar).setVisibility(GONE);
         new Thread(() -> {
-            Bundle result = null;
             try {
-                AuthResponse response = authManager.requestAuthWithBackgroundResolution(data.fromAccountManager);
-                result = new Bundle();
-                result.putString(KEY_AUTHTOKEN, response.auth);
-                result.putString(KEY_ACCOUNT_NAME, data.accountName);
-                result.putString(KEY_ACCOUNT_TYPE, data.accountType);
-                result.putString(KEY_ANDROID_PACKAGE_NAME, data.packageName);
-                result.putBoolean(AccountManager.KEY_BOOLEAN_RESULT, true);
-            } catch (IOException e) {
+                String token = approve();
+                runOnUiThread(() -> complete(token));
+            } catch (IOException | PackageManager.NameNotFoundException
+                     | SecurityException | IllegalArgumentException e) {
                 Log.w(TAG, "Token request failed");
+                runOnUiThread(this::onDeny);
             }
-            final Bundle finalResult = result;
-            runOnUiThread(() -> {
-                Intent resultIntent = new Intent();
-                if (finalResult != null) {
-                    setAccountAuthenticatorResult(finalResult);
-                    resultIntent.putExtras(finalResult);
-                }
-                setResult(RESULT_OK, resultIntent);
-                finish();
-            });
         }).start();
     }
 
-    public void onDeny() {
-        authManager.setPermitted(false);
-        setResult(RESULT_CANCELED);
+    private void complete(String token) {
+        if (isFinishing() || isDestroyed()) return;
+        if (token == null) {
+            onDeny();
+            return;
+        }
+
+        Bundle result = new Bundle();
+        result.putString(KEY_AUTHTOKEN, token);
+        result.putString(KEY_ACCOUNT_NAME, data.accountName);
+        result.putString(KEY_ACCOUNT_TYPE, data.accountType);
+        result.putString(KEY_ANDROID_PACKAGE_NAME, data.packageName);
+        result.putBoolean(AccountManager.KEY_BOOLEAN_RESULT, true);
+        if (data.fromAccountManager) setAccountAuthenticatorResult(result);
+        setResult(RESULT_OK, new Intent().putExtras(result));
         finish();
     }
 
-    @Override
-    public void finish() {
-        if (data.packageName != null) {
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            nm.cancel(data.packageName.hashCode());
-        }
-        super.finish();
+    public void onDeny() {
+        if (isFinishing() || isDestroyed()) return;
+        setResult(RESULT_CANCELED);
+        finish();
     }
 
     private boolean isOAuth() {
@@ -261,7 +282,8 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
     }
 
     private String getServiceLabel(String service) {
-        int labelResource = getResources().getIdentifier("permission_service_" + service + "_label", "string", getPackageName());
+        String resource = "permission_service_" + service + "_label";
+        int labelResource = getResources().getIdentifier(resource, "string", getPackageName());
         if (labelResource != 0) {
             return getString(labelResource);
         }

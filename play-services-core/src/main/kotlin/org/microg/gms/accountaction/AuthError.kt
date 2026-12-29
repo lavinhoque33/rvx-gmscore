@@ -7,6 +7,7 @@
 
 package org.microg.gms.accountaction
 
+import org.microg.gms.common.NotOkayException
 import java.io.IOException
 
 internal const val BAD_AUTHENTICATION = "BadAuthentication"
@@ -21,11 +22,29 @@ class AuthError private constructor(val status: String) : IOException(status) {
         fun consentData(body: String?): String? = body?.let { field(it, "ConsentDataBase64") }
 
         @JvmStatic
+        fun missingCredential() = AuthError(REAUTH)
+
+        @JvmStatic
+        fun missingAccount() = AuthError("AccountNotPresent")
+
+        @JvmStatic
+        fun invalidResponse() = AuthError("Unknown")
+
+        @JvmStatic
+        fun denied() = AuthError("AccessDenied")
+
+        @JvmStatic
+        fun fromRejection(rejection: NotOkayException): AuthError =
+            if (rejection.isTemporary) AuthError("ServiceUnavailable") else fromBody(rejection.responseBody)
+
+        @JvmStatic
         fun fromBody(body: String?): AuthError = AuthError(
             when (val code = authErrorCode(body).orEmpty()) {
-                BAD_AUTHENTICATION -> REAUTH
+                BAD_AUTHENTICATION, REAUTH -> REAUTH
                 CONSENT, "ServiceUnavailable", "NetworkError", "AccountDisabled", "AccountDeleted",
-                "ServiceDisabled", "BadRequest", "InvalidScope", "AccessDenied" -> code
+                "AccountNotPresent", "ServiceDisabled", "BadRequest", "InvalidScope", "AccessDenied",
+                DEVICE_MANAGEMENT_REQUIRED, DEVICE_MANAGEMENT_ADMIN_PENDING_APPROVAL,
+                DEVICE_MANAGEMENT_SCREENLOCK_REQUIRED -> code
                 "Error 500", "InternalError" -> "ServiceUnavailable"
                 else -> "Unknown"
             }

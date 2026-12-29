@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build.VERSION.SDK_INT
 import android.util.Log
 import kotlinx.coroutines.runBlocking
+import org.microg.gms.auth.login.AccountRepairActivity
 import org.microg.gms.auth.login.LoginActivity
 import org.microg.gms.common.Constants
 import org.microg.gms.cryptauth.isLockscreenConfigured
@@ -67,7 +68,7 @@ fun Context.resolveAuthErrorMessage(s: String): Resolution? = when (authErrorCod
     DEVICE_MANAGEMENT_ADMIN_PENDING_APPROVAL, DEVICE_MANAGEMENT_REQUIRED ->
         NoResolution(NoResolutionReason.ADVANCED_DEVICE_MANAGEMENT_NOT_SUPPORTED)
 
-    BAD_AUTHENTICATION -> Reauthenticate
+    BAD_AUTHENTICATION, AuthError.REAUTH -> Reauthenticate
 
     else -> null
 }.also { Log.d(TAG, "Auth error diagnosis: $it") }
@@ -161,7 +162,8 @@ fun <T> Resolution.initiateFromForegroundBlocking(context: Context, account: Acc
         }
         Reauthenticate -> {
             Log.w(TAG, "Account sign-in required")
-            Intent(context, LoginActivity::class.java).apply {
+            Intent(context, AccountRepairActivity::class.java).apply {
+                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 putExtra(LoginActivity.EXTRA_RE_AUTH_ACCOUNT, account)
             }.let {
                 context.startActivity(it)

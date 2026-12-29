@@ -74,6 +74,11 @@ public class AccountContentProvider extends ContentProvider {
                 if (arg != null && (arg.equals(DEFAULT_ACCOUNT_TYPE) || arg.startsWith(DEFAULT_ACCOUNT_TYPE + "."))) {
                     AccountManager am = AccountManager.get(getContext());
                     accounts = am.getAccountsByTypeForPackage(arg, packageName);
+                    if (arg.equals(DEFAULT_ACCOUNT_TYPE) && accounts != null && accounts.length == 0) {
+                        AuthEvent cause = am.getAccountsByType(arg).length == 0
+                                ? AuthEvent.ACCOUNT_MISSING : AuthEvent.NOT_VISIBLE;
+                        AuthDiagnostics.record(getContext(), packageName, cause);
+                    }
                     if (SDK_INT >= 26 && accounts != null && arg.equals(DEFAULT_ACCOUNT_TYPE)) {
                         for (Account account : accounts) {
                             if (am.getAccountVisibility(account, packageName) == AccountManager.VISIBILITY_UNDEFINED &&

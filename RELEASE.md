@@ -23,6 +23,10 @@ Optional companion based on microG 0.3.19.252432. Android package `app.rvx.andro
 - Apps patched for RVX can find the companion's account, configuration and Cast controller services.
 - Expired credentials and permission requests are distinguished from connectivity errors. Cached account
   responses preserve known grants. Disconnecting locally no longer counts as successful remote revocation.
+- Tap a connected app to see when it last renewed a token online and why a request failed.
+  Cache hits are separate from online renewals. An unrelated app signing in no longer clears a repair warning.
+- Permission requests show the installed app and report cancellation if authorization fails. Temporary
+  service failures do not ask you to sign in again.
 - Apps registering for notifications can use an already completed device registration. Registration failures
   no longer leave apps waiting indefinitely for a reply.
 - Reconnecting keeps separate records of received messages. The app message counter no longer counts messages

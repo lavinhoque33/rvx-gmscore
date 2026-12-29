@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2026 lavin33
+  ~ SPDX-License-Identifier: Apache-2.0
+  ~ Written by lavin33, 2026-12-04
+  ~ Modified by lavin33, 2026-12-04
+  -->
+<resources>
+    <string name="rvx_auth_activity">Authentication across all accounts</string>
+    <string name="rvx_auth_latest">Latest authentication attempt</string>
+    <string name="rvx_auth_cache">Last token cache activity</string>
+    <string name="rvx_auth_success">Last successful online token renewal</string>
+    <string name="rvx_auth_failure">Last failed online token renewal</string>
+    <string name="rvx_auth_history">Recent authentication events (newest first)</string>
+    <string name="rvx_auth_empty">None recorded</string>
+    <string name="rvx_auth_unavailable">Authentication records unavailable</string>
+    <string name="rvx_auth_cache_hit">Used a cached token without renewing it</string>
+    <string name="rvx_auth_cache_expired">Cached token expired or due for renewal</string>
+    <string name="rvx_auth_cache_miss">No cached token found</string>
+    <string name="rvx_auth_invalidated">Token invalidated</string>
+    <string name="rvx_auth_renewed">Token renewed online</string>
+    <string name="rvx_auth_missing_credential">Sign-in credential missing</string>
+    <string name="rvx_auth_account_missing">Account not found</string>
+    <string name="rvx_auth_not_visible">Account not visible to this app</string>
+    <string name="rvx_auth_consent_required">Account permission required</string>
+    <string name="rvx_auth_reauth_required">Sign in again</string>
+    <string name="rvx_auth_network_error">Network error</string>
+    <string name="rvx_auth_service_unavailable">Authentication service unavailable</string>
+    <string name="rvx_auth_access_denied">Access denied</string>
+    <string name="rvx_auth_account_disabled">Account disabled</string>
+    <string name="rvx_auth_account_deleted">Account deleted</string>
+    <string name="rvx_auth_invalid_scope">Invalid permission scope</string>
+    <string name="rvx_auth_invalid_request">Invalid authentication request</string>
+    <string name="rvx_auth_device_required">Device security requirements not met</string>
+    <string name="rvx_auth_unknown_error">Unknown authentication error</string>
+</resources>

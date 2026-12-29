@@ -6,6 +6,7 @@
 <resources>
     <string name="rvx_account_present">Added on this device. Online sign-in not checked.</string>
     <string name="rvx_account_reauth_needed">Google requested a new sign-in.</string>
+    <string name="rvx_account_missing_credential">No sign-in credential is available. Sign in again.</string>
     <string name="rvx_account_disabled">Google reported this account as disabled.</string>
     <string name="rvx_account_deleted">Google reported this account as deleted.</string>
     <string name="rvx_account_reauth">Sign in again</string>
@@ -26,7 +27,7 @@
     <string name="rvx_account_apps_note">Review local permissions, cached tokens and visibility. Older permissions
         may only appear after the app uses them again.</string>
     <string name="rvx_account_granted">Local account permission granted</string>
-    <string name="rvx_account_cached">Cached token</string>
+    <string name="rvx_account_cached">Local token cached (validity not checked)</string>
     <string name="rvx_account_visible">Account visible</string>
     <string name="rvx_account_none">No known local access. Older permissions may appear after use.</string>
     <string name="rvx_account_count">Local permissions: %1$d</string>

@@ -48,6 +48,11 @@ messaging activity. A different provider means the client needs repatching, not 
 **Google Accounts**, choose an account to sign in again or review and remove local access. Older grants
 may appear only after use. Removing local access does not revoke consent at Google.
 
+To investigate a sign-in problem, tap the affected app under **Connected apps**. **Authentication across
+all accounts** shows local cache activity and the last successful and failed online token renewals.
+A cached token does not prove that the service still accepts it. Viewing the history does not request a
+new token or sign you in. The diagnostic report includes only a summary, not the authentication timeline.
+
 If notifications are delayed, check **Battery and background access** and **Messaging diagnostics**.
 A local test checks this companion's notification channel, not remote delivery or a client's channels.
 Review **Export diagnostic report** before sharing. Do not share raw logs.

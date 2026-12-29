@@ -52,6 +52,36 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:title="@string/rvx_auth_activity"
+        app:iconSpaceReserved="false">
+        <Preference
+            android:key="auth_latest"
+            android:title="@string/rvx_auth_latest"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="auth_cache"
+            android:title="@string/rvx_auth_cache"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="auth_success"
+            android:title="@string/rvx_auth_success"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="auth_failure"
+            android:title="@string/rvx_auth_failure"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="auth_history"
+            android:icon="@drawable/ic_check_list"
+            android:title="@string/rvx_auth_history"
+            app:isPreferenceVisible="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:key="prefcat_push_app_settings"
         android:layout="@layout/preference_category_no_label"
         app:iconSpaceReserved="false">

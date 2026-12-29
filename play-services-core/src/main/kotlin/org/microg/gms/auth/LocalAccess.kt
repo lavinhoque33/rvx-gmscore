@@ -126,6 +126,7 @@ object LocalAccess {
         val current = list(context, account, app).singleOrNull() ?: return@locked false
         manager.setUserData(account, RESET + app, "1")
         for (key in manager.keys(account, app)) manager.clear(account, key)
+        if (current.cached) AuthDiagnostics.record(context, app, AuthEvent.INVALIDATED)
         if (Build.VERSION.SDK_INT >= 26 && current.visible) {
             manager.setAccountVisibility(account, app, AccountManager.VISIBILITY_USER_MANAGED_NOT_VISIBLE)
         }

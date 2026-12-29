@@ -46,6 +46,7 @@ import com.google.android.gms.common.api.Scope;
 
 import org.microg.gms.accountaction.AccountNotificationKt;
 import org.microg.gms.accountaction.AuthError;
+import org.microg.gms.auth.login.AccountRepairActivity;
 import org.microg.gms.auth.login.LoginActivity;
 import org.microg.gms.auth.capabilities.HasCapabilitiesHandler;
 import org.microg.gms.common.GooglePackagePermission;
@@ -125,6 +126,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         if (packageName == null || packageName.isEmpty())
             packageName = extras.getString(KEY_CLIENT_PACKAGE_NAME);
         packageName = PackageUtils.getAndCheckCallingPackage(context, packageName, extras.getInt(KEY_CALLER_UID, 0), extras.getInt(KEY_CALLER_PID, 0));
+        if (!ConsentPolicy.hasValue(packageName)) throw new SecurityException("Missing calling package");
         boolean notify = extras.getBoolean(KEY_HANDLE_NOTIFICATION, false);
 
         scope = Objects.equals(AuthConstants.SCOPE_OAUTH2, scope) ? AuthConstants.SCOPE_EM_OP_PRO : scope;
@@ -149,12 +151,13 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         result.putString(KEY_ACCOUNT_TYPE, authManager.getAccountType());
         if (!authManager.getAccountType().equals(account.type) || !authManager.accountExists()) {
             if (tokenRequest) Log.w(TAG, "Token account unavailable");
+            AuthDiagnostics.record(context, packageName, AuthEvent.ACCOUNT_MISSING);
             result.putString(KEY_ERROR, "AccountNotPresent");
             return result;
         }
         try {
             AuthResponse res = authManager.requestAuthForRecovery(false);
-            if (res.auth != null) {
+            if (ConsentPolicy.hasValue(res.auth)) {
                 if (tokenRequest) {
                     Log.d(TAG, "stored".equals(res.issueAdvice) ? "Token returned from cache" : "Token returned");
                 }
@@ -176,6 +179,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
                 i.putExtra(KEY_CALLER_UID, getCallingUid());
                 i.putExtra(KEY_CALLER_PID, getCallingPid());
                 i.putExtra(EXTRA_FROM_ACCOUNT_MANAGER, false);
+                i.putExtra(KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, (Bundle) null);
                 i.putExtra(EXTRA_CONSENT_DATA, (byte[]) null);
                 try {
                     if (res.consentDataBase64 != null)
@@ -189,7 +193,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         } catch (AuthError error) {
             result.putString(KEY_ERROR, error.getStatus());
             if (AuthError.REAUTH.equals(error.getStatus())) {
-                Intent login = new Intent(context, LoginActivity.class);
+                Intent login = new Intent(context, AccountRepairActivity.class);
                 login.putExtra(LoginActivity.EXTRA_RE_AUTH_ACCOUNT, authManager.getAccount());
                 // Pre-23 pending intents allow filling in missing extras. Never accept a supplied callback.
                 login.putExtra(KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, (Bundle) null);
@@ -294,7 +298,15 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         if (packageName == null) packageName = extras.getString(KEY_CLIENT_PACKAGE_NAME);
         packageName = PackageUtils.getAndCheckCallingPackage(context, packageName, extras.getInt(KEY_CALLER_UID, 0), extras.getInt(KEY_CALLER_PID, 0));
 
+        if (!ConsentPolicy.hasValue(packageName)) throw new SecurityException("Missing calling package");
+        if (!ConsentPolicy.hasValue(token)) {
+            Bundle error = new Bundle();
+            error.putString(KEY_ERROR, "BadRequest");
+            error.putBoolean(KEY_BOOLEAN_RESULT, false);
+            return error;
+        }
         AccountManager.get(context).invalidateAuthToken(AuthConstants.DEFAULT_ACCOUNT_TYPE, token);
+        AuthDiagnostics.record(context, packageName, AuthEvent.INVALIDATED);
 
         Bundle res = new Bundle();
         res.putString("Error", "Ok");

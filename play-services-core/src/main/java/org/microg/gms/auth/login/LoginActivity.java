@@ -406,7 +406,7 @@ public class LoginActivity extends AssistantActivity {
             if (isReAuth) {
                 // Updating in place preserves other app grants, sync settings and account visibility.
                 accountManager.setPassword(account, response.token);
-                AccountHealth.authenticated(accountManager, account);
+                AccountHealth.repaired(accountManager, account);
             }
             accountManager.setAuthToken(account, "SID", response.Sid);
             accountManager.setAuthToken(account, "LSID", response.LSid);
