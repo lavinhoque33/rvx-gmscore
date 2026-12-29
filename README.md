@@ -5,6 +5,10 @@ An independent fork of [microG Services](https://github.com/microg/GmsCore) for 
 `app.rvx.android.gms`. It does not replace Google Play services or ReVanced GmsCore. This project distributes
 only the companion, not YouTube, YouTube Music or a patch bundle.
 
+**YouTube Music compatibility:** A production build configured for RVX GmsCore showed **Account action
+required** instead of selecting the account. If Music already works with your current provider, keep it.
+See the [release notes](RELEASE.md) for changes and known limitations.
+
 ## Choose one APK
 
 | Edition | What it includes |

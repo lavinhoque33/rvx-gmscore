@@ -1,57 +1,73 @@
 <!-- Modified by lavin33, 2026-12-04 -->
-# RVX GmsCore 0.3.19.252432-rvx.2 (unreleased)
+# RVX GmsCore 0.3.19.252432-rvx.2
 
-Optional companion based on microG 0.3.19.252432. Android package `app.rvx.android.gms`, version code
-`252432384`. Install **one** APK. No YouTube or YouTube Music APK is included.
+**This companion is optional.** ReVanced GmsCore remains the default for RVX patches. If your current setup
+works, you do not need to switch. Installing RVX GmsCore does not redirect apps or transfer accounts.
 
-## Changes since r1
+[Downloads][downloads] · [Installation guide][guide] · [Checksums][sums]
 
-- The dashboard shows which apps use RVX GmsCore and which are configured for another provider. Tap an app
-  to review its local account access, notification settings and messaging activity.
-- Sign in again, refresh account information or revoke local access without reinstalling the companion.
-  Revoking local access does not withdraw Google-side consent or clear credentials already held by an app.
-- Messaging diagnostics show recent connection changes, dispatch failures and background restrictions.
-  Reconnect manually or test a local notification. A local test does not check remote delivery.
-  Companion service registration errors are shown separately from client registration failures. The companion
-  waits at least a day before retrying a rejected app certification scope, even after a restart.
-  YouTube and Music can still register. Registration alone does not confirm that remote notifications arrive.
-- Check for updates and review release notes before installing. Official builds offer daily checks on
-  Android 5 and newer. Prerelease notifications are optional.
-- Preview a diagnostic report before sharing, or save and restore update and messaging preferences.
-  Backups exclude accounts, app grants and device registration.
+**YouTube Music:** A production build configured for RVX GmsCore showed **Account action required** and
+**Tap to sign in** instead of selecting the account. Authorization on that build remains unresolved.
+A successful sign-in with another GmsCore provider does not grant access here.
 
-- Apps patched for RVX can find the companion's account, configuration and Cast controller services.
-- Expired credentials and permission requests are distinguished from connectivity errors. Cached account
-  responses preserve known grants. Disconnecting locally no longer counts as successful remote revocation.
-- Tap a connected app to see when it last renewed a token online and why a request failed.
-  Cache hits are separate from online renewals. An unrelated app signing in no longer clears a repair warning.
-- Permission requests show the installed app and report cancellation if authorization fails. Temporary
-  service failures do not ask you to sign in again.
-- Apps registering for notifications can use an already completed device registration. Registration failures
-  no longer leave apps waiting indefinitely for a reply.
-- Reconnecting keeps separate records of received messages. The app message counter no longer counts messages
-  with no eligible receiver as delivered. A dispatch attempt is not proof that Android showed a notification.
+## Changes since RVX.1
 
-These changes do not authorize playback of media refused by the service.
+- Open **Connected apps** to see which apps use this companion, review their local permissions and
+  check when each app last received a token online. A cached token is not a new sign-in.
+- If an app needs permission and its notification did not appear, open **Review pending permission**
+  on the app’s page. Retries no longer replace a review while you are deciding. Different requests
+  wait for separate decisions, even when they come from the same app.
+- The review shows how many requests are waiting, which one comes next and, when known, how it differs
+  from a saved permission. Check **Latest permission review** to see whether access was saved.
+  Decline unverified permissions unless you understand the requested access.
+- Apps can reuse an approved permission when renewing a token for the same access. A different account,
+  app identity or permission set can require another review. Google may still require consent.
+- Under **Google Accounts**, sign in again, refresh account information or remove an app’s local access
+  without reinstalling. Removing local access does not revoke consent at Google.
+- Messaging diagnostics distinguish connection problems, registration failures and background restrictions.
+  Reconnect or test a local notification. Failed internal registrations no longer trigger constant retries.
+- Check for updates, read release notes and verify downloads before installing. Official builds support
+  daily checks on Android 5 and newer. Prerelease notifications are optional.
+- Preview a diagnostic report before sharing. Back up update and messaging preferences without copying
+  accounts, permissions or device registrations.
 
-## Choose an edition
+## Choose one APK
 
-- **Lite** keeps account sign-in, messaging and QR/barcode scanning without the face and document scan models.
-- **Full** adds face detection and document scanning. Switch editions by installing over the existing app.
-- Choose **arm** for most Android phones, **intel** for x86 devices, or **universal** for all four ABIs.
+- **Lite** is recommended for YouTube and YouTube Music. It includes sign-in, messaging and QR/barcode scanning.
+- **Full** adds on-device face detection and document scanning.
+- Choose **arm** for most phones and tablets, **intel** for x86 devices or **universal** if unsure.
+  ARM and Intel downloads each include 32-bit and 64-bit libraries.
 
-## Before installing
+**Upgrading from the official RVX.1 release?** Install the new APK over your existing copy. Full and Lite
+share a package and signer. Development builds use a different signer. Do not uninstall to resolve a signature
+mismatch: uninstalling removes local accounts and registrations.
 
-Your clients must use **GmsCore support → GmsCore vendor group ID → RVX GmsCore** (`app.rvx`). The existing
-ReVanced default is unchanged. With a CLI that accepts custom vendor IDs, use
-`-e 'GmsCore support' -OgmsCoreVendorGroupId=app.rvx` for each app. Other vendors can remain installed.
+**New installation?** Verify the APK, install it and open RVX GmsCore once. Patch each client with
+**GmsCore support → GmsCore vendor group ID → RVX GmsCore** (`app.rvx`). With the Morphe CLI, use
+`-e 'GmsCore support' -OgmsCoreVendorGroupId=app.rvx`. Sign in separately and allow notifications in the client.
+Keep your previous provider installed if other apps use it.
 
-Verify the APK's signer and checksum using the [installation guide](README.md). Development builds are signed
-with a different certificate; a release APK cannot update one in place.
+## Other known limitations
 
-## Known limitations
+- Google sign-in can return to the login page after phone approval. Check whether the account was added
+  before starting another sign-in.
+- Apps may still ask about battery optimization. This is separate from account authorization.
+- End-to-end delivery of a natural remote notification has not been confirmed. Registration, a connected
+  status and media player notifications do not prove delivery.
+- A request for the last known location can wait for a permission prompt if the companion lacks location
+  access. Android may not show the prompt while the companion is in the background.
+- This update does not authorize playback of media refused by the service.
 
-- Google sign-in can return to the login page after phone approval. Complete consent promptly. If it fails,
-  check whether the account was added before starting a new sign-in.
-- Both clients have registered with the messaging service. End-to-end delivery of a natural remote notification
-  has not yet been confirmed. A connected status and media player notifications are not proof of remote delivery.
+Based on [microG Services 0.3.19.252432][upstream]. Package: `app.rvx.android.gms` · version code: `252432384`.
+No YouTube or YouTube Music APKs are included.
+
+Signer certificate SHA-256 (`apksigner verify --print-certs`):
+
+```
+1220ca01285ebd7833c5a39ee0f661392f679e7f4f52bbbe54fc588c72413283
+```
+
+[downloads]: https://github.com/lavinhoque33/rvx-gmscore/releases/tag/v0.3.19.252432-r2
+[guide]: https://github.com/lavinhoque33/rvx-gmscore/blob/v0.3.19.252432-r2/README.md
+[sums]: https://github.com/lavinhoque33/rvx-gmscore/releases/download/v0.3.19.252432-r2/SHA256SUMS
+[upstream]: https://github.com/microg/GmsCore/releases/tag/v0.3.19.252432
