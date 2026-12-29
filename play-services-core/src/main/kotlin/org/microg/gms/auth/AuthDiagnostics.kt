@@ -20,7 +20,10 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
+enum class AuthRoute { DIRECT, ACCOUNT_MANAGER, SIGN_IN, IDENTITY, OTHER }
+
 internal enum class AuthEvent {
+    LOCAL_PERMISSION_REQUIRED, TOKEN_WITHHELD, REMOTE_CONSENT_REQUIRED, NOTIFICATION_BLOCKED,
     CACHE_HIT, CACHE_EXPIRED, CACHE_MISS, INVALIDATED, RENEWED,
     MISSING_CREDENTIAL, ACCOUNT_MISSING, NOT_VISIBLE, CONSENT_REQUIRED, REAUTH_REQUIRED,
     NETWORK_ERROR, SERVICE_UNAVAILABLE, ACCESS_DENIED, ACCOUNT_DISABLED, ACCOUNT_DELETED,
@@ -30,7 +33,7 @@ internal enum class AuthEvent {
         @JvmStatic
         fun rejection(status: String): AuthEvent = when (status) {
             AuthError.REAUTH -> REAUTH_REQUIRED
-            AuthError.CONSENT -> CONSENT_REQUIRED
+            AuthError.CONSENT -> REMOTE_CONSENT_REQUIRED
             "AccountNotPresent" -> ACCOUNT_MISSING
             "NetworkError" -> NETWORK_ERROR
             "ServiceUnavailable" -> SERVICE_UNAVAILABLE
@@ -46,25 +49,48 @@ internal enum class AuthEvent {
     }
 }
 
-internal data class AuthObservation(val event: AuthEvent, val time: Long)
+internal data class AuthDecision(val route: AuthRoute, val trust: Boolean, val granted: Boolean) {
+    companion object {
+        fun decode(route: String?, trust: String?, granted: String?): AuthDecision? {
+            val source = AuthRoute.entries.firstOrNull { it.name == route } ?: return null
+            return AuthDecision(source, bit(trust) ?: return null, bit(granted) ?: return null)
+        }
+
+        private fun bit(value: String?) = when (value) {
+            "1" -> true
+            "0" -> false
+            else -> null
+        }
+    }
+}
+
+internal data class AuthObservation(val event: AuthEvent, val time: Long, val decision: AuthDecision? = null)
 
 internal data class AuthSnapshot(
     val cache: AuthObservation? = null,
     val success: Long = 0,
     val failure: AuthObservation? = null,
     val history: List<AuthObservation> = emptyList(),
-    val available: Boolean = true
-) {
-    val latest: AuthObservation? get() = history.firstOrNull()
-}
+    val available: Boolean = true,
+    val latest: AuthObservation? = history.firstOrNull { it.event != AuthEvent.NOTIFICATION_BLOCKED },
+    val notification: AuthObservation? = history.firstOrNull { it.event == AuthEvent.NOTIFICATION_BLOCKED }
+)
 
 private const val HISTORY_LIMIT = 12
 private const val APP_LIMIT = 256
 
-// A local permission decision and a rejected renewal may have the same label. Only the latter is a network failure.
-internal enum class AuthStage { CACHE, LOCAL, SUCCESS, FAILURE }
+internal enum class AuthStage { CACHE, LOCAL, SUCCESS, FAILURE, NOTIFICATION }
+
+// Keep suppression separate even during pruning. The old local event did not identify which local gate fired.
+private fun AuthEvent.stage(requested: AuthStage) = when (this) {
+    AuthEvent.NOTIFICATION_BLOCKED -> AuthStage.NOTIFICATION
+    AuthEvent.LOCAL_PERMISSION_REQUIRED, AuthEvent.TOKEN_WITHHELD -> AuthStage.LOCAL
+    else -> requested
+}
 
 internal class AuthHistory {
+    private var latest: AuthObservation? = null
+    private var notification: AuthObservation? = null
     private var cache: AuthObservation? = null
     private var failure: AuthObservation? = null
     private var success = 0L
@@ -73,34 +99,51 @@ internal class AuthHistory {
     // Read in insertion order, newest first. Do not compare wall clocks across clock corrections.
     fun accept(stage: AuthStage, observation: AuthObservation) {
         if (history.size < HISTORY_LIMIT) history.add(observation)
-        when (stage) {
+        if (observation.event != AuthEvent.NOTIFICATION_BLOCKED && latest == null) latest = observation
+        when (observation.event.stage(stage)) {
             AuthStage.CACHE -> if (cache == null) cache = observation
             AuthStage.SUCCESS -> if (success == 0L) success = observation.time
             AuthStage.FAILURE -> if (failure == null) failure = observation
+            AuthStage.NOTIFICATION -> if (notification == null) notification = observation
             AuthStage.LOCAL -> Unit
         }
     }
 
-    fun snapshot() = AuthSnapshot(cache, success, failure, history)
+    fun snapshot() = AuthSnapshot(cache, success, failure, history, latest = latest, notification = notification)
 }
 
-private class AuthStore(context: Context) : SQLiteOpenHelper(context, "rvx_auth_health.db", null, 1) {
+private class AuthStore(context: Context) : SQLiteOpenHelper(context, "rvx_auth_health.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE events(pkg TEXT, time INTEGER, stage TEXT, code TEXT)")
+        db.execSQL("CREATE TABLE events(pkg TEXT, time INTEGER, stage TEXT, code TEXT, " +
+            "route TEXT, trust INTEGER, granted INTEGER)")
         db.execSQL("CREATE INDEX client ON events(pkg)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE events ADD COLUMN route TEXT")
+            db.execSQL("ALTER TABLE events ADD COLUMN trust INTEGER")
+            db.execSQL("ALTER TABLE events ADD COLUMN granted INTEGER")
+            // Only renewal() wrote FAILURE. Do not erase the last known remote rejection on an upgrade.
+            db.execSQL("UPDATE events SET code='REMOTE_CONSENT_REQUIRED' " +
+                "WHERE code='CONSENT_REQUIRED' AND stage='FAILURE'")
+        }
+    }
 
-    fun append(pkg: String, time: Long, stage: AuthStage, event: AuthEvent) {
+    fun append(pkg: String, time: Long, stage: AuthStage, event: AuthEvent, decision: AuthDecision?) {
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val id = db.insertOrThrow("events", null, ContentValues(4).apply {
+            val id = db.insertOrThrow("events", null, ContentValues(if (decision == null) 4 else 7).apply {
                 put("pkg", pkg)
                 put("time", time)
-                put("stage", stage.name)
+                put("stage", event.stage(stage).name)
                 put("code", event.name)
+                if (decision != null) {
+                    put("route", decision.route.name)
+                    put("trust", decision.trust)
+                    put("granted", decision.granted)
+                }
             })
             // Keep one latest observation per stage even if a burst of cache hits rotates the timeline.
             db.execSQL("DELETE FROM events WHERE pkg=?1 AND rowid < (SELECT rowid FROM events WHERE pkg=?1 " +
@@ -118,14 +161,15 @@ private class AuthStore(context: Context) : SQLiteOpenHelper(context, "rvx_auth_
 
     fun read(pkg: String): AuthSnapshot {
         val history = AuthHistory()
-        readableDatabase.rawQuery("SELECT stage,code,time FROM events WHERE pkg=? ORDER BY rowid DESC",
-            arrayOf(pkg)).use { cursor ->
+        val query = "SELECT stage,code,time,route,trust,granted FROM events WHERE pkg=? ORDER BY rowid DESC"
+        readableDatabase.rawQuery(query, arrayOf(pkg)).use { cursor ->
             while (cursor.moveToNext()) {
                 val source = cursor.getString(0)
                 val code = cursor.getString(1)
                 val stage = AuthStage.entries.firstOrNull { it.name == source } ?: continue
                 val event = AuthEvent.entries.firstOrNull { it.name == code } ?: continue
-                history.accept(stage, AuthObservation(event, cursor.getLong(2)))
+                val decision = AuthDecision.decode(cursor.getString(3), cursor.getString(4), cursor.getString(5))
+                history.accept(stage, AuthObservation(event, cursor.getLong(2), decision))
             }
         }
         return history.snapshot()
@@ -143,28 +187,41 @@ internal object AuthDiagnostics {
     private fun store(context: Context) = instance ?: AuthStore(context.applicationContext).also { instance = it }
 
     @JvmStatic
-    fun record(context: Context, pkg: String?, event: AuthEvent) {
+    fun record(context: Context, pkg: String?, event: AuthEvent) = record(context, pkg, event, null)
+
+    @JvmStatic
+    fun record(context: Context, pkg: String?, event: AuthEvent, route: AuthRoute, trust: Boolean, granted: Boolean) =
+        record(context, pkg, event, AuthDecision(route, trust, granted))
+
+    private fun record(context: Context, pkg: String?, event: AuthEvent, decision: AuthDecision?) {
         val stage = when (event) {
             AuthEvent.CACHE_HIT, AuthEvent.CACHE_EXPIRED, AuthEvent.CACHE_MISS, AuthEvent.INVALIDATED -> AuthStage.CACHE
             else -> AuthStage.LOCAL
         }
-        append(context, pkg, stage, event)
+        append(context, pkg, stage, event, decision)
     }
 
     @JvmStatic
-    fun renewal(context: Context, pkg: String?, event: AuthEvent) {
+    fun renewal(context: Context, pkg: String?, event: AuthEvent) = renewal(context, pkg, event, null)
+
+    @JvmStatic
+    fun renewal(context: Context, pkg: String?, event: AuthEvent, route: AuthRoute, trust: Boolean, granted: Boolean) =
+        renewal(context, pkg, event, AuthDecision(route, trust, granted))
+
+    private fun renewal(context: Context, pkg: String?, event: AuthEvent, decision: AuthDecision?) {
         val stage = if (event == AuthEvent.RENEWED) AuthStage.SUCCESS else AuthStage.FAILURE
-        append(context, pkg, stage, event)
+        append(context, pkg, stage, event, decision)
     }
 
-    private fun append(context: Context, pkg: String?, stage: AuthStage, event: AuthEvent) {
+    private fun append(context: Context, pkg: String?, stage: AuthStage, event: AuthEvent, decision: AuthDecision?) {
+        if (event == AuthEvent.CONSENT_REQUIRED) return
         if (pkg == null || pkg == context.packageName || pkg == Constants.GMS_PACKAGE_NAME ||
             pkg.length > 255 || !AccountPolicy.validPackage(pkg)) return
         val app = context.applicationContext
         val time = System.currentTimeMillis()
         writer.execute {
             try {
-                store(app).append(pkg, time, stage, event)
+                store(app).append(pkg, time, stage, event, decision)
             } catch (_: SQLException) {
                 // Failure to record diagnostics must not interrupt sign-in.
             }

@@ -6,31 +6,72 @@
 package org.microg.gms.auth.credentials.identity
 
 import com.google.android.gms.common.api.CommonStatusCodes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.IOException
 
-/** Local sign-out is still required when the server cannot confirm revocation. */
+internal fun <T : Any, A : Any> signOutOptions(
+    target: A, remembered: List<T>, explicit: T?, owner: (T) -> A?
+): List<T?> = buildList {
+    for (option in remembered) {
+        val account = owner(option)
+        if (account == null || account == target) add(option)
+    }
+    if (explicit != null && (owner(explicit) ?: target) == target) add(explicit)
+    if (isEmpty()) add(null)
+}
+
+/** Snapshot before any invalidation: grants may share an AccountManager token. */
 internal suspend fun <T> revokeGrants(
-    grants: Iterable<T>,
-    tokenFor: (T) -> String?,
+    grants: List<T>,
+    tokensFor: (T) -> Iterable<String>,
     revoke: suspend (String) -> Int,
     clearLocal: (T) -> Unit
 ): Int {
+    val tokens = linkedSetOf<String>()
     var status = CommonStatusCodes.SIGN_IN_REQUIRED
-    for (grant in grants) {
+    try {
+        for (grant in grants) {
+            try {
+                tokensFor(grant).filterTo(tokens) { it.isNotBlank() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: RuntimeException) {
+                status = CommonStatusCodes.INTERNAL_ERROR
+            }
+        }
+    } finally {
+        if (!clearGrants(grants, clearLocal)) status = CommonStatusCodes.INTERNAL_ERROR
+    }
+
+    for (token in tokens) {
+        currentCoroutineContext().ensureActive()
         try {
-            val token = tokenFor(grant)?.takeIf { it.isNotEmpty() } ?: continue
             if (revoke(token) != 200) {
                 status = CommonStatusCodes.INTERNAL_ERROR
             } else if (status == CommonStatusCodes.SIGN_IN_REQUIRED) {
                 status = CommonStatusCodes.SUCCESS
             }
-        } catch (e: IOException) {
+        } catch (_: IOException) {
             status = CommonStatusCodes.NETWORK_ERROR
-        } finally {
-            clearLocal(grant)
         }
     }
     return status
+}
+
+internal fun <T> clearGrants(grants: List<T>, clearLocal: (T) -> Unit): Boolean {
+    var cleared = true
+    for (grant in grants) {
+        try {
+            clearLocal(grant)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: RuntimeException) {
+            cleared = false
+        }
+    }
+    return cleared
 }
 
 internal inline fun clearCachedToken(token: String?, invalidate: (String) -> Unit): Int {

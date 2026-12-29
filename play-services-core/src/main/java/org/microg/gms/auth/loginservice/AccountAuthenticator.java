@@ -17,7 +17,6 @@ import android.os.Bundle;
 import android.util.Base64;
 import android.util.Log;
 
-import com.google.android.gms.common.internal.CertData;
 import org.microg.gms.accountaction.AuthError;
 import org.microg.gms.auth.*;
 import org.microg.gms.auth.login.LoginActivity;
@@ -25,7 +24,6 @@ import org.microg.gms.auth.login.AccountRepairActivity;
 import org.microg.gms.common.PackageUtils;
 import org.microg.gms.auth.AuthResponse;
 import org.microg.gms.ui.UnpackingRedirectActivity;
-import org.microg.gms.utils.PackageManagerUtilsKt;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -33,7 +31,6 @@ import java.util.List;
 
 import static android.accounts.AccountManager.*;
 import static android.os.Build.VERSION.SDK_INT;
-import static org.microg.gms.auth.AskPermissionActivity.EXTRA_FROM_ACCOUNT_MANAGER;
 
 public class AccountAuthenticator extends AbstractAccountAuthenticator {
     private static final String TAG = "GmsAuthenticator";
@@ -93,24 +90,6 @@ public class AccountAuthenticator extends AbstractAccountAuthenticator {
         return super.getAccountRemovalAllowed(response, account);
     }
 
-    public boolean isPackageOverrideAllowed(Account account, String requestingPackage, String overridePackage,
-                                            CertData overrideCertificate) {
-        // Always allow for self package
-        if (requestingPackage.equals(context.getPackageName())) return true;
-        CertData certificate = PackageManagerUtilsKt.getCertificates(context.getPackageManager(), requestingPackage)
-                .get(0);
-        String requestingDigestString = PackageManagerUtilsKt.toHexString(
-                PackageManagerUtilsKt.digest(certificate, "SHA-256"), "");
-        String overrideCertificateDigestString = PackageManagerUtilsKt.toHexString(
-                PackageManagerUtilsKt.digest(overrideCertificate, "SHA-256"), "");
-        String overrideUserDataKey = "override." + requestingPackage + ":" + requestingDigestString + ":"
-                + overridePackage + ":" + overrideCertificateDigestString;
-        AccountManager manager = AccountManager.get(context);
-        if (!"1".equals(manager.getUserData(account, overrideUserDataKey))) return false;
-        LocalAccess.track(context, account, requestingPackage, overrideUserDataKey);
-        return "1".equals(manager.getUserData(account, overrideUserDataKey));
-    }
-
     @Override
     public Bundle getAuthToken(AccountAuthenticatorResponse response, Account account, String authTokenType,
                                Bundle options) throws NetworkErrorException {
@@ -133,42 +112,30 @@ public class AccountAuthenticator extends AbstractAccountAuthenticator {
             return failure(ERROR_CODE_BAD_REQUEST, "AccessDenied");
         }
 
-        AuthManager authManager = new AuthManager(context, account.name, app, authTokenType);
-        authManager.setAccountType(account.type);
-        if (!authManager.accountExists()) {
+        AuthManager accountCheck = new AuthManager(context, account.name, app, authTokenType);
+        accountCheck.route = AuthRoute.ACCOUNT_MANAGER;
+        accountCheck.setAccountType(account.type);
+        if (!accountCheck.accountExists()) {
             AuthDiagnostics.record(context, app, AuthEvent.ACCOUNT_MISSING);
             return failure(ERROR_CODE_BAD_REQUEST, "AccountNotPresent");
         }
 
-        if (options.containsKey(KEY_OVERRIDE_PACKAGE) || options.containsKey(KEY_OVERRIDE_CERTIFICATE)) {
-            String overridePackage = options.getString(KEY_OVERRIDE_PACKAGE, app);
-            byte[] overrideCertificateBytes = options.getByteArray(KEY_OVERRIDE_CERTIFICATE);
-            CertData overrideCert;
-            if (overrideCertificateBytes != null) {
-                overrideCert = new CertData(overrideCertificateBytes);
-            } else {
-                overrideCert = PackageManagerUtilsKt.getCertificates(context.getPackageManager(), app).get(0);
-            }
-            if (isPackageOverrideAllowed(account, app, overridePackage, overrideCert)) {
-                authManager = new AuthManager(context, account.name, overridePackage, authTokenType);
-                authManager.setAccountType(account.type);
-                authManager.setPackageSignature(PackageManagerUtilsKt.toHexString(
-                        PackageManagerUtilsKt.digest(overrideCert, "SHA1"), ""));
-            } else {
+        ConsentRequest request;
+        AuthManager authManager;
+        try {
+            request = ConsentRequest.capture(context, account, authTokenType, app, options.getInt(KEY_CALLER_UID),
+                    options.getInt(KEY_CALLER_PID), AuthRoute.ACCOUNT_MANAGER, options);
+            authManager = request.managerIfAuthorized(context);
+            if (authManager == null) {
                 Bundle result = new Bundle();
                 Intent i = new Intent(context, AskPackageOverrideActivity.class);
                 i.putExtra(KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, response);
-                i.putExtra(KEY_ANDROID_PACKAGE_NAME, app);
-                i.putExtra(KEY_ACCOUNT_TYPE, account.type);
-                i.putExtra(KEY_ACCOUNT_NAME, account.name);
-                i.putExtra(KEY_AUTHTOKEN, authTokenType);
-                i.putExtra(KEY_CALLER_UID, options.getInt(KEY_CALLER_UID));
-                i.putExtra(KEY_CALLER_PID, options.getInt(KEY_CALLER_PID));
-                i.putExtra(KEY_OVERRIDE_PACKAGE, overridePackage);
-                i.putExtra(KEY_OVERRIDE_CERTIFICATE, overrideCert.getBytes());
+                request.attach(i);
                 result.putParcelable(KEY_INTENT, UnpackingRedirectActivity.exposeUniqueIntent(context, i));
                 return result;
             }
+        } catch (IllegalArgumentException | SecurityException e) {
+            return failure(ERROR_CODE_BAD_REQUEST, "AccessDenied");
         }
 
         String consentData;
@@ -205,13 +172,7 @@ public class AccountAuthenticator extends AbstractAccountAuthenticator {
 
         Intent intent = new Intent(context, AskPermissionActivity.class);
         intent.putExtra(KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, response);
-        intent.putExtra(KEY_ANDROID_PACKAGE_NAME, app);
-        intent.putExtra(KEY_ACCOUNT_TYPE, account.type);
-        intent.putExtra(KEY_ACCOUNT_NAME, account.name);
-        intent.putExtra(KEY_AUTHTOKEN, authTokenType);
-        intent.putExtra(KEY_CALLER_UID, options.getInt(KEY_CALLER_UID));
-        intent.putExtra(KEY_CALLER_PID, options.getInt(KEY_CALLER_PID));
-        intent.putExtra(EXTRA_FROM_ACCOUNT_MANAGER, true);
+        request.attach(intent);
         byte[] encoded = null;
         if (consentData != null) {
             try {
@@ -221,6 +182,7 @@ public class AccountAuthenticator extends AbstractAccountAuthenticator {
             }
         }
         intent.putExtra(AskPermissionActivity.EXTRA_CONSENT_DATA, encoded);
+        ConsentRecovery.registerClient(context, app, intent);
         Bundle result = new Bundle();
         result.putParcelable(KEY_INTENT, UnpackingRedirectActivity.exposeUniqueIntent(context, intent));
         return result;

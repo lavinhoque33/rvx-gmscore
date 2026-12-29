@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ SPDX-License-Identifier: Apache-2.0
+  ~ Modified by lavin33, 2026-12-04
+  -->
+<resources>
+    <string name="rvx_review_override">%1$s is requesting access as %2$s.</string>
+    <string name="rvx_review_delegate">Delegated access for %1$s</string>
+    <string name="rvx_review_identity">Verify your identity for sign-in</string>
+    <string name="rvx_review_notification">Review an app’s request to access your account.</string>
+</resources>

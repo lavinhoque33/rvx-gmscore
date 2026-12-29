@@ -43,32 +43,21 @@ public final class ConsentPolicy {
     }
 
     interface Permission {
-        boolean isGranted();
-        void setGranted(boolean granted);
+        boolean commit(AuthResponse response);
         AuthResponse requestToken(boolean legacy) throws IOException;
     }
 
     static AuthResponse approve(Permission permission, boolean legacy) throws IOException {
-        boolean existing = permission.isGranted();
-        boolean success = false;
-        try {
-            if (!existing) permission.setGranted(true);
-            if (!permission.isGranted()) throw AuthError.denied();
-
-            AuthResponse response = permission.requestToken(legacy);
-            if (!permission.isGranted()) throw AuthError.denied();
-            AuthEvent outcome = AuthPolicy.result(response);
-            if (outcome == AuthEvent.CONSENT_REQUIRED) {
-                // Keep the challenge for interactive sign-in, never a bearer token or a provisional grant.
-                response.auth = null;
-                response.grantedScopes = null;
-                return response;
-            }
-            if (outcome != AuthEvent.RENEWED) throw AuthError.invalidResponse();
-            success = true;
+        // Approval is private to this request. Parallel silent requests must not see a provisional grant.
+        AuthResponse response = permission.requestToken(legacy);
+        AuthEvent outcome = AuthPolicy.result(response);
+        if (outcome == AuthEvent.REMOTE_CONSENT_REQUIRED) {
+            response.auth = null;
+            response.grantedScopes = null;
             return response;
-        } finally {
-            if (!existing && !success) permission.setGranted(false);
         }
+        if (outcome != AuthEvent.RENEWED) throw AuthError.invalidResponse();
+        if (!permission.commit(response)) throw AuthError.denied();
+        return response;
     }
 }

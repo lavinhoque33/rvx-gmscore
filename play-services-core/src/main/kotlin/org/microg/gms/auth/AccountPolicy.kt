@@ -16,6 +16,7 @@ internal object AccountPolicy {
         if (!validPackage(name)) return false
         val prefix = when {
             key.startsWith("perm.") -> "perm.$name:"
+            key.startsWith("grant.") -> "grant.$name:"
             key.startsWith("override.") -> "override.$name:"
             else -> return false
         }

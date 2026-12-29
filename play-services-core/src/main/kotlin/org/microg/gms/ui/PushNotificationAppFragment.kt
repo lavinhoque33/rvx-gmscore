@@ -8,6 +8,7 @@ package org.microg.gms.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
@@ -25,7 +26,9 @@ import kotlinx.coroutines.withContext
 import org.microg.gms.auth.AuthDiagnostics
 import org.microg.gms.auth.AuthEvent
 import org.microg.gms.auth.AuthObservation
+import org.microg.gms.auth.AuthRoute
 import org.microg.gms.auth.AuthSnapshot
+import org.microg.gms.auth.ConsentRecovery
 import org.microg.gms.gcm.ConnectionHealth
 import org.microg.gms.gcm.GcmDatabase
 import org.microg.gms.gcm.GcmPrefs
@@ -37,6 +40,9 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
     private lateinit var heading: AppHeadingPreference
     private lateinit var wake: TwoStatePreference
     private lateinit var allow: TwoStatePreference
+    private lateinit var review: Preference
+    private lateinit var blocked: Preference
+    private var reviewing: Job? = null
     private var known = false
     private var loading: Job? = null
     private var saving: Job? = null
@@ -45,6 +51,24 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.preferences_push_notifications_app, rootKey)
+        val authentication = requireNotNull(row("auth_history").parent)
+        blocked = Preference(authentication.context).apply {
+            setTitle(R.string.rvx_auth_last_blocked)
+            isIconSpaceReserved = false
+            isSelectable = false
+            isVisible = false
+        }
+        authentication.addPreference(blocked)
+        review = Preference(authentication.context).apply {
+            setIcon(R.drawable.ic_manage_accounts)
+            setTitle(R.string.rvx_auth_review)
+            isVisible = false
+            setOnPreferenceClickListener {
+                reviewPermission()
+                true
+            }
+        }
+        authentication.addPreference(review)
         heading = requireNotNull(findPreference<AppHeadingPreference>("pref_push_app_heading"))
         wake = requireNotNull(findPreference<TwoStatePreference>("pref_push_app_wake_for_delivery"))
         allow = requireNotNull(findPreference<TwoStatePreference>("pref_push_app_allow_register"))
@@ -145,7 +169,33 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
 
     override fun onResume() {
         super.onResume()
+        review.isEnabled = false
         if (saving?.isActive != true) updateDetails()
+    }
+
+    override fun onPause() {
+        reviewing?.cancel()
+        super.onPause()
+    }
+
+    private fun reviewPermission() {
+        val context = requireContext().applicationContext
+        review.isEnabled = false
+        reviewing = viewLifecycleOwner.lifecycleScope.launch {
+            // Recheck on tap: the request may have expired since the last refresh.
+            val pending = withContext(Dispatchers.IO) { ConsentRecovery.pending(context, client) }
+            if (!isResumed) return@launch
+            if (pending != null) {
+                try {
+                    requireActivity().startIntentSender(pending.intentSender, null, 0, 0, 0)
+                    return@launch
+                } catch (_: IntentSender.SendIntentException) {
+                    // The request was canceled between lookup and launch.
+                }
+            }
+            review.setSummary(R.string.rvx_auth_retry)
+            Toast.makeText(context, R.string.rvx_auth_review_expired, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun updateDetails() {
@@ -188,7 +238,16 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
             row("failures").summary = NumberFormat.getIntegerInstance().format(health.failures)
             row("last_error").setSummary(health.lastError.takeIf { it != 0 } ?: R.string.rvx_msg_none)
             row("accounts").summary = withContext(Dispatchers.IO) { AccountAccess.summary(context, client) }
-            showAuthentication(withContext(Dispatchers.IO) { AuthDiagnostics.read(context, client) })
+            val snapshot = withContext(Dispatchers.IO) { AuthDiagnostics.read(context, client) }
+            showAuthentication(snapshot)
+            val pending = installed && withContext(Dispatchers.IO) { ConsentRecovery.pending(context, client) != null }
+            review.isVisible = pending || when (snapshot.latest?.event) {
+                AuthEvent.LOCAL_PERMISSION_REQUIRED, AuthEvent.TOKEN_WITHHELD, AuthEvent.REMOTE_CONSENT_REQUIRED,
+                AuthEvent.CONSENT_REQUIRED -> true
+                else -> false
+            }
+            review.isEnabled = pending && reviewing?.isActive != true
+            review.setSummary(if (pending) R.string.rvx_auth_review_hint else R.string.rvx_auth_retry)
         }
     }
 
@@ -199,12 +258,14 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
         fun describe(observation: AuthObservation): String = getString(
             R.string.rvx_msg_event,
             context.messagingTime(observation.time),
-            getString(observation.event.label())
+            describeOutcome(observation)
         )
 
         fun summary(observation: AuthObservation?): String =
             if (snapshot.available && observation != null) describe(observation) else empty
 
+        blocked.isVisible = snapshot.available && snapshot.notification != null
+        blocked.summary = summary(snapshot.notification)
         row("auth_latest").summary = summary(snapshot.latest)
         row("auth_cache").summary = summary(snapshot.cache)
         row("auth_failure").summary = summary(snapshot.failure)
@@ -224,7 +285,26 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
         }
     }
 
+    private fun describeOutcome(observation: AuthObservation): String {
+        val label = getString(observation.event.label())
+        val decision = observation.decision ?: return label
+        val route = when (decision.route) {
+            AuthRoute.DIRECT -> R.string.rvx_auth_direct
+            AuthRoute.ACCOUNT_MANAGER -> R.string.rvx_auth_manager
+            AuthRoute.SIGN_IN -> R.string.rvx_auth_sign_in
+            AuthRoute.IDENTITY -> R.string.rvx_auth_identity
+            AuthRoute.OTHER -> R.string.rvx_auth_other
+        }
+        val trust = if (decision.trust) R.string.rvx_auth_trusted else R.string.rvx_auth_untrusted
+        val grant = if (decision.granted) R.string.rvx_auth_granted else R.string.rvx_auth_no_grant
+        return getString(R.string.rvx_auth_decision, label, getString(route), getString(trust), getString(grant))
+    }
+
     private fun AuthEvent.label() = when (this) {
+        AuthEvent.LOCAL_PERMISSION_REQUIRED -> R.string.rvx_auth_local_permission
+        AuthEvent.TOKEN_WITHHELD -> R.string.rvx_auth_token_withheld
+        AuthEvent.REMOTE_CONSENT_REQUIRED -> R.string.rvx_auth_remote_consent
+        AuthEvent.NOTIFICATION_BLOCKED -> R.string.rvx_auth_notification_blocked
         AuthEvent.CACHE_HIT -> R.string.rvx_auth_cache_hit
         AuthEvent.CACHE_EXPIRED -> R.string.rvx_auth_cache_expired
         AuthEvent.CACHE_MISS -> R.string.rvx_auth_cache_miss

@@ -8,7 +8,9 @@ package org.microg.gms.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.microg.gms.auth.AuthDecision
 import org.microg.gms.auth.AuthEvent
+import org.microg.gms.auth.AuthRoute
 import org.microg.gms.auth.AuthObservation
 import org.microg.gms.auth.AuthSnapshot
 
@@ -38,6 +40,22 @@ class AuthReportTest {
         assertEquals(
             "latest=NOT_VISIBLE, successful renewal=recorded, last renewal failure=NETWORK_ERROR",
             reportAuth(snapshot)
+        )
+    }
+
+    @Test fun suppressionIsHistoricalOnlyAndDecisionMetadataStaysOnDevice() {
+        val suppressed = AuthObservation(AuthEvent.NOTIFICATION_BLOCKED, 1800000000129L)
+        val withheld = AuthObservation(
+            AuthEvent.TOKEN_WITHHELD, 1800000000128L, AuthDecision(AuthRoute.ACCOUNT_MANAGER, false, true)
+        )
+        assertEquals(
+            "latest=TOKEN_WITHHELD, successful renewal=none, last renewal failure=NETWORK_ERROR, " +
+                "past notification=NOTIFICATION_BLOCKED",
+            reportAuth(AuthSnapshot(failure = failure, history = listOf(suppressed, withheld, failure)))
+        )
+        assertEquals(
+            "latest=none, successful renewal=none, last renewal failure=none, past notification=NOTIFICATION_BLOCKED",
+            reportAuth(AuthSnapshot(history = listOf(suppressed)))
         )
     }
 

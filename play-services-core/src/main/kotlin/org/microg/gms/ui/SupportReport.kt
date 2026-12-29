@@ -23,10 +23,12 @@ internal fun reportVersion(version: String?): String = version?.takeIf(clientVer
 internal fun reportAuth(snapshot: AuthSnapshot): String {
     if (!snapshot.available) return "unavailable"
 
-    val latest = snapshot.latest?.event ?: return "none recorded"
+    val latest = snapshot.latest?.event?.name ?: "none"
+    if (snapshot.latest == null && snapshot.notification == null) return "none recorded"
     val renewal = if (snapshot.success > 0) "recorded" else "none"
     val failure = snapshot.failure?.event?.name ?: "none"
-    return "latest=${latest.name}, successful renewal=$renewal, last renewal failure=$failure"
+    val blocked = if (snapshot.notification != null) ", past notification=NOTIFICATION_BLOCKED" else ""
+    return "latest=$latest, successful renewal=$renewal, last renewal failure=$failure$blocked"
 }
 
 internal suspend fun supportReport(context: Context, health: CompanionHealth): String = withContext(Dispatchers.IO) {

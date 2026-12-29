@@ -12,8 +12,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.microg.gms.auth.LocalAccess
 import org.microg.gms.auth.signin.SignInConfigurationService
-import org.microg.gms.auth.signin.performSignOut
 import org.microg.gms.gcm.GcmDatabase
 import org.microg.gms.gcm.PushRegisterManager
 
@@ -30,8 +30,8 @@ class PackageIntentOpWorker(
     override suspend fun doWork(): Result {
         val packageName = inputData.getString(PACKAGE_NAME) ?: return Result.failure()
 
-        clearGcmData(packageName)
         clearAuthInfo(packageName)
+        clearGcmData(packageName)
 
         Log.d(TAG, "Cleared client registration and account state")
         return Result.success()
@@ -56,14 +56,8 @@ class PackageIntentOpWorker(
     }
 
     private suspend fun clearAuthInfo(packageName: String) = withContext(Dispatchers.IO) {
-        val authOptions = SignInConfigurationService.getAuthOptions(appContext, packageName)
-        val authAccount = SignInConfigurationService.getDefaultAccount(appContext, packageName)
-        if (authOptions.isNotEmpty() && authAccount != null) {
-            authOptions.forEach {
-                performSignOut(appContext, packageName, it, authAccount)
-            }
-        }
-        SignInConfigurationService.setAuthInfo(appContext, packageName, null, null)
+        LocalAccess.clearPackage(appContext, packageName)
+        SignInConfigurationService.clearPackage(appContext, packageName)
         AccountUtils.get(appContext).removeSelectedAccount(packageName)
     }
 }

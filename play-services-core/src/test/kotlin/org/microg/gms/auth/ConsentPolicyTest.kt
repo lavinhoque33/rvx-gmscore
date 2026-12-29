@@ -19,10 +19,12 @@ import java.io.IOException
 
 class ConsentPolicyTest {
     private class Grant(var allowed: Boolean = false, val request: (Boolean) -> String?) : ConsentPolicy.Permission {
-        override fun isGranted() = allowed
+        var revoked = false
 
-        override fun setGranted(granted: Boolean) {
-            allowed = granted
+        override fun commit(response: AuthResponse): Boolean {
+            if (revoked) return false
+            allowed = true
+            return true
         }
 
         var advice: String? = null
@@ -78,10 +80,22 @@ class ConsentPolicyTest {
     }
 
     @Test
+    fun aSilentRequestCannotUseAnotherRequestsUnfinishedApproval() {
+        lateinit var grant: Grant
+        grant = Grant {
+            assertFalse(grant.allowed)
+            "approved"
+        }
+        assertEquals("approved", ConsentPolicy.approve(grant, false).auth)
+        assertTrue(grant.allowed)
+    }
+
+    @Test
     fun revocationDuringRequestBlocksDelivery() {
         lateinit var grant: Grant
         grant = Grant(true) {
             grant.allowed = false
+            grant.revoked = true
             "unavailable"
         }
         assertEquals("AccessDenied", failure(grant))

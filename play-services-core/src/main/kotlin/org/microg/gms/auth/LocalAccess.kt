@@ -25,12 +25,14 @@ internal data class Access(
 )
 
 /** Android provides no enumeration of authenticator data. Keep keys, never token values, with the account. */
-object LocalAccess {
+internal object LocalAccess {
     private const val APPS = "rvx.apps"
     private const val COUNT = "rvx.count:"
     private const val ENTRY = "rvx.entry:"
     private const val INDEXED = "rvx.indexed:"
     private const val RESET = "rvx.reset."
+    private const val REVISION = "rvx.revision:"
+    private val monitor = Any()
 
     private fun AccountManager.apps(account: Account): Set<String> {
         val data = getUserData(account, APPS) ?: return emptySet()
@@ -39,17 +41,38 @@ object LocalAccess {
     }
 
     // Auth services and the settings activity can run in different processes.
-    @Synchronized
     private fun <T> locked(context: Context, action: () -> T): T {
-        RandomAccessFile(File(context.filesDir, "account-access.lock"), "rw").use { file ->
-            val lock = file.channel.lock()
-            try {
-                return action()
-            } finally {
-                lock.release()
+        // Committing a response also indexes its token keys. Do not take a second overlapping file lock.
+        if (Thread.holdsLock(monitor)) return action()
+        synchronized(monitor) {
+            RandomAccessFile(File(context.filesDir, "account-access.lock"), "rw").use { file ->
+                val lock = file.channel.lock()
+                try {
+                    return action()
+                } finally {
+                    lock.release()
+                }
             }
         }
     }
+
+    @JvmStatic
+    fun revision(context: Context, account: Account, app: String): String? =
+        AccountManager.get(context).getUserData(account, REVISION + app)
+
+    private fun AccountManager.advance(account: Account, app: String) {
+        val key = REVISION + app
+        setUserData(account, key, ((getUserData(account, key)?.toLong() ?: 0L) + 1L).toString())
+    }
+
+    /** A revoke while the network request was in flight wins. Never hold the file lock across the request. */
+    @JvmStatic
+    fun commit(context: Context, account: Account, app: String, before: String?, store: Runnable): Boolean =
+        locked(context) {
+            if (revision(context, account, app) != before) return@locked false
+            store.run()
+            true
+        }
 
     // Keep variable-length service keys separate: an app's combined scopes may exceed a Binder transaction.
     private fun AccountManager.count(account: Account, app: String) =
@@ -91,6 +114,51 @@ object LocalAccess {
         }
     }
 
+    @JvmStatic
+    fun tokens(context: Context, account: Account, app: String, identity: GrantIdentity): List<String> =
+        locked(context) {
+            val manager = AccountManager.get(context)
+            val tokens = linkedSetOf<String>()
+            for (key in manager.keys(account, app)) {
+                if (!key.startsWith("perm.")) continue
+                val tokenKey = key.removePrefix("perm.")
+                if (!identity.canRevokeRemotely(tokenKey)) continue
+                manager.peekAuthToken(account, tokenKey)?.takeIf { it.isNotBlank() }?.let(tokens::add)
+            }
+            tokens.toList()
+        }
+
+    /** Remove every known nonce/session token and its evidence, but only for this grant family. */
+    @JvmStatic
+    fun revokeGrant(context: Context, account: Account, app: String, identity: GrantIdentity) = locked(context) {
+        val manager = AccountManager.get(context)
+        manager.advance(account, app)
+        // Tombstone the v2 grant so unindexed, pre-upgrade permissions cannot subsequently restore it.
+        manager.setUserData(account, identity.permissionKey, "0")
+        manager.clear(account, identity.legacyPermission)
+        manager.clear(account, "perm." + identity.tokenKey(null))
+        for (key in manager.keys(account, app)) {
+            if (!key.startsWith("perm.")) continue
+            val tokenKey = key.removePrefix("perm.")
+            if (identity.includesToken(tokenKey) || identity.includesLegacy(tokenKey)) manager.clear(account, key)
+        }
+    }
+
+    // Uninstalled packages have no certificate to reconstruct a manager with. Never guess a signer.
+    fun clearPackage(context: Context, app: String) {
+        if (!AccountPolicy.validPackage(app) || app == context.packageName || app == Constants.GMS_PACKAGE_NAME) return
+        ConsentRecovery.clear(context, app)
+        val manager = AccountManager.get(context)
+        locked(context) {
+            for (account in manager.getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)) {
+                if (manager.count(account, app) == 0) continue
+                manager.advance(account, app)
+                manager.setUserData(account, RESET + app, "1")
+                for (key in manager.keys(account, app)) manager.clear(account, key)
+            }
+        }
+    }
+
     internal fun list(context: Context, selected: Account?, filter: String?): List<Access> {
         val manager = AccountManager.get(context)
         val accounts = manager.getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)
@@ -124,6 +192,8 @@ object LocalAccess {
         val (account, app) = access
         val manager = AccountManager.get(context)
         val current = list(context, account, app).singleOrNull() ?: return@locked false
+        manager.advance(account, app)
+        ConsentRecovery.clear(context, app)
         manager.setUserData(account, RESET + app, "1")
         for (key in manager.keys(account, app)) manager.clear(account, key)
         if (current.cached) AuthDiagnostics.record(context, app, AuthEvent.INVALIDATED)

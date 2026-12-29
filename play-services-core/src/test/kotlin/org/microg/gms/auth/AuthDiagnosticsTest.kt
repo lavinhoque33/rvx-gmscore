@@ -29,13 +29,14 @@ class AuthDiagnosticsTest {
         assertEquals(AuthEvent.RENEWED, AuthPolicy.result(response))
         for (advice in listOf("consent", "remote_consent")) {
             response.issueAdvice = advice
-            assertEquals(AuthEvent.CONSENT_REQUIRED, AuthPolicy.result(response))
+            assertEquals(AuthEvent.REMOTE_CONSENT_REQUIRED, AuthPolicy.result(response))
         }
         response.issueAdvice = null
         response.auth = "  "
         assertEquals(AuthEvent.UNKNOWN_ERROR, AuthPolicy.result(response))
         response.consentDataBase64 = "sample"
-        assertEquals(AuthEvent.CONSENT_REQUIRED, AuthPolicy.result(response))
+        assertEquals(AuthEvent.REMOTE_CONSENT_REQUIRED, AuthPolicy.result(response))
+        assertEquals(AuthEvent.REMOTE_CONSENT_REQUIRED, AuthEvent.rejection(AuthError.CONSENT))
     }
 
     @Test fun aChallengeCannotRedirectConsentCookiesToAnotherOrigin() {
@@ -68,6 +69,59 @@ class AuthDiagnosticsTest {
         assertEquals(AuthEvent.UNKNOWN_ERROR, AuthEvent.rejection(error.status))
         assertFalse(rejection.toString().contains("sensitive"))
         assertFalse(error.toString().contains("private"))
+    }
+
+    @Test fun decisionMetadataIsAllOrNothingAndAcceptsOnlyFixedValues() {
+        assertEquals(AuthDecision(AuthRoute.IDENTITY, true, false), AuthDecision.decode("IDENTITY", "1", "0"))
+        assertEquals(AuthDecision(AuthRoute.DIRECT, false, true), AuthDecision.decode("DIRECT", "0", "1"))
+        assertNull(AuthDecision.decode(null, null, null))
+        assertNull(AuthDecision.decode("private text", "0", "1"))
+        assertNull(AuthDecision.decode("DIRECT", "1", null))
+        assertNull(AuthDecision.decode("DIRECT", "2", "1"))
+        assertNull(AuthDecision.decode("SIGN_IN", "0", "1 private text"))
+    }
+
+    @Test fun ambiguousLegacyConsentDoesNotClaimARejectedRenewal() {
+        val history = AuthHistory()
+        val legacy = AuthObservation(AuthEvent.valueOf("CONSENT_REQUIRED"), 10)
+        history.accept(AuthStage.LOCAL, legacy)
+        assertEquals(legacy, history.snapshot().latest)
+        assertNull(history.snapshot().latest?.decision)
+        assertNull(history.snapshot().failure)
+        val rejected = AuthObservation(AuthEvent.REMOTE_CONSENT_REQUIRED, 9)
+        history.accept(AuthStage.FAILURE, rejected)
+        assertEquals(rejected, history.snapshot().failure)
+        assertEquals(legacy, history.snapshot().latest)
+    }
+
+    @Test fun suppressionBurstCannotDisplacePermissionDecisionOrCreateRenewal() {
+        val history = AuthHistory()
+        repeat(15) { history.accept(AuthStage.FAILURE, AuthObservation(AuthEvent.NOTIFICATION_BLOCKED, 30L - it)) }
+        val permission = AuthObservation(AuthEvent.LOCAL_PERMISSION_REQUIRED, 15)
+        history.accept(AuthStage.LOCAL, permission)
+        history.accept(AuthStage.LOCAL, AuthObservation(AuthEvent.TOKEN_WITHHELD, 14))
+        val state = history.snapshot()
+        assertEquals(30L, state.notification?.time)
+        assertEquals(permission, state.latest)
+        assertTrue(state.history.all { it.event == AuthEvent.NOTIFICATION_BLOCKED })
+        assertNull(state.failure)
+        assertEquals(0L, state.success)
+    }
+
+    @Test fun successfulRenewalSupersedesOldDecisionButKeepsPastSuppressionAndRejectionSeparate() {
+        val history = AuthHistory()
+        val success = AuthObservation(AuthEvent.RENEWED, 20)
+        history.accept(AuthStage.SUCCESS, success)
+        repeat(14) { history.accept(AuthStage.CACHE, AuthObservation(AuthEvent.CACHE_MISS, 19L - it)) }
+        val suppressed = AuthObservation(AuthEvent.NOTIFICATION_BLOCKED, 5)
+        history.accept(AuthStage.LOCAL, suppressed)
+        val rejected = AuthObservation(AuthEvent.REMOTE_CONSENT_REQUIRED, 4)
+        history.accept(AuthStage.FAILURE, rejected)
+        val state = history.snapshot()
+        assertEquals(success, state.latest)
+        assertEquals(rejected, state.failure)
+        assertEquals(suppressed, state.notification)
+        assertFalse(state.history.contains(suppressed))
     }
 
     @Test fun localBlockersAndInvalidationAreNotFailedRenewals() {

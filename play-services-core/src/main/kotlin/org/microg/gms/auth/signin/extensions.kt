@@ -30,6 +30,8 @@ import org.microg.gms.auth.AuthEvent
 import org.microg.gms.auth.AuthPolicy
 import org.microg.gms.auth.AuthManager
 import org.microg.gms.auth.AuthPrefs
+import org.microg.gms.auth.AuthRoute
+import org.microg.gms.auth.ConsentRecovery
 import org.microg.gms.auth.ConsentCookiesResponse
 import org.microg.gms.auth.ConsentUrlResponse
 import org.microg.gms.auth.NonceWrapper
@@ -82,6 +84,7 @@ fun getOAuthManager(context: Context, packageName: String, options: GoogleSignIn
         if (options?.includeGame == true) { add(Scope(Scopes.GAMES_LITE)) }
     }
     return AuthManager(context, account.name, packageName, "oauth2:${scopes.joinToString(" ")}").also {
+        it.setOAuthClient(options?.serverClientId)
         it.includeGrantedScopes = includeGrantedScopes ?: "1"
     }
 }
@@ -121,20 +124,20 @@ internal fun requirePresentAccount(context: Context, packageName: String, accoun
     SignInFailure.MISSING.reject()
 }
 
-private fun AuthManager.requirePermission(context: Context, packageName: String) {
+private fun AuthManager.requirePermission(context: Context, packageName: String, client: String?) {
     if (isPermitted || AuthPrefs.isTrustGooglePermitted(context)) return
 
-    AuthDiagnostics.record(context, packageName, AuthEvent.CONSENT_REQUIRED)
+    AuthDiagnostics.record(context, packageName, AuthEvent.LOCAL_PERMISSION_REQUIRED, route, false, false)
+    ConsentRecovery.offerSignIn(context, packageName, account, service, client, includeEmail, includeProfile, route)
     SignInFailure.CONSENT.reject()
 }
 
 internal suspend fun AuthManager.verifyRemoteGrants(context: Context, packageName: String) = withContext(Dispatchers.IO) {
+    route = AuthRoute.IDENTITY
     forceRefreshToken = true
     ignoreStoredPermission = true
-    requestAuth(true).also {
-        if (it.auth.isNullOrBlank()) requirePermission(context, packageName)
-        requireSilentToken(it.auth, it.issueAdvice)
-    }
+    requirePermission(context, packageName, null)
+    requestAuth(true).also { requireSilentToken(it.auth, it.issueAdvice) }
 }
 
 internal fun grantManager(
@@ -142,6 +145,7 @@ internal fun grantManager(
 ): AuthManager {
     val scopes = scopeList.orEmpty().sortedBy { it.scopeUri }
     val authManager = AuthManager(context, account.name, packageName, "oauth2:${scopes.joinToString(" ")}")
+    authManager.route = AuthRoute.IDENTITY
     authManager.ignoreStoredPermission = true
     authManager.includeGrantedScopes = "1"
     return authManager
@@ -162,22 +166,25 @@ suspend fun performSignIn(
     account: Account,
     permitted: Boolean = false,
     idNonce: String? = null,
-    includeGrantedScopes: String? = null
+    includeGrantedScopes: String? = null,
+    route: AuthRoute = AuthRoute.SIGN_IN
 ): Pair<String?, GoogleSignInAccount?> {
-    suspend fun AuthManager.requestToken() = withContext(Dispatchers.IO) {
+    val requestRoute = route
+    suspend fun AuthManager.requestToken(client: String? = null) = withContext(Dispatchers.IO) {
+        this@requestToken.route = requestRoute
         if (permitted) {
             requestAfterApproval(true)
         } else {
-            requirePermission(context, packageName)
+            requirePermission(context, packageName, client)
             requestAuth(true)
         }
     }
 
     val authManager = getOAuthManager(context, packageName, options, account, includeGrantedScopes)
     if (options?.includeUnacceptableScope == true || !permitted) {
-        authManager.setTokenRequestOptions(consentRequestOptions)
+        authManager.setTransientRequestOptions(consentRequestOptions)
     }
-    var authResponse = authManager.requestToken()
+    var authResponse = authManager.requestToken(options?.serverClientId)
     if (!permitted) requireSilentToken(authResponse.auth, authResponse.issueAdvice)
 
     var consentResult: String? = null
@@ -186,14 +193,14 @@ suspend fun performSignIn(
         if (consentResult == null) return Pair(null, null)
         authResponse = authManager.let {
             it.putDynamicFiled(CONSENT_RESULT, consentResult)
-            it.requestToken()
+            it.requestToken(options?.serverClientId)
         }
     }
     if (permitted) requireSilentToken(authResponse.auth, authResponse.issueAdvice)
     Log.d(TAG, "id token requested: ${options?.isIdTokenRequested == true}")
     val idTokenResponse = getIdTokenManager(context, packageName, options, account, includeGrantedScopes)?.let {
         if (idNonce != null) {
-            it.setTokenRequestOptions(Base64.encodeToString(RequestOptions.build {
+            it.setTransientRequestOptions(Base64.encodeToString(RequestOptions.build {
                 remote = 1
                 version = 6
                 nonceWrapper = NonceWrapper.build { nonce = idNonce }
@@ -243,6 +250,7 @@ suspend fun performSignIn(
     if (options?.includeGame == true) {
         GamesConfigurationService.setDefaultAccount(context, packageName, account)
     }
+    if (permitted) ConsentRecovery.clear(context, packageName)
     SignInConfigurationService.setAuthInfo(context, packageName, account, options?.toJson())
     val googleSignInAccount = GoogleSignInAccount(
         id,
@@ -296,16 +304,8 @@ suspend fun performConsentView(context: Context, packageName: String, account: A
 }
 
 fun performSignOut(context: Context, packageName: String, options: GoogleSignInOptions?, account: Account) {
-    val authManager = getOAuthManager(context, packageName, options, account)
-    authManager.isPermitted = false
-    authManager.invalidateAuthToken()
-
-    getIdTokenManager(context, packageName, options, account)?.let {
-        it.isPermitted = false
-        it.invalidateAuthToken()
-    }
-    getServerAuthTokenManager(context, packageName, options, account)?.let {
-        it.isPermitted = false
-        it.invalidateAuthToken()
-    }
+    ConsentRecovery.clear(context, packageName)
+    getOAuthManager(context, packageName, options, account).revokeGrant()
+    getIdTokenManager(context, packageName, options, account)?.revokeGrant()
+    getServerAuthTokenManager(context, packageName, options, account)?.revokeGrant()
 }

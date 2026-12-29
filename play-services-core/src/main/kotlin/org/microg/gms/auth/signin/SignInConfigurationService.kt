@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.auth.signin
@@ -25,7 +26,8 @@ private const val DEFAULT_SIGN_IN_OPTIONS_PREFIX = "default_sign_in_options_"
 
 private const val MSG_GET_DEFAULT_ACCOUNT = 1
 private const val MSG_SET_DEFAULT_SIGN_IN_INFO = 2
-private const val MSG_GET_DEFAULT_OPTIONS = 3
+private const val MSG_CLEAR_PACKAGE = 3
+private const val MSG_TAKE_ACCOUNT_OPTIONS = 4
 
 private const val MSG_DATA_PACKAGE_NAME = "package_name"
 private const val MSG_DATA_ACCOUNT = "account"
@@ -62,9 +64,17 @@ class SignInConfigurationService : Service() {
                         )
                     }
 
-                    MSG_GET_DEFAULT_OPTIONS -> {
+                    MSG_CLEAR_PACKAGE -> {
+                        msg.data?.getString(MSG_DATA_PACKAGE_NAME)?.let { clearPackage(it) }
+                        Bundle.EMPTY
+                    }
+
+                    MSG_TAKE_ACCOUNT_OPTIONS -> {
                         val packageName = msg.data?.getString(MSG_DATA_PACKAGE_NAME)
-                        val googleSignInOptions = packageName?.let { getAuthOptions(it) }
+                        val target = msg.data?.getParcelable<Account>(MSG_DATA_ACCOUNT)
+                        val googleSignInOptions = if (packageName != null && target != null) {
+                            takeOptions(packageName, target)
+                        } else null
                         bundleOf(
                             MSG_DATA_PACKAGE_NAME to packageName,
                             MSG_DATA_SIGN_IN_OPTIONS to googleSignInOptions?.toTypedArray()
@@ -95,34 +105,62 @@ class SignInConfigurationService : Service() {
         return null
     }
 
-    private fun getAuthOptions(packageName: String): Set<String>? {
-        val key = DEFAULT_SIGN_IN_OPTIONS_PREFIX + getPackageNameSuffix(packageName)
-        val data = runCatching { preferences.getStringSet(key, null) }.getOrNull()
-            ?: runCatching { preferences.getString(key, null) }.getOrNull()?.let { setOf(it) }
-        if (data.isNullOrEmpty()) return null
-        return data
+    private fun readOptions(key: String): Set<String> = try {
+        preferences.getStringSet(key, null).orEmpty()
+    } catch (_: ClassCastException) {
+        // Older versions stored a single JSON string.
+        preferences.getString(key, null)?.let { setOf(it) }.orEmpty()
+    }
+
+    private fun clearPackage(packageName: String) {
+        val accountPrefix = "$DEFAULT_ACCOUNT_PREFIX$packageName:"
+        val optionPrefix = "$DEFAULT_SIGN_IN_OPTIONS_PREFIX$packageName:"
+        val editor = preferences.edit()
+        for (key in preferences.all.keys) {
+            if (key.startsWith(accountPrefix) || key.startsWith(optionPrefix)) editor.remove(key)
+        }
+        editor.apply()
+    }
+
+    // Consume the target's options and compare-and-clear its selection in one service message.
+    private fun takeOptions(packageName: String, account: Account): Set<String> {
+        if (account.type != AuthConstants.DEFAULT_ACCOUNT_TYPE) return emptySet()
+        val suffix = getPackageNameSuffix(packageName)
+        val selection = DEFAULT_ACCOUNT_PREFIX + suffix
+        val key = DEFAULT_SIGN_IN_OPTIONS_PREFIX + suffix
+        val ownedKey = "$key:${account.name}"
+        val selected = preferences.getString(selection, null) == account.name
+        val options = readOptions(ownedKey).ifEmpty { if (selected) readOptions(key) else emptySet() }
+        val editor = preferences.edit().remove(ownedKey)
+        if (selected) editor.remove(selection).remove(key)
+        editor.apply()
+        return options
     }
 
     private fun setAuthInfo(packageName: String, account: Account?, optionsJson: String?) {
-        val editor: SharedPreferences.Editor = preferences.edit()
-        val accountPrefix = DEFAULT_ACCOUNT_PREFIX + getPackageNameSuffix(packageName)
-        val optionsPrefix = DEFAULT_SIGN_IN_OPTIONS_PREFIX + getPackageNameSuffix(packageName)
+        val suffix = getPackageNameSuffix(packageName)
+        val selection = DEFAULT_ACCOUNT_PREFIX + suffix
+        val key = DEFAULT_SIGN_IN_OPTIONS_PREFIX + suffix
+        val editor = preferences.edit()
         if (account == null || account.name == AuthConstants.DEFAULT_ACCOUNT) {
-            editor.remove(accountPrefix)
-            editor.remove(optionsPrefix)
+            // Clearing a default account is not revocation. Retain its options for a later disconnect.
+            val previous = preferences.getString(selection, null)
+            val legacy = readOptions(key)
+            if (previous != null && legacy.isNotEmpty()) editor.putStringSet("$key:$previous", legacy)
+            editor.remove(selection).remove(key)
         } else {
-            editor.putString(accountPrefix, account.name)
-        }
-        if (optionsJson != null) {
-            val oldOptions = runCatching { preferences.getString(optionsPrefix, null) }.getOrNull()
-            if (oldOptions != null) {
-                editor.putStringSet(optionsPrefix, setOf(oldOptions, optionsJson))
-            } else {
-                val savedOptions = preferences.getStringSet(optionsPrefix, emptySet()) ?: emptySet()
-                val newSet = HashSet(savedOptions)
-                newSet.add(optionsJson)
-                editor.putStringSet(optionsPrefix, newSet)
+            // Bind legacy options to their previous owner before switching accounts.
+            val previous = preferences.getString(selection, null)
+            val legacy = readOptions(key)
+            if (previous != null && previous != account.name && legacy.isNotEmpty()) {
+                editor.putStringSet("$key:$previous", legacy)
             }
+            editor.remove(key).putString(selection, account.name)
+            val ownedKey = "$key:${account.name}"
+            val saved = readOptions(ownedKey).ifEmpty { if (previous == account.name) legacy else emptySet() }
+            // A scope-less sign-in still owns an exact OAuth grant, even after a later scoped sign-in.
+            val options = optionsJson ?: GoogleSignInOptions.Builder().build().toJson()
+            editor.putStringSet(ownedKey, saved + options)
         }
         editor.apply()
     }
@@ -167,13 +205,27 @@ class SignInConfigurationService : Service() {
             }).data?.getParcelable(MSG_DATA_ACCOUNT)
         }
 
-        suspend fun getAuthOptions(context: Context, packageName: String): Set<GoogleSignInOptions> {
-            return singleRequest(context, Message.obtain().apply {
-                what = MSG_GET_DEFAULT_OPTIONS
-                data = bundleOf(
-                    MSG_DATA_PACKAGE_NAME to packageName
-                )
-            }).data?.getStringArray(MSG_DATA_SIGN_IN_OPTIONS)?.map { GoogleSignInOptions.fromJson(it) }?.toSet() ?: emptySet()
+        internal suspend fun takeOptions(
+            context: Context, packageName: String, account: Account
+        ): List<GoogleSignInOptions> {
+            val result = singleRequest(context, Message.obtain().apply {
+                what = MSG_TAKE_ACCOUNT_OPTIONS
+                data = bundleOf(MSG_DATA_PACKAGE_NAME to packageName, MSG_DATA_ACCOUNT to account)
+            })
+            return result.data.getStringArray(MSG_DATA_SIGN_IN_OPTIONS).orEmpty().mapNotNull {
+                try {
+                    GoogleSignInOptions.fromJson(it)
+                } catch (_: org.json.JSONException) {
+                    null
+                }
+            }
+        }
+
+        internal suspend fun clearPackage(context: Context, packageName: String) {
+            singleRequest(context, Message.obtain().apply {
+                what = MSG_CLEAR_PACKAGE
+                data = bundleOf(MSG_DATA_PACKAGE_NAME to packageName)
+            })
         }
 
         suspend fun setAuthInfo(context: Context, packageName: String, account: Account?, optionsJson: String?) {

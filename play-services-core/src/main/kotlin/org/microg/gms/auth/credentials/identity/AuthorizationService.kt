@@ -6,7 +6,6 @@
 
 package org.microg.gms.auth.credentials.identity
 
-import android.accounts.Account
 import android.accounts.AccountManager
 import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_IMMUTABLE
@@ -38,15 +37,11 @@ import com.google.android.gms.common.internal.ConnectionInfo
 import com.google.android.gms.common.internal.GetServiceRequest
 import com.google.android.gms.common.internal.IGmsCallbacks
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.FormBody
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.microg.gms.BaseService
 import org.microg.gms.auth.AuthConstants
 import org.microg.gms.auth.AuthDiagnostics
 import org.microg.gms.auth.AuthEvent
+import org.microg.gms.auth.AuthRoute
 import org.microg.gms.auth.credentials.FEATURES
 import org.microg.gms.auth.signin.AuthSignInActivity
 import org.microg.gms.auth.signin.SignInConfigurationService
@@ -54,18 +49,14 @@ import org.microg.gms.auth.signin.SignInFailure
 import org.microg.gms.auth.signin.grantManager
 import org.microg.gms.auth.signin.requirePresentAccount
 import org.microg.gms.auth.signin.verifyRemoteGrants
-import org.microg.gms.auth.signin.getOAuthManager
 import org.microg.gms.auth.signin.getServerAuthTokenManager
 import org.microg.gms.auth.signin.performSignIn
-import org.microg.gms.auth.signin.performSignOut
 import org.microg.gms.common.AccountUtils
 import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "AuthorizationService"
-private const val REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke"
 
 internal fun verifiedScopes(grants: String?): List<String> {
     if (grants.isNullOrBlank()) SignInFailure.UNKNOWN.reject()
@@ -88,12 +79,6 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
 
     companion object {
         private val nextRequestCode = AtomicInteger(0)
-        private val httpClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .callTimeout(15, TimeUnit.SECONDS)
-                .followRedirects(false)
-                .build()
-        }
     }
 
     override fun authorize(callback: IAuthorizationCallback?, request: AuthorizationRequest?) {
@@ -143,7 +128,8 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
         val options = buildSignInOptions(request, crossAccount)
         val includeGrantedScopes = if (request.offlineAccess) "0" else "1"
         val (accessToken, signInAccount) = performSignIn(
-            context, packageName, options, account, includeGrantedScopes = includeGrantedScopes
+            context, packageName, options, account, includeGrantedScopes = includeGrantedScopes,
+            route = AuthRoute.IDENTITY
         )
         if (accessToken == null || signInAccount == null) SignInFailure.UNKNOWN.reject()
 
@@ -264,24 +250,10 @@ class AuthorizationServiceImpl(val context: Context, val packageName: String, ov
 
     private suspend fun performRevoke(request: RevokeAccessRequest?): Int {
         val account = request?.account ?: return CommonStatusCodes.DEVELOPER_ERROR
-        val authOptions = SignInConfigurationService.getAuthOptions(context, packageName)
-        try {
-            return revokeGrants(
-                authOptions,
-                tokenFor = { getOAuthManager(context, packageName, it, account).peekAuthToken() },
-                revoke = ::revokeTokenRemotely,
-                clearLocal = { performSignOut(context, packageName, it, account) }
-            )
-        } finally {
-            AccountUtils.get(context).removeSelectedAccount(packageName)
-            SignInConfigurationService.setAuthInfo(context, packageName, null, null)
+        val options = request.scopes.takeIf { it.isNotEmpty() }?.let { scopes ->
+            GoogleSignInOptions.Builder().apply { scopes.forEach { requestScopes(it) } }.build()
         }
-    }
-
-    private suspend fun revokeTokenRemotely(token: String): Int = withContext(Dispatchers.IO) {
-        val body = FormBody.Builder().add("token", token).build()
-        val request = Request.Builder().url(REVOKE_ENDPOINT).post(body).build()
-        httpClient.newCall(request).execute().use { it.code }
+        return disconnect(context, packageName, account, options, remote = true)
     }
 
     override fun clearToken(callback: IStatusCallback?, request: ClearTokenRequest?) {

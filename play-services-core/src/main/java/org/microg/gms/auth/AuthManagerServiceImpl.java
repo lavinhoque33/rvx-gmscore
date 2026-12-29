@@ -33,6 +33,7 @@ import android.util.Base64;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 
 import com.google.android.auth.IAuthManagerService;
 import com.google.android.gms.R;
@@ -63,7 +64,6 @@ import java.util.concurrent.TimeUnit;
 import static android.accounts.AccountManager.*;
 import static android.os.Build.VERSION.SDK_INT;
 import static org.microg.gms.auth.AskPermissionActivity.EXTRA_CONSENT_DATA;
-import static org.microg.gms.auth.AskPermissionActivity.EXTRA_FROM_ACCOUNT_MANAGER;
 
 public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
     private static final String TAG = "GmsAuthManagerSvc";
@@ -107,14 +107,6 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         return res;
     }
 
-    private static CharSequence getPackageLabel(String packageName, PackageManager pm) {
-        try {
-            return pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0));
-        } catch (PackageManager.NameNotFoundException e) {
-            return packageName;
-        }
-    }
-
     @Override
     public AccountChangeEventsResponse getChangeEvents(AccountChangeEventsRequest request) {
         return new AccountChangeEventsResponse();
@@ -122,6 +114,12 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
 
     @Override
     public Bundle getTokenWithAccount(Account account, String scope, Bundle extras) {
+        Bundle result = new Bundle();
+        if (account == null || !ConsentPolicy.hasValue(account.name) || !ConsentPolicy.hasValue(scope)
+                || extras == null) {
+            result.putString(KEY_ERROR, "BadRequest");
+            return result;
+        }
         String packageName = extras.getString(KEY_ANDROID_PACKAGE_NAME);
         if (packageName == null || packageName.isEmpty())
             packageName = extras.getString(KEY_CLIENT_PACKAGE_NAME);
@@ -140,16 +138,25 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
          */
         scope = scope.replace("https://www.googleapis.com/auth/identity.plus.page.impersonation ", "");
 
-        AuthManager authManager = new AuthManager(context, account.name, packageName, scope);
-        if (extras.containsKey(KEY_DELEGATION_TYPE) && extras.getInt(KEY_DELEGATION_TYPE) != 0 ) {
-            authManager.setDelegation(extras.getInt(KEY_DELEGATION_TYPE), extras.getString("delegatee_user_id"));
+        result.putString(KEY_ACCOUNT_NAME, account.name);
+        result.putString(KEY_ACCOUNT_TYPE, AuthConstants.DEFAULT_ACCOUNT_TYPE);
+        if (!AuthConstants.DEFAULT_ACCOUNT_TYPE.equals(account.type)) {
+            AuthDiagnostics.record(context, packageName, AuthEvent.ACCOUNT_MISSING);
+            result.putString(KEY_ERROR, "AccountNotPresent");
+            return result;
+        }
+        ConsentRequest request;
+        AuthManager authManager;
+        try {
+            request = ConsentRequest.capture(context, account, scope, packageName, getCallingUid(), getCallingPid(),
+                    AuthRoute.DIRECT, extras);
+            authManager = request.manager(context);
+        } catch (IllegalArgumentException | SecurityException e) {
+            result.putString(KEY_ERROR, "BadRequest");
+            return result;
         }
         authManager.setOauth2Foreground(notify ? "0" : "1");
-        if (scope.startsWith("oauth2:")) authManager.includeGrantedScopes = "1";
-        Bundle result = new Bundle();
-        result.putString(KEY_ACCOUNT_NAME, account.name);
-        result.putString(KEY_ACCOUNT_TYPE, authManager.getAccountType());
-        if (!authManager.getAccountType().equals(account.type) || !authManager.accountExists()) {
+        if (!authManager.accountExists()) {
             if (tokenRequest) Log.w(TAG, "Token account unavailable");
             AuthDiagnostics.record(context, packageName, AuthEvent.ACCOUNT_MISSING);
             result.putString(KEY_ERROR, "AccountNotPresent");
@@ -171,42 +178,44 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
             } else {
                 if (tokenRequest) Log.d(TAG, "Token requires permission");
                 result.putString(KEY_ERROR, AuthError.CONSENT);
-                Intent i = new Intent(context, AskPermissionActivity.class);
-                i.putExtra(KEY_ANDROID_PACKAGE_NAME, packageName);
-                i.putExtra(KEY_ACCOUNT_TYPE, authManager.getAccountType());
-                i.putExtra(KEY_ACCOUNT_NAME, account.name);
-                i.putExtra(KEY_AUTHTOKEN, scope);
-                i.putExtra(KEY_CALLER_UID, getCallingUid());
-                i.putExtra(KEY_CALLER_PID, getCallingPid());
-                i.putExtra(EXTRA_FROM_ACCOUNT_MANAGER, false);
-                i.putExtra(KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, (Bundle) null);
-                i.putExtra(EXTRA_CONSENT_DATA, (byte[]) null);
-                try {
-                    if (res.consentDataBase64 != null)
-                        i.putExtra(EXTRA_CONSENT_DATA, Base64.decode(res.consentDataBase64, Base64.URL_SAFE));
-                } catch (Exception e) {
-                    Log.w(TAG, "Invalid consent data");
-                }
-                PendingIntent pi = putRecovery(result, i);
-                if (notify) notifyPermission(packageName, pi);
+                addConsentRecovery(result, request, authManager, res.consentDataBase64, notify);
             }
         } catch (AuthError error) {
             result.putString(KEY_ERROR, error.getStatus());
-            if (AuthError.REAUTH.equals(error.getStatus())) {
+            if (AuthError.CONSENT.equals(error.getStatus())) {
+                addConsentRecovery(result, request, authManager, null, notify);
+            } else if (AuthError.REAUTH.equals(error.getStatus())) {
                 Intent login = new Intent(context, AccountRepairActivity.class);
                 login.putExtra(LoginActivity.EXTRA_RE_AUTH_ACCOUNT, authManager.getAccount());
                 // Pre-23 pending intents allow filling in missing extras. Never accept a supplied callback.
                 login.putExtra(KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, (Bundle) null);
                 putRecovery(result, login);
-                if (notify && SDK_INT >= 21) {
-                    AccountNotificationKt.sendAccountReAuthNotification(context, authManager.getAccount());
-                }
+                if (notify) notifyPermission(packageName, authManager, null);
             }
         } catch (IOException e) {
             if (tokenRequest) Log.w(TAG, "Token request failed");
             result.putString(KEY_ERROR, "NetworkError");
         }
         return result;
+    }
+
+    private void addConsentRecovery(Bundle result, ConsentRequest request, AuthManager authManager,
+                                    String consentData, boolean notify) {
+        Intent intent = new Intent(context, AskPermissionActivity.class);
+        request.attach(intent);
+        intent.putExtra(KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, (Bundle) null);
+        byte[] encoded = null;
+        if (consentData != null) {
+            try {
+                encoded = Base64.decode(consentData, Base64.URL_SAFE);
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "Invalid consent data");
+            }
+        }
+        intent.putExtra(EXTRA_CONSENT_DATA, encoded);
+        ConsentRecovery.registerClient(context, request.getRequester(), intent);
+        PendingIntent target = putRecovery(result, intent);
+        if (notify) notifyPermission(request.getRequester(), authManager, target);
     }
 
     private PendingIntent putRecovery(Bundle result, Intent intent) {
@@ -216,20 +225,44 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
         return target;
     }
 
-    private void notifyPermission(String packageName, PendingIntent target) {
-        if (SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) return;
+    private void notifyPermission(String packageName, AuthManager authManager, PendingIntent target) {
+        try {
+            if (postNotification(packageName, authManager, target)) return;
+        } catch (SecurityException | IllegalArgumentException | IllegalStateException e) {
+            Log.w(TAG, "Notification unavailable");
+        }
+        try {
+            AuthDiagnostics.record(context, packageName, AuthEvent.NOTIFICATION_BLOCKED, AuthRoute.DIRECT,
+                    AuthPrefs.isTrustGooglePermitted(context), authManager.isPermitted());
+        } catch (SecurityException | IllegalArgumentException | IllegalStateException e) {
+            Log.w(TAG, "Notification decision unavailable");
+        }
+    }
 
-        AccountNotificationKt.registerAccountNotificationChannel(context);
+    private boolean postNotification(String packageName, AuthManager authManager, PendingIntent target) {
+        if (SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return false;
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false;
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        CharSequence label = getPackageLabel(packageName, context.getPackageManager());
+        if (manager == null) return false;
+        AccountNotificationKt.registerAccountNotificationChannel(context);
+        if (SDK_INT >= 26) {
+            android.app.NotificationChannel channel = manager.getNotificationChannel(AccountNotificationKt.CHANNEL_ID);
+            if (channel == null || channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
+        }
+        if (target == null) {
+            if (SDK_INT < 21) return false;
+            AccountNotificationKt.sendAccountReAuthNotification(context, authManager.getAccount());
+            return true;
+        }
         manager.notify(packageName, 0, new NotificationCompat.Builder(context, AccountNotificationKt.CHANNEL_ID)
                 .setContentIntent(target)
                 .setContentTitle(context.getString(R.string.auth_notification_title))
-                .setContentText(context.getString(R.string.auth_notification_content, label))
+                .setContentText(context.getString(R.string.rvx_review_notification))
                 .setSmallIcon(android.R.drawable.stat_notify_error)
                 .setAutoCancel(true)
                 .build());
+        return true;
     }
 
     @Override

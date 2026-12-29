@@ -53,6 +53,13 @@ all accounts** shows local cache activity and the last successful and failed onl
 A cached token does not prove that the service still accepts it. Viewing the history does not request a
 new token or sign you in. The diagnostic report includes only a summary, not the authentication timeline.
 
+The history distinguishes a request blocked on this device, a token withheld by local policy, and a request
+for consent from Google. **Trust Google for app permissions** is under **Google Accounts**. If you keep it
+off, review each app's request separately. When a permission notification is blocked, use **Review pending
+permission** on the app's page. Check the app, account and requested access before approving. If the request
+has expired, retry from the app. Signing out clears local permissions for that sign-in, not other apps' access.
+An older approval that cannot be matched safely may require a new confirmation.
+
 If notifications are delayed, check **Battery and background access** and **Messaging diagnostics**.
 A local test checks this companion's notification channel, not remote delivery or a client's channels.
 Review **Export diagnostic report** before sharing. Do not share raw logs.

@@ -32,10 +32,11 @@ internal object AuthPolicy {
 
     @JvmStatic
     fun result(response: AuthResponse): AuthEvent = when {
-        response.issueAdvice == "consent" || response.issueAdvice == "remote_consent" -> AuthEvent.CONSENT_REQUIRED
+        response.issueAdvice == "consent" || response.issueAdvice == "remote_consent" ->
+            AuthEvent.REMOTE_CONSENT_REQUIRED
         !response.auth.isNullOrBlank() -> AuthEvent.RENEWED
         !response.consentDataBase64.isNullOrBlank() || !response.scopeConsentDetails.isNullOrBlank() ->
-            AuthEvent.CONSENT_REQUIRED
+            AuthEvent.REMOTE_CONSENT_REQUIRED
         else -> AuthEvent.UNKNOWN_ERROR
     }
 }

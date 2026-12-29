@@ -1,6 +1,7 @@
 ﻿/*
  * SPDX-FileCopyrightText: 2023 microG Project Team
  * SPDX-License-Identifier: Apache-2.0
+ * Modified by lavin33, 2026-12-04
  */
 
 package org.microg.gms.games
@@ -266,7 +267,7 @@ suspend fun performGamesSignIn(
     if (permitted) {
         authManager.isPermitted = true
     } else {
-        authManager.setTokenRequestOptions(consentRequestOptions)
+        authManager.setTransientRequestOptions(consentRequestOptions)
     }
     var authResponse = withContext(Dispatchers.IO) { authManager.requestAuthWithBackgroundResolution(true) }
     if ("remote_consent" == authResponse.issueAdvice && authResponse.resolutionDataBase64 != null) {

@@ -25,7 +25,6 @@ import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import com.android.volley.toolbox.JsonObjectRequest
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.auth.api.signin.internal.ISignInCallbacks
@@ -38,21 +37,15 @@ import com.google.android.gms.common.api.Status
 import com.google.android.gms.common.internal.ConnectionInfo
 import com.google.android.gms.common.internal.GetServiceRequest
 import com.google.android.gms.common.internal.IGmsCallbacks
-import org.json.JSONObject
 import org.microg.gms.BaseService
-import org.microg.gms.common.AccountUtils
+import org.microg.gms.auth.credentials.identity.disconnect
 import org.microg.gms.common.GmsService
 import org.microg.gms.common.PackageUtils
-import org.microg.gms.common.PrivateVolley
 import org.microg.gms.games.GAMES_PACKAGE_NAME
 import org.microg.gms.games.GamesConfigurationService
 import org.microg.gms.utils.warnOnTransactionIssues
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 
 private const val TAG = "AuthSignInService"
-private const val REVOKE_URL = "https://accounts.google.com/o/oauth2/revoke"
 
 class AuthSignInService : BaseService(TAG, GmsService.AUTH_GOOGLE_SIGN_IN) {
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
@@ -110,64 +103,16 @@ class AuthSignInServiceImpl(
     }
 
     override fun signOut(callbacks: ISignInCallbacks, options: GoogleSignInOptions?) {
-        Log.d(TAG, "signOut")
         lifecycleScope.launchWhenStarted {
-            try {
-                val account = account ?: options?.account ?: SignInConfigurationService.getDefaultAccount(context, packageName)
-                if (account != null) {
-                    SignInConfigurationService.getAuthOptions(context, packageName).forEach {
-                        performSignOut(context, packageName, it, account)
-                    }
-                }
-                if (options?.scopes?.any { it.scopeUri.contains(Scopes.GAMES) } == true) {
-                    GamesConfigurationService.setDefaultAccount(context, packageName, null)
-                }
-                AccountUtils.get(context).removeSelectedAccount(packageName)
-                SignInConfigurationService.setAuthInfo(context, packageName, null, null)
-                runCatching { callbacks.onSignOut(Status.SUCCESS) }
-            } catch (e: Exception) {
-                Log.w(TAG, "signOut: failed")
-                val failure = SignInFailure.from(e)
-                runCatching { callbacks.onSignOut(Status(failure.status)) }
-            }
+            val status = disconnect(context, packageName, account, options, remote = false)
+            runCatching { callbacks.onSignOut(Status(status)) }
         }
     }
 
     override fun revokeAccess(callbacks: ISignInCallbacks, options: GoogleSignInOptions?) {
-        Log.d(TAG, "revokeAccess")
         lifecycleScope.launchWhenStarted {
-            val account = account ?: options?.account ?: SignInConfigurationService.getDefaultAccount(context, packageName)
-            if (account != null) {
-                try {
-                    val authManager = getOAuthManager(context, packageName, options, account)
-                    val token = authManager.peekAuthToken()
-                    if (token != null) {
-                        requestTokenRevocation(token)
-                        authManager.invalidateAuthToken(token)
-                        authManager.isPermitted = false
-                    }
-                    SignInConfigurationService.setAuthInfo(context, packageName, account, options?.toJson())
-                    runCatching { callbacks.onRevokeAccess(Status.SUCCESS) }
-                } catch (e: Exception) {
-                    Log.w(TAG, "revokeAccess: failed")
-                    runCatching { callbacks.onRevokeAccess(Status.INTERNAL_ERROR) }
-                }
-            } else {
-                runCatching { callbacks.onRevokeAccess(Status.SUCCESS) }
-            }
-        }
-    }
-
-    private suspend fun requestTokenRevocation(token: String) {
-        suspendCoroutine<JSONObject> { continuation ->
-            val request = object : JsonObjectRequest(
-                PrivateVolley.REDACTED_URL,
-                { continuation.resume(it) },
-                { continuation.resumeWithException(it) }
-            ) {
-                override fun getHeaders(): Map<String, String> = mapOf("Authorization" to "OAuth $token")
-            }
-            PrivateVolley.add("$REVOKE_URL?token=$token", request)
+            val status = disconnect(context, packageName, account, options, remote = true)
+            runCatching { callbacks.onRevokeAccess(Status(status)) }
         }
     }
 

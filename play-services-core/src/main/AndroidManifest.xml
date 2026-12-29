@@ -555,6 +555,18 @@
             </intent-filter>
         </activity>
 
+        <provider
+            android:name="org.microg.gms.auth.ConsentRecoveryProvider"
+            android:authorities="${applicationId}.consent-recovery"
+            android:exported="false" />
+
+        <activity
+            android:name="org.microg.gms.auth.ReviewPermissionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":ui"
+            android:theme="@style/Theme.AppCompat.DayNight.Dialog" />
+
         <activity
             android:name="org.microg.gms.auth.AskPermissionActivity"
             android:excludeFromRecents="true"

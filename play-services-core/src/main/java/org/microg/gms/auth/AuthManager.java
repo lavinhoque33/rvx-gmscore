@@ -28,6 +28,7 @@ import org.microg.gms.settings.SettingsContract;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static android.content.pm.ApplicationInfo.FLAG_SYSTEM;
@@ -50,6 +51,11 @@ public class AuthManager {
     private Account account;
     private String packageSignature;
     private String accountType;
+    private String requester;
+    private String installedSigner;
+    private String oauthClient;
+    private GrantIdentity identity;
+    public AuthRoute route = AuthRoute.OTHER;
 
 
     private int delegationType;
@@ -58,8 +64,8 @@ public class AuthManager {
     private String oauth2Prompt;
     private String itCaveatTypes;
     private String tokenRequestOptions;
-    public String includeEmail;
-    public String includeProfile;
+    private String includeEmail;
+    private String includeProfile;
     public String includeGrantedScopes;
     public boolean isGmsApp;
     public boolean ignoreStoredPermission = false;
@@ -70,6 +76,7 @@ public class AuthManager {
         this.context = context;
         this.accountName = accountName;
         this.packageName = packageName;
+        this.requester = packageName;
         this.service = service;
     }
 
@@ -97,6 +104,40 @@ public class AuthManager {
 
     public void setPackageSignature(String packageSignature) {
         this.packageSignature = packageSignature;
+        identity = null;
+    }
+
+    public void setInstalledSigner(String signer) {
+        installedSigner = signer;
+        identity = null;
+    }
+
+    public void setOverrideRequester(String requester) {
+        this.requester = requester;
+        identity = null;
+    }
+
+    public void setOAuthClient(String clientId) {
+        oauthClient = clientId;
+        identity = null;
+    }
+
+    public String getIncludeEmail() {
+        return includeEmail;
+    }
+
+    public void setIncludeEmail(String value) {
+        includeEmail = value;
+        identity = null;
+    }
+
+    public String getIncludeProfile() {
+        return includeProfile;
+    }
+
+    public void setIncludeProfile(String value) {
+        includeProfile = value;
+        identity = null;
     }
 
     public String getPackageSignature() {
@@ -105,24 +146,59 @@ public class AuthManager {
         return packageSignature;
     }
 
-    public String buildTokenKey(String service) {
+    private String legacyKey(String service, String options) {
         Uri.Builder builder = Uri.EMPTY.buildUpon();
         if (delegationType != 0 && delegateeUserId != null)
             builder.appendQueryParameter("delegation_type", Integer.toString(delegationType))
                     .appendQueryParameter("delegatee_user_id", delegateeUserId);
-        if (tokenRequestOptions != null) builder.appendQueryParameter("token_request_options", tokenRequestOptions);
+        if (options != null) builder.appendQueryParameter("token_request_options", options);
         if (includeEmail != null) builder.appendQueryParameter("include_email", includeEmail);
         if (includeProfile != null) builder.appendQueryParameter("include_profile", includeProfile);
         String query = builder.build().getEncodedQuery();
         return packageName + ":" + getPackageSignature() + ":" + service + (query != null ? ("?" + query) : "");
     }
 
-    public String buildTokenKey() {
+    private boolean internal() {
+        return Constants.GMS_PACKAGE_NAME.equals(requester) || context.getPackageName().equals(requester);
+    }
+
+    private GrantIdentity identity(String forService) {
+        if (identity != null && service.equals(forService)) return identity;
+        String effective = getPackageSignature();
+        if (!ConsentPolicy.hasValue(effective)) throw new SecurityException("Missing package signature");
+        PackageManager pm = context.getPackageManager();
+        GrantIdentity result = GrantIdentity.forApp(pm, requester, installedSigner, packageName, effective,
+                PackageSpoofUtils.spoofPackageName(pm, packageName), forService, oauthClient,
+                delegationType, delegateeUserId, includeEmail, includeProfile, legacyKey(forService, null));
+        if (service.equals(forService)) identity = result;
+        return result;
+    }
+
+    private String buildTokenKey(String forService) {
+        if (internal()) return legacyKey(forService, tokenRequestOptions);
+        return identity(forService).tokenKey(tokenRequestOptions);
+    }
+
+    private String buildTokenKey() {
         return buildTokenKey(service);
     }
 
-    public String buildPermKey() {
-        return "perm." + buildTokenKey();
+    private String buildPermKey() {
+        return internal() ? "perm." + buildTokenKey() : identity(service).getPermissionKey();
+    }
+
+    public List<String> tokensForRevocation() {
+        GrantIdentity grant = identity(service);
+        String legacy = grant.legacyKey(null);
+        if (legacy != null && getAccountManager().peekAuthToken(getAccount(), legacy) != null) {
+            LocalAccess.track(context, getAccount(), requester, "perm." + legacy);
+        }
+        return LocalAccess.tokens(context, getAccount(), requester, grant);
+    }
+
+    public void revokeGrant() {
+        LocalAccess.revokeGrant(context, getAccount(), requester, identity(service));
+        AuthDiagnostics.record(context, requester, AuthEvent.INVALIDATED);
     }
 
     public void setPermitted(boolean value) {
@@ -130,28 +206,34 @@ public class AuthManager {
         if (value) makeVisible();
     }
 
-    // During consent the scope is provisional. Do not change Android visibility on a failed request.
     private void setScopePermission(boolean value) {
         String key = buildPermKey();
-        if (value) LocalAccess.track(context, getAccount(), packageName, key);
+        LocalAccess.track(context, getAccount(), requester, key);
         setUserData(key, value ? "1" : "0");
     }
 
     private void makeVisible() {
-        if (SDK_INT >= 26 && packageName != null) {
-            getAccountManager().setAccountVisibility(getAccount(), packageName, AccountManager.VISIBILITY_VISIBLE);
+        if (SDK_INT >= 26 && requester != null) {
+            getAccountManager().setAccountVisibility(getAccount(), requester, AccountManager.VISIBILITY_VISIBLE);
         }
     }
 
     public boolean isPermitted() {
-        if (!service.startsWith("oauth")) {
-            if (context.getPackageManager().checkPermission(PERMISSION_TREE_BASE + service, packageName) == PackageManager.PERMISSION_GRANTED) {
-                return true;
-            }
+        if (!service.startsWith("oauth") && delegationType == 0 && requester.equals(packageName)
+                && context.getPackageManager().checkPermission(PERMISSION_TREE_BASE + service, requester)
+                == PackageManager.PERMISSION_GRANTED) {
+            return true;
         }
         String key = buildPermKey();
-        if (!"1".equals(getUserData(key))) return false;
-        LocalAccess.track(context, getAccount(), packageName, key);
+        String value = getUserData(key);
+        if (value == null && !internal()) {
+            String legacy = identity(service).legacyKey(tokenRequestOptions);
+            if (legacy == null) return false;
+            key = "perm." + legacy;
+            value = getUserData(key);
+        }
+        if (!"1".equals(value)) return false;
+        LocalAccess.track(context, getAccount(), requester, key);
         return "1".equals(getUserData(key));
     }
 
@@ -168,6 +250,7 @@ public class AuthManager {
     }
 
     public void setDelegation(int delegationType, String delegateeUserId) {
+        identity = null;
         if (delegationType != 0 && delegateeUserId != null) {
             this.delegationType = delegationType;
             this.delegateeUserId = delegateeUserId;
@@ -189,7 +272,8 @@ public class AuthManager {
         this.itCaveatTypes = itCaveatTypes;
     }
 
-    public void setTokenRequestOptions(String tokenRequestOptions) {
+    // Only for the consent session or ID nonce generated by this broker, never opaque client extras.
+    public void setTransientRequestOptions(String tokenRequestOptions) {
         this.tokenRequestOptions = tokenRequestOptions;
     }
 
@@ -208,16 +292,20 @@ public class AuthManager {
         Log.d(TAG, "peekAuthToken");
         String key = buildTokenKey();
         if (getAccountManager().peekAuthToken(getAccount(), key) == null) return null;
-        LocalAccess.track(context, getAccount(), packageName, "perm." + key);
+        LocalAccess.track(context, getAccount(), requester, "perm." + key);
         return getAccountManager().peekAuthToken(getAccount(), key);
     }
 
     public String getAuthToken() {
+        return getAuthToken(isTrustGooglePermitted(context), isPermitted());
+    }
+
+    private String getAuthToken(boolean trust, boolean granted) {
         if (service.startsWith("weblogin:") || forceRefreshToken) return null;
         String token = peekAuthToken();
         long expiry = token == null ? -1 : getExpiry();
         AuthEvent result = AuthPolicy.cache(token, expiry, System.currentTimeMillis() / 1000L);
-        AuthDiagnostics.record(context, packageName, result);
+        AuthDiagnostics.record(context, requester, result, route, trust, granted);
         return result == AuthEvent.CACHE_HIT ? token : null;
     }
 
@@ -245,7 +333,7 @@ public class AuthManager {
 
     private void setAuthToken(String service, String auth, String grantedScopes) {
         String key = buildTokenKey(service);
-        if (auth != null) LocalAccess.track(context, getAccount(), packageName, "perm." + key);
+        if (auth != null) LocalAccess.track(context, getAccount(), requester, "perm." + key);
         setUserData("GRANTS." + key, GrantedScopes.encode(auth, grantedScopes));
         getAccountManager().setAuthToken(getAccount(), key, auth);
         if (auth != null) makeVisible();
@@ -262,7 +350,7 @@ public class AuthManager {
         String key = "GRANTS." + buildTokenKey();
         if (GrantedScopes.decode(auth, getUserData(key)) != null) setUserData(key, null);
         getAccountManager().invalidateAuthToken(getAccountType(), auth);
-        AuthDiagnostics.record(context, packageName, AuthEvent.INVALIDATED);
+        AuthDiagnostics.record(context, requester, AuthEvent.INVALIDATED);
     }
 
     public void storeResponse(AuthResponse response) {
@@ -295,15 +383,17 @@ public class AuthManager {
     /** Only after user approval. Never satisfy a consent challenge from an earlier cached token. */
     @NonNull
     public AuthResponse requestAfterApproval(boolean legacy) throws IOException {
-        AuthResponse result = ConsentPolicy.approve(new ConsentPolicy.Permission() {
+        String revision = LocalAccess.revision(context, getAccount(), requester);
+        return ConsentPolicy.approve(new ConsentPolicy.Permission() {
             @Override
-            public boolean isGranted() {
-                return isPermitted();
-            }
-
-            @Override
-            public void setGranted(boolean granted) {
-                setScopePermission(granted);
+            public boolean commit(AuthResponse response) {
+                if (!accountExists()) return false;
+                return LocalAccess.commit(context, getAccount(), requester, revision, () -> {
+                    // A partial token is not evidence of consent to the rest of the requested scopes.
+                    if (!internal() && !identity(service).coversRequestedScopes(response.grantedScopes)) return;
+                    storeResponse(response);
+                    setPermitted(true);
+                });
             }
 
             @Override
@@ -316,8 +406,6 @@ public class AuthManager {
                 }
             }
         }, legacy);
-        if (result.auth != null) makeVisible();
-        return result;
     }
 
     @NonNull
@@ -395,8 +483,10 @@ public class AuthManager {
             if (!ConsentPolicy.hasValue(response.auth)) throw AuthError.invalidResponse();
             return response;
         }
-        if (!forceRefreshToken && !confirmingPermission && (isPermitted() || isTrustGooglePermitted(context))) {
-            String token = getAuthToken();
+        boolean granted = isPermitted();
+        boolean trust = !internal() || !granted ? isTrustGooglePermitted(context) : false;
+        if (!forceRefreshToken && !confirmingPermission && (granted || trust)) {
+            String token = getAuthToken(trust, granted);
             if (token != null) {
                 AuthResponse response = new AuthResponse();
                 response.issueAdvice = "stored";
@@ -409,13 +499,15 @@ public class AuthManager {
         String credential = getAccountManager().getPassword(getAccount());
         if (!ConsentPolicy.hasValue(credential)) {
             if (!accountExists()) {
-                AuthDiagnostics.record(context, packageName, AuthEvent.ACCOUNT_MISSING);
+                AuthDiagnostics.record(context, requester, AuthEvent.ACCOUNT_MISSING, route, trust, granted);
                 throw AuthError.missingAccount();
             }
             AccountHealth.missingCredential(getAccountManager(), getAccount());
-            AuthDiagnostics.record(context, packageName, AuthEvent.MISSING_CREDENTIAL);
+            AuthDiagnostics.record(context, requester, AuthEvent.MISSING_CREDENTIAL, route, trust, granted);
             throw AuthError.missingCredential();
         }
+        String revision = internal() || confirmingPermission ? null :
+                LocalAccess.revision(context, getAccount(), requester);
         AuthRequest request = new AuthRequest().fromContext(context)
                 .source("android")
                 .app(
@@ -433,7 +525,7 @@ public class AuthManager {
                 .itCaveatTypes(itCaveatTypes)
                 .tokenRequestOptions(tokenRequestOptions)
                 .systemPartition(isSystemApp())
-                .hasPermission(!ignoreStoredPermission && isPermitted())
+                .hasPermission(confirmingPermission || (!ignoreStoredPermission && granted))
                 .putDynamicFiledMap(dynamicFields);
         if (isGmsApp) {
             request.appIsGms();
@@ -448,23 +540,25 @@ public class AuthManager {
             response = request.getResponse();
         } catch (NotOkayException rejection) {
             AuthError error = AuthError.fromRejection(rejection);
-            AuthDiagnostics.renewal(context, packageName, AuthEvent.rejection(error.getStatus()));
+            AuthDiagnostics.renewal(context, requester, AuthEvent.rejection(error.getStatus()), route, trust, granted);
             if (rejection.isTemporary()) throw error;
             AccountHealth.rejection(getAccountManager(), getAccount(), rejection.getResponseBody());
             throw rejection;
         } catch (IOException failure) {
-            AuthDiagnostics.renewal(context, packageName, AuthEvent.NETWORK_ERROR);
+            AuthDiagnostics.renewal(context, requester, AuthEvent.NETWORK_ERROR, route, trust, granted);
             throw failure;
         }
 
         // A response may require consent even on HTTP 200. Never cache a bearer token from such a response.
-        boolean permitted = isPermitted() || (!confirmingPermission && isTrustGooglePermitted(context));
+        granted = isPermitted();
+        trust = !internal() || !granted ? isTrustGooglePermitted(context) : false;
+        boolean permitted = confirmingPermission || granted || trust;
         AuthEvent outcome = AuthPolicy.result(response);
         if (!permitted && outcome == AuthEvent.RENEWED) {
             response.auth = null;
             response.grantedScopes = null;
             response.issueAdvice = "consent";
-            AuthDiagnostics.record(context, packageName, AuthEvent.CONSENT_REQUIRED);
+            AuthDiagnostics.record(context, requester, AuthEvent.TOKEN_WITHHELD, route, trust, granted);
             return response;
         }
         // Internal account messaging needs the actual granted scopes alongside its token metadata.
@@ -476,15 +570,21 @@ public class AuthManager {
         }
         if (outcome == AuthEvent.RENEWED) {
             response.grantedScopes = GrantedScopes.normalize(response.grantedScopes);
-            storeResponse(response);
+            if (internal()) {
+                storeResponse(response);
+            } else if (!confirmingPermission && !LocalAccess.commit(context, getAccount(), requester, revision,
+                    () -> storeResponse(response))) {
+                AuthDiagnostics.record(context, requester, AuthEvent.TOKEN_WITHHELD, route, trust, granted);
+                throw AuthError.denied();
+            }
         } else {
             response.auth = null;
             response.grantedScopes = null;
-            if (outcome == AuthEvent.CONSENT_REQUIRED && !"remote_consent".equals(response.issueAdvice)) {
+            if (outcome == AuthEvent.REMOTE_CONSENT_REQUIRED && !"remote_consent".equals(response.issueAdvice)) {
                 response.issueAdvice = "consent";
             }
         }
-        AuthDiagnostics.renewal(context, packageName, outcome);
+        AuthDiagnostics.renewal(context, requester, outcome, route, trust, granted);
         if (outcome == AuthEvent.UNKNOWN_ERROR) throw AuthError.invalidResponse();
         return response;
     }

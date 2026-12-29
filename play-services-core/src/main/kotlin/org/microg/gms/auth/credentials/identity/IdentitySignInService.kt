@@ -47,15 +47,14 @@ import org.microg.gms.auth.signin.GET_SIGN_IN_INTENT_REQUEST
 import org.microg.gms.auth.credentials.FEATURES
 import org.microg.gms.auth.signin.CLIENT_PACKAGE_NAME
 import org.microg.gms.auth.signin.GOOGLE_SIGN_IN_OPTIONS
-import org.microg.gms.auth.signin.SignInConfigurationService
-import org.microg.gms.auth.signin.performSignOut
-import org.microg.gms.common.AccountUtils
 import org.microg.gms.common.GmsService
+import org.microg.gms.common.PackageUtils
 import org.microg.gms.fido.core.Database
 import org.microg.gms.fido.core.ui.AuthenticatorActivity.Companion.KEY_OPTIONS
 import org.microg.gms.fido.core.ui.AuthenticatorActivity.Companion.KEY_SERVICE
 import org.microg.gms.fido.core.ui.AuthenticatorActivity.Companion.KEY_SOURCE
 import org.microg.gms.fido.core.ui.AuthenticatorActivity.Companion.KEY_TYPE
+import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "IdentitySignInService"
 
@@ -63,10 +62,12 @@ class IdentitySignInService : BaseService(TAG, GmsService.AUTH_API_IDENTITY_SIGN
 
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {
         Log.d(TAG, "handleServiceRequest start ")
+        val packageName = PackageUtils.getAndCheckCallingPackage(this, request.packageName)
+            ?: throw IllegalArgumentException("Missing package name")
         val connectionInfo = ConnectionInfo()
         connectionInfo.features = FEATURES
         callback.onPostInitCompleteWithConnectionInfo(
-            ConnectionResult.SUCCESS, IdentitySignInServiceImpl(this, request.packageName, lifecycle).asBinder(), connectionInfo
+            ConnectionResult.SUCCESS, IdentitySignInServiceImpl(this, packageName, lifecycle).asBinder(), connectionInfo
         )
     }
 }
@@ -74,7 +75,7 @@ class IdentitySignInService : BaseService(TAG, GmsService.AUTH_API_IDENTITY_SIGN
 class IdentitySignInServiceImpl(private val context: Context, private val clientPackageName: String, override val lifecycle: Lifecycle) :
     ISignInService.Stub(), LifecycleOwner {
 
-    private val requestMap = mutableMapOf<String, GoogleSignInOptions>()
+    private val requestMap = ConcurrentHashMap<String, GoogleSignInOptions>()
 
     override fun beginSignIn(callback: IBeginSignInCallback, request: BeginSignInRequest) {
         Log.d(TAG, "method 'beginSignIn' called")
@@ -91,7 +92,7 @@ class IdentitySignInServiceImpl(private val context: Context, private val client
                 putByteArray(BEGIN_SIGN_IN_REQUEST, SafeParcelableSerializer.serializeToBytes(request))
                 putByteArray(GOOGLE_SIGN_IN_OPTIONS, SafeParcelableSerializer.serializeToBytes(options))
                 putString(CLIENT_PACKAGE_NAME, clientPackageName)
-                requestMap[request.sessionId] = options
+                request.sessionId?.let { requestMap[it] = options }
             }
             callback.onResult(Status.SUCCESS, BeginSignInResult(performGoogleSignIn(bundle)))
         } else if (request.passkeyJsonRequestOptions.isSupported) {
@@ -135,16 +136,9 @@ class IdentitySignInServiceImpl(private val context: Context, private val client
     override fun signOut(callback: IStatusCallback, requestTag: String) {
         Log.d(TAG, "method 'signOut' called")
         lifecycleScope.launch {
-            val signInAccount = SignInConfigurationService.getDefaultAccount(context, clientPackageName)
-            val authOptions = SignInConfigurationService.getAuthOptions(context, clientPackageName).plus(requestMap[requestTag])
-            if (signInAccount != null && authOptions.isNotEmpty()) {
-                authOptions.forEach {
-                    performSignOut(context, clientPackageName, it, signInAccount)
-                }
-            }
-            AccountUtils.get(context).removeSelectedAccount(clientPackageName)
-            SignInConfigurationService.setAuthInfo(context, clientPackageName, null, null)
-            callback.onResult(Status.SUCCESS)
+            val options = requestMap.remove(requestTag)
+            val status = disconnect(context, clientPackageName, null, options, remote = false)
+            runCatching { callback.onResult(Status(status)) }
         }
     }
 
@@ -166,7 +160,7 @@ class IdentitySignInServiceImpl(private val context: Context, private val client
             putByteArray(GET_SIGN_IN_INTENT_REQUEST, SafeParcelableSerializer.serializeToBytes(request))
             putByteArray(GOOGLE_SIGN_IN_OPTIONS, SafeParcelableSerializer.serializeToBytes(options))
             putString(CLIENT_PACKAGE_NAME, clientPackageName)
-            requestMap[request.sessionId] = options
+            request.sessionId?.let { requestMap[it] = options }
         }
         callback.onResult(Status.SUCCESS, performGoogleSignIn(bundle))
     }

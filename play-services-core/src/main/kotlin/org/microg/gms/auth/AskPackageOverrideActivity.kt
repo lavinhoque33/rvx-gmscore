@@ -6,7 +6,6 @@
 
 package org.microg.gms.auth
 
-import android.accounts.Account
 import android.accounts.AccountAuthenticatorResponse
 import android.accounts.AccountManager
 import android.content.DialogInterface
@@ -20,41 +19,44 @@ import androidx.core.os.BundleCompat
 import androidx.core.text.HtmlCompat
 import com.google.android.gms.R
 import com.google.android.gms.common.internal.CertData
-import org.microg.gms.auth.loginservice.AccountAuthenticator
 import org.microg.gms.ui.buildAlertDialog
-import org.microg.gms.utils.digest
 import org.microg.gms.utils.getApplicationLabel
-import org.microg.gms.utils.getCertificates
-import org.microg.gms.utils.toHexString
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
-private const val TAG = "AuthPackageOverride"
-
 class AskPackageOverrideActivity : AppCompatActivity(), OnCancelListener, OnClickListener {
-    private lateinit var requestingPackage: String
-    private lateinit var requestingPackageCertificate: CertData
-
-    private lateinit var accountName: String
-    private lateinit var accountType: String
-
-    private lateinit var overridePackage: String
-    private lateinit var overrideCertificate: CertData
+    private lateinit var request: ConsentRequest
+    private val requestingPackage get() = request.requester
+    private val accountName get() = request.account.name
+    private val overridePackage get() = request.binding.target
+    private val overrideCertificate: CertData get() = requireNotNull(request.overrideCertificate)
 
     private var response: AccountAuthenticatorResponse? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestingPackage = intent.extras?.getString(AccountManager.KEY_ANDROID_PACKAGE_NAME) ?: return finishResult(RESULT_CANCELED)
-        requestingPackageCertificate = packageManager.getCertificates(requestingPackage).firstOrNull() ?: return finishResult(RESULT_CANCELED)
-        accountName = intent.extras?.getString(AccountManager.KEY_ACCOUNT_NAME) ?: return finishResult(RESULT_CANCELED)
-        accountType = intent.extras?.getString(AccountManager.KEY_ACCOUNT_TYPE) ?: return finishResult(RESULT_CANCELED)
-        overridePackage = intent.extras?.getString(AccountAuthenticator.KEY_OVERRIDE_PACKAGE) ?: return finishResult(RESULT_CANCELED)
-        overrideCertificate =
-            intent.extras?.getByteArray(AccountAuthenticator.KEY_OVERRIDE_CERTIFICATE)?.let { CertData(it) } ?: return finishResult(RESULT_CANCELED)
-        response =
-            intent.extras?.let { BundleCompat.getParcelable(it, AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, AccountAuthenticatorResponse::class.java) }
+        response = intent.extras?.let {
+            BundleCompat.getParcelable(it, AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE,
+                AccountAuthenticatorResponse::class.java)
+        }
+        try {
+            request = ConsentRequest.read(intent)
+            if (!verified()) return finishResult(RESULT_CANCELED)
+        } catch (_: IllegalArgumentException) {
+            return finishResult(RESULT_CANCELED)
+        } catch (_: SecurityException) {
+            return finishResult(RESULT_CANCELED)
+        }
         showDialog()
+    }
+
+    private fun verified(): Boolean {
+        if (request.binding.route != AuthRoute.ACCOUNT_MANAGER || request.binding.overridePackage == null) return false
+        request.verify(this)
+        return AuthManager(this, accountName, requestingPackage, request.service).apply {
+            route = AuthRoute.ACCOUNT_MANAGER
+            setAccountType(request.account.type)
+        }.accountExists()
     }
 
     private fun finishResult(resultCode: Int, resultData: Intent? = null) {
@@ -104,13 +106,16 @@ class AskPackageOverrideActivity : AppCompatActivity(), OnCancelListener, OnClic
 
     override fun onClick(dialog: DialogInterface?, which: Int) {
         if (which == DialogInterface.BUTTON_POSITIVE) {
-            val requestingDigestString = requestingPackageCertificate.digest("SHA-256").toHexString("")
-            val overrideCertificateDigestString = overrideCertificate.digest("SHA-256").toHexString("")
-            val overrideUserDataKey = "override.$requestingPackage:$requestingDigestString:" +
-                "$overridePackage:$overrideCertificateDigestString"
-            val account = Account(accountName, accountType)
-            LocalAccess.track(this, account, requestingPackage, overrideUserDataKey)
-            AccountManager.get(this).setUserData(account, overrideUserDataKey, "1")
+            try {
+                if (!verified()) return finishResult(RESULT_CANCELED)
+                val key = request.overrideKey(this)
+                LocalAccess.track(this, request.account, requestingPackage, key)
+                AccountManager.get(this).setUserData(request.account, key, "1")
+            } catch (_: SecurityException) {
+                return finishResult(RESULT_CANCELED)
+            } catch (_: IllegalArgumentException) {
+                return finishResult(RESULT_CANCELED)
+            }
             finishResult(RESULT_OK, Intent().apply { putExtra("retry", true) })
         } else {
             finishResult(RESULT_CANCELED)
