@@ -60,6 +60,14 @@ internal object LocalAccess {
     fun revision(context: Context, account: Account, app: String): String? =
         AccountManager.get(context).getUserData(account, REVISION + app)
 
+    // Mark only actual approval attempts. A package reset must invalidate even a first, not-yet-indexed grant.
+    @JvmStatic
+    fun approvalRevision(context: Context, account: Account, app: String): String = locked(context) {
+        revision(context, account, app) ?: "0".also {
+            AccountManager.get(context).setUserData(account, REVISION + app, it)
+        }
+    }
+
     private fun AccountManager.advance(account: Account, app: String) {
         val key = REVISION + app
         setUserData(account, key, ((getUserData(account, key)?.toLong() ?: 0L) + 1L).toString())
@@ -151,7 +159,7 @@ internal object LocalAccess {
         val manager = AccountManager.get(context)
         locked(context) {
             for (account in manager.getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE)) {
-                if (manager.count(account, app) == 0) continue
+                if (manager.count(account, app) == 0 && revision(context, account, app) == null) continue
                 manager.advance(account, app)
                 manager.setUserData(account, RESET + app, "1")
                 for (key in manager.keys(account, app)) manager.clear(account, key)
@@ -193,7 +201,7 @@ internal object LocalAccess {
         val manager = AccountManager.get(context)
         val current = list(context, account, app).singleOrNull() ?: return@locked false
         manager.advance(account, app)
-        ConsentRecovery.clear(context, app)
+        ConsentRecovery.clear(context, app, account)
         manager.setUserData(account, RESET + app, "1")
         for (key in manager.keys(account, app)) manager.clear(account, key)
         if (current.cached) AuthDiagnostics.record(context, app, AuthEvent.INVALIDATED)

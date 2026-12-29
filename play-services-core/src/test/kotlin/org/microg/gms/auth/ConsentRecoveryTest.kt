@@ -7,6 +7,7 @@ package org.microg.gms.auth
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,62 +15,197 @@ import org.junit.Test
 class ConsentRecoveryTest {
     private var now = 100L
     private val canceled = mutableListOf<Int>()
-    private val queue = ReviewQueue<Int>({ now }) { canceled.add(it) }
+    private val outcomes = mutableListOf<Pair<String, AuthEvent>>()
+    private val queue = ReviewQueue<Int>({ now }, { canceled.add(it) }) { pkg, event -> outcomes.add(pkg to event) }
+    private val read = ReviewKey("one", "read")
+    private val write = ReviewKey("one", "write")
+    private val other = ReviewKey("two", "read")
 
     @Test
-    fun expiryAppliesEvenAfterOpeningAndWithoutTimerDelivery() {
-        queue.register("app", "first", 1)
-        queue.register("other", "second", 2)
-        now += 299_999L
+    fun retryDuringReviewAndApprovalCannotReplaceTheDisplayedPermission() {
+        assertEquals("first", queue.register("app", read, "first", 1))
+        assertEquals("first", queue.register("app", read, "before", 2))
+        assertEquals(1, queue.pending("app"))
         assertTrue(queue.open("first", false))
-        now++
-        assertFalse(queue.remove("first", approving = true))
-        assertNull(queue.pending("other"))
-        assertEquals(listOf(1, 2), canceled)
-    }
-
-    @Test
-    fun registrationIsNotApprovalAndOnlyOneReviewCanFinish() {
-        queue.register("app", "first", 1)
-        assertFalse(queue.remove("first", approving = true))
-        assertFalse(queue.open("first", restoring = true))
-        assertTrue(queue.open("first", restoring = false))
+        now += 10_000L
+        assertEquals("first", queue.register("app", read, "retry", 3))
+        queue.handledByClient("first")
+        queue.resolved("app", read)
+        assertFalse(queue.open("retry", false))
+        assertTrue(queue.claim("first"))
+        queue.register("app", read, "during", 4)
         assertNull(queue.pending("app"))
-        assertFalse(queue.open("first", restoring = false))
-        assertTrue(queue.open("first", restoring = true))
-        assertTrue(queue.remove("first", approving = true))
-        assertFalse(queue.remove("first", approving = true))
-        assertFalse(queue.open("first", restoring = true))
-        assertEquals(listOf(1), canceled)
+        assertFalse(queue.claim("during"))
+        queue.finish("first", null)
+        assertNull(queue.pending("app"))
+        assertFalse(queue.claim("first"))
+        assertEquals(listOf(2, 3, 4, 1), canceled)
+        assertTrue(outcomes.isEmpty())
     }
 
     @Test
-    fun replacementClientCompletionAndSignOutInvalidateOnlyTheMatchingReview() {
-        queue.register("app", "old", 1)
-        assertTrue(queue.open("old", false))
-        queue.register("app", "new", 2)
-        queue.register("other", "unrelated", 3)
-        assertFalse(queue.remove("old", approving = true))
-        assertFalse(queue.remove("old", approving = false))
+    fun aDifferentGrantWaitsItsTurnAndCannotBeApprovedByThePreviousDialog() {
+        queue.register("app", read, "first", 1)
+        assertTrue(queue.open("first", false))
+        queue.register("app", write, "second", 2)
+        queue.register("app", other, "third", 3)
+        queue.register("other", read, "independent", 4)
+        assertEquals(4, queue.pending("other"))
+        assertNull(queue.pending("app"))
+        assertFalse(queue.open("second", false))
+        assertTrue(queue.claim("first"))
+        assertFalse(queue.claim("second"))
+        queue.finish("first", null)
         assertEquals(2, queue.pending("app"))
-        assertTrue(queue.remove("new", approving = false))
-        assertFalse(queue.open("new", false))
-        queue.register("app", "latest", 4)
-        assertTrue(queue.open("latest", false))
-        queue.clear("app")
-        assertFalse(queue.remove("latest", approving = true))
-        assertEquals(3, queue.pending("other"))
-        assertEquals(listOf(1, 2, 4), canceled)
+        assertFalse(queue.claim("first"))
+        assertFalse(queue.claim("second"))
+        assertTrue(queue.open("second", false))
+        queue.finish("second", AuthEvent.REVIEW_REJECTED)
+        assertEquals(3, queue.pending("app"))
+        assertFalse(queue.claim("second"))
+        assertEquals(listOf("app" to AuthEvent.REVIEW_REJECTED), outcomes)
     }
 
     @Test
-    fun capacityEvictionInvalidatesOldHandlesAndKeepsReplacement() {
-        repeat(32) { queue.register("app$it", "request$it", it) }
-        queue.register("app0", "replacement", 32)
-        queue.register("another", "new", 33)
+    fun retryDoesNotExtendAnOpenReviewsDeadlineOrCancelANewerRequest() {
+        queue.register("app", read, "original", 1)
+        now += REVIEW_LIFETIME - 1
+        assertTrue(queue.open("original", false))
+        queue.register("app", read, "duplicate", 2)
+        queue.register("app", write, "new", 3)
+        now++
+        assertFalse(queue.claim("original"))
+        assertEquals(3, queue.pending("app"))
+        assertEquals(listOf("app" to AuthEvent.REVIEW_EXPIRED), outcomes)
+        assertEquals(listOf(2, 1), canceled)
+        now += REVIEW_LIFETIME
+        assertNull(queue.pending("app"))
+        assertEquals(listOf(2, 1, 3), canceled)
+    }
+
+    @Test
+    fun restoringADialogNeverRestoresAnAlreadyConsumedDecision() {
+        queue.register("app", read, "first", 1)
+        assertFalse(queue.claim("first"))
+        assertFalse(queue.open("first", true))
+        assertTrue(queue.open("first", false))
+        assertFalse(queue.open("first", false))
+        assertTrue(queue.open("first", true))
+        assertTrue(queue.claim("first"))
+        queue.finish("first", AuthEvent.REVIEW_REJECTED)
+        assertFalse(queue.claim("first"))
+        assertFalse(queue.open("first", true))
+        queue.finish("first", null)
+        assertFalse(queue.open("first", false))
+        assertEquals(listOf(1), canceled)
+        assertTrue(outcomes.isEmpty())
+    }
+
+    @Test
+    fun signOutWithdrawsOpenAndQueuedRequestsOnlyForTheAffectedAccountAndApp() {
+        queue.register("app", read, "original", 1)
+        assertTrue(queue.open("original", false))
+        queue.register("app", write, "queued", 2)
+        queue.register("app", other, "another", 3)
+        queue.register("other", read, "unrelated", 4)
+        queue.clear("app", read.account)
+        assertFalse(queue.claim("original"))
+        assertFalse(queue.open("queued", false))
+        assertEquals(3, queue.pending("app"))
+        assertEquals(listOf(1, 2), canceled)
+        assertEquals(List(2) { "app" to AuthEvent.REVIEW_REPLACED }, outcomes)
+        queue.clear("app", null)
+        assertNull(queue.pending("app"))
+        assertEquals(4, queue.pending("other"))
+    }
+
+    @Test
+    fun clientCallbackAndSuccessfulSignInCannotDropUnrelatedReviews() {
+        queue.register("app", read, "direct", 1)
+        queue.register("app", write, "identity", 2)
+        queue.register("app", other, "another", 3)
+        queue.resolved("app", write)
+        assertFalse(queue.open("identity", false))
+        assertEquals(1, queue.pending("app"))
+        queue.handledByClient("direct")
+        assertEquals(3, queue.pending("app"))
+        assertEquals(listOf(2, 1), canceled)
+    }
+
+    @Test
+    fun failureDuringVerificationDoesNotReappearAsADenial() {
+        queue.register("app", read, "missing", 1)
+        queue.register("app", write, "next", 2)
+        assertTrue(queue.open("missing", false))
+        queue.finish("missing", AuthEvent.REVIEW_FAILED)
+        queue.finish("missing", AuthEvent.REVIEW_REJECTED)
+        assertFalse(queue.claim("missing"))
+        assertEquals(2, queue.pending("app"))
+        assertEquals(listOf("app" to AuthEvent.REVIEW_FAILED), outcomes)
+    }
+
+    @Test
+    fun capacityEvictsOnlyAnUnopenedRequest() {
+        repeat(32) { queue.register("app$it", read, "request$it", it) }
+        assertTrue(queue.open("request0", false))
+        queue.register("another", read, "new", 33)
         assertFalse(queue.open("request1", false))
-        assertEquals(32, queue.pending("app0"))
-        assertEquals(listOf(0, 1), canceled)
+        assertTrue(queue.claim("request0"))
+        assertEquals(33, queue.pending("another"))
+        assertEquals(listOf(1), canceled)
+        assertEquals(listOf("app1" to AuthEvent.REVIEW_REPLACED), outcomes)
+    }
+
+    @Test
+    fun fullCapacityNeverDisplacesInProgressDecisions() {
+        repeat(32) {
+            queue.register("app$it", read, "request$it", it)
+            assertTrue(queue.open("request$it", false))
+        }
+        assertTrue(queue.claim("request0"))
+        assertNull(queue.register("another", other, "new", 32))
+        assertEquals(listOf(32), canceled)
+        assertTrue(queue.claim("request1"))
+        assertFalse(queue.claim("request0"))
+        now += REVIEW_LIFETIME
+        assertNull(queue.prune())
+        assertEquals(2, outcomes.count { it.second == AuthEvent.REVIEW_FAILED })
+        assertEquals(30, outcomes.count { it.second == AuthEvent.REVIEW_EXPIRED })
+    }
+
+    @Test
+    fun equivalenceIncludesAccountSignerRouteTargetClientAndDelegation() {
+        fun key(
+            name: String = "first", type: String = "account", service: String = "oauth2:read write",
+            uid: Int = 42, pkg: String = "real.app", signer: String = "installed", route: AuthRoute = AuthRoute.DIRECT,
+            client: String? = null, email: String? = null, profile: String? = null, delegate: String? = null,
+            delegation: Int = 0, target: String? = null, cert: ByteArray? = null
+        ) = ConsentBinding(uid, pkg, signer, route, delegation, delegate, target, cert, client, email, profile)
+            .reviewKey(name, type, service)
+
+        val direct = key()
+        assertEquals(direct, key(service = "oauth2:write  read read"))
+        for (different in listOf(
+            key(name = "second"), key(type = "work"), key(uid = 43), key(signer = "new"), key(pkg = "other.app"),
+            key(route = AuthRoute.ACCOUNT_MANAGER), key(service = "oauth2:write"), key(service = "oauth2:Read write"),
+            key(service = "oauth2:read write extra"), key(delegation = 1, delegate = "other")
+        )) assertNotEquals(direct, different)
+        assertNotEquals(key(delegation = 1, delegate = "a"), key(delegation = 2, delegate = "a"))
+        assertNotEquals(key(delegation = 1, delegate = "a"), key(delegation = 1, delegate = "b"))
+        val identity = key(route = AuthRoute.IDENTITY)
+        assertNotEquals(identity, key(route = AuthRoute.SIGN_IN))
+        assertNotEquals(identity, key(route = AuthRoute.IDENTITY, client = "server"))
+        assertNotEquals(identity, key(route = AuthRoute.IDENTITY, email = "1"))
+        assertNotEquals(identity, key(route = AuthRoute.IDENTITY, profile = "0"))
+        fun override(target: String, cert: ByteArray) =
+            key(route = AuthRoute.ACCOUNT_MANAGER, target = target, cert = cert)
+        val original = override("another.app", ByteArray(32))
+        assertEquals(original, override("another.app", ByteArray(32)))
+        assertNotEquals(original, override("other.app", ByteArray(32)))
+        assertNotEquals(original, override("another.app", ByteArray(32) { 1 }))
+        val server = "oauth2:server:client_id:server:api_scope:"
+        assertNotEquals(key(service = server + "read write"), key(service = server + "write read"))
+        assertNotEquals(key(service = "audience:server:client_id:a"), key(service = "audience:server:client_id:b"))
     }
 
     private fun binding(route: AuthRoute, type: Int = 0, delegatee: String? = null, target: String? = null,

@@ -7,5 +7,9 @@
     <string name="rvx_review_override">%1$s is requesting access as %2$s.</string>
     <string name="rvx_review_delegate">Delegated access for %1$s</string>
     <string name="rvx_review_identity">Verify your identity for sign-in</string>
+    <string name="rvx_review_unverified">Unverified permission %1$d</string>
+    <string name="rvx_review_unverified_product">Unverified permission %1$d (mentions %2$s)</string>
+    <string name="rvx_review_unverified_description">We can’t verify what access this gives the app.
+        Deny the request if you’re unsure.</string>
     <string name="rvx_review_notification">Review an app’s request to access your account.</string>
 </resources>

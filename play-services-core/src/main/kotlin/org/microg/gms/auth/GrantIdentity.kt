@@ -32,9 +32,7 @@ internal class GrantIdentity(
         require(installedSigner.isNotBlank() && effectiveSigner.isNotBlank())
         require(if (delegation == 0) delegatee == null else !delegatee.isNullOrBlank())
         // Sort only ordinary OAuth scopes. Audience, service, and server-code descriptors are opaque.
-        scopes = if (service.startsWith("oauth2:") && !service.startsWith("oauth2:server:")) {
-            service.substring(7).split(' ').filter { it.isNotEmpty() }.toSortedSet()
-        } else null
+        scopes = ordinaryScopes(service)
         val canonical = scopes?.joinToString(" ", prefix = "oauth2:") ?: service
         val id = digestFields(installedSigner, target, effectiveSigner, networkApp,
             if (scopes == null) "service" else "scopes", canonical, clientId,
@@ -66,7 +64,12 @@ internal class GrantIdentity(
     }
 
     companion object {
-        private fun digestFields(vararg fields: String?): String {
+        fun ordinaryScopes(service: String): Set<String>? =
+            if (service.startsWith("oauth2:") && !service.startsWith("oauth2:server:")) {
+                service.substring(7).split(' ').filter { it.isNotEmpty() }.toSortedSet()
+            } else null
+
+        fun digestFields(vararg fields: String?): String {
             val digest = MessageDigest.getInstance("SHA-256")
             for (field in fields) {
                 // Include nulls and lengths, even when a field contains a separator or a URL.

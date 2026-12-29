@@ -21,10 +21,18 @@ class ConsentPolicyTest {
     private class Grant(var allowed: Boolean = false, val request: (Boolean) -> String?) : ConsentPolicy.Permission {
         var revoked = false
 
-        override fun commit(response: AuthResponse): Boolean {
-            if (revoked) return false
+        val reviews = mutableListOf<AuthEvent>()
+        var covered = true
+
+        override fun report(result: AuthEvent) {
+            reviews.add(result)
+        }
+
+        override fun commit(response: AuthResponse): ConsentPolicy.Commit {
+            if (revoked) return ConsentPolicy.Commit.DENIED
+            if (!covered) return ConsentPolicy.Commit.INCOMPLETE
             allowed = true
-            return true
+            return ConsentPolicy.Commit.SAVED
         }
 
         var advice: String? = null
@@ -44,6 +52,16 @@ class ConsentPolicyTest {
         assertEquals("account", ConsentPolicy.approve(account, true).auth)
         assertTrue(direct.allowed)
         assertTrue(account.allowed)
+        assertEquals(listOf(AuthEvent.REVIEW_APPROVED), direct.reviews)
+        assertEquals(listOf(AuthEvent.REVIEW_APPROVED), account.reviews)
+    }
+
+    @Test
+    fun partialTokenIsNotReportedAsSavedPermission() {
+        val grant = Grant { "limited" }.apply { covered = false }
+        assertEquals("limited", ConsentPolicy.approve(grant, false).auth)
+        assertFalse(grant.allowed)
+        assertEquals(listOf(AuthEvent.REVIEW_NOT_SAVED), grant.reviews)
     }
 
     @Test
@@ -66,6 +84,7 @@ class ConsentPolicyTest {
                 fail("Expected request failure")
             } catch (_: IOException) {
                 assertEquals(existing, grant.allowed)
+                assertEquals(listOf(AuthEvent.REVIEW_FAILED), grant.reviews)
             }
         }
     }
@@ -77,6 +96,7 @@ class ConsentPolicyTest {
         assertEquals("remote_consent", challenge.issueAdvice)
         assertNull(challenge.auth)
         assertFalse(grant.allowed)
+        assertEquals(listOf(AuthEvent.REVIEW_FAILED), grant.reviews)
     }
 
     @Test
@@ -99,6 +119,7 @@ class ConsentPolicyTest {
             "unavailable"
         }
         assertEquals("AccessDenied", failure(grant))
+        assertEquals(listOf(AuthEvent.REVIEW_FAILED), grant.reviews)
         assertFalse(grant.allowed)
     }
 

@@ -383,17 +383,34 @@ public class AuthManager {
     /** Only after user approval. Never satisfy a consent challenge from an earlier cached token. */
     @NonNull
     public AuthResponse requestAfterApproval(boolean legacy) throws IOException {
-        String revision = LocalAccess.revision(context, getAccount(), requester);
+        return requestAfterApproval(legacy, LocalAccess.approvalRevision(context, getAccount(), requester));
+    }
+
+    @NonNull
+    AuthResponse requestAfterApproval(boolean legacy, String revision) throws IOException {
         return ConsentPolicy.approve(new ConsentPolicy.Permission() {
             @Override
-            public boolean commit(AuthResponse response) {
-                if (!accountExists()) return false;
-                return LocalAccess.commit(context, getAccount(), requester, revision, () -> {
-                    // A partial token is not evidence of consent to the rest of the requested scopes.
-                    if (!internal() && !identity(service).coversRequestedScopes(response.grantedScopes)) return;
+            public ConsentPolicy.Commit commit(AuthResponse response) {
+                if (!accountExists()) return ConsentPolicy.Commit.DENIED;
+                boolean covered = internal() || identity(service).coversRequestedScopes(response.grantedScopes);
+                boolean current = LocalAccess.commit(context, getAccount(), requester, revision, () -> {
+                    if (!covered) return;
                     storeResponse(response);
                     setPermitted(true);
+                    if (!"1".equals(getUserData(buildPermKey()))) throw new SecurityException();
                 });
+                if (!current) return ConsentPolicy.Commit.DENIED;
+                return covered ? ConsentPolicy.Commit.SAVED : ConsentPolicy.Commit.INCOMPLETE;
+            }
+
+            @Override
+            public void report(AuthEvent result) {
+                AuthDiagnostics.record(context, requester, result);
+                if (result == AuthEvent.REVIEW_APPROVED &&
+                        (route == AuthRoute.SIGN_IN || route == AuthRoute.IDENTITY)) {
+                    ConsentRecovery.resolved(context, requester, getAccount(), service, oauthClient,
+                            includeEmail, includeProfile, route);
+                }
             }
 
             @Override

@@ -27,7 +27,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.text.Html;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -37,6 +36,7 @@ import android.widget.BaseAdapter;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.google.android.gms.R;
 
@@ -56,9 +56,8 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
 
     private static final String TAG = "GmsAuthAskPermission";
     private ConsentRequest data;
-    private ConsentData consentData;
-    private String[] permissions;
     private boolean review;
+    private boolean awaitingChoice;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,16 +72,24 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
             request.removeExtra(AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE);
         }
         super.onCreate(savedInstanceState);
-        if (data == null || (review && !ConsentRecovery.open(this, request, savedInstanceState != null))) {
+        if (data == null) {
             finish();
             return;
         }
-        if (!review) ConsentRecovery.dismiss(this, request);
+        if (review) {
+            if (!ConsentRecovery.open(this, request, data.getRequester(), savedInstanceState != null)) {
+                unavailable();
+                return;
+            }
+        } else {
+            ConsentRecovery.handledByClient(this, request);
+        }
         setContentView(R.layout.ask_permission);
         CharSequence appLabel;
         Drawable appIcon;
         try {
             if (!accountAvailable(data.manager(this))) {
+                verificationFailed();
                 finish();
                 return;
             }
@@ -91,10 +98,12 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
             appIcon = pm.getApplicationIcon(data.getRequester());
         } catch (PackageManager.NameNotFoundException | SecurityException | IllegalArgumentException e) {
             Log.w(TAG, "Verification failed");
+            verificationFailed();
             finish();
             return;
         }
 
+        ConsentData consentData = null;
         byte[] encoded = request.getByteArrayExtra(EXTRA_CONSENT_DATA);
         if (encoded != null) {
             try {
@@ -138,10 +147,11 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
             prompt += "\n" + getString(R.string.rvx_review_delegate, binding.getDelegatee());
         }
         ((TextView) findViewById(R.id.title)).setText(prompt);
-        permissions = data.permissionItems();
+        awaitingChoice = true;
         findViewById(android.R.id.button1).setOnClickListener(v -> onAllow());
         findViewById(android.R.id.button2).setOnClickListener(v -> onDeny());
-        ((ListView) findViewById(R.id.permissions)).setAdapter(new PermissionAdapter());
+        ListView list = findViewById(R.id.permissions);
+        list.setAdapter(new PermissionAdapter(data.getService(), data.permissionItems(), consentData));
     }
 
     private boolean accountAvailable(AuthManager manager) {
@@ -150,33 +160,67 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
         return false;
     }
 
-    private String approve() throws IOException {
-        AuthManager manager = data.manager(this);
-        if (!accountAvailable(manager)) return null;
-        if (review && !ConsentRecovery.consume(this, getIntent())) return null;
-        return manager.requestAfterApproval(data.getLegacy()).auth;
+    private void unavailable() {
+        Toast.makeText(this, R.string.rvx_auth_review_expired, Toast.LENGTH_SHORT).show();
+        finish();
+    }
+
+    private void verificationFailed() {
+        if (review) ConsentRecovery.dismiss(this, getIntent(), false);
+        else AuthDiagnostics.record(this, data.getRequester(), AuthEvent.REVIEW_FAILED);
     }
 
     @Override
     public void finish() {
-        if (review) ConsentRecovery.dismiss(this, getIntent());
+        if (awaitingChoice) {
+            awaitingChoice = false;
+            if (review) ConsentRecovery.dismiss(this, getIntent(), true);
+            else AuthDiagnostics.record(this, data.getRequester(), AuthEvent.REVIEW_REJECTED);
+        }
         super.finish();
     }
 
     public void onAllow() {
+        if (!awaitingChoice) return;
+        awaitingChoice = false;
         findViewById(android.R.id.button1).setEnabled(false);
         findViewById(android.R.id.button2).setEnabled(false);
         findViewById(R.id.progress_bar).setVisibility(VISIBLE);
         findViewById(R.id.no_progress_bar).setVisibility(GONE);
-        new Thread(() -> {
-            try {
-                String token = approve();
-                runOnUiThread(() -> complete(token));
-            } catch (IOException | SecurityException | IllegalArgumentException e) {
-                Log.w(TAG, "Token request failed");
+        new Thread(this::approve).start();
+    }
+
+    private void approve() {
+        AuthManager manager;
+        String revision;
+        try {
+            manager = data.manager(this);
+            if (!accountAvailable(manager)) {
+                verificationFailed();
                 runOnUiThread(this::onDeny);
+                return;
             }
-        }).start();
+            // A revocation between claiming the review and starting the network request must still win.
+            revision = LocalAccess.approvalRevision(this, data.getAccount(), data.getRequester());
+        } catch (SecurityException | IllegalArgumentException e) {
+            verificationFailed();
+            runOnUiThread(this::onDeny);
+            return;
+        }
+        if (review && !ConsentRecovery.claim(this, getIntent(), data.getRequester())) {
+            runOnUiThread(this::unavailable);
+            return;
+        }
+        String token = null;
+        try {
+            token = manager.requestAfterApproval(data.getLegacy(), revision).auth;
+        } catch (IOException | SecurityException | IllegalArgumentException e) {
+            Log.w(TAG, "Token request failed");
+        } finally {
+            if (review) ConsentRecovery.complete(this, getIntent());
+        }
+        String result = token;
+        runOnUiThread(() -> complete(result));
     }
 
     private void complete(String token) {
@@ -211,61 +255,16 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
         return data.getService().startsWith("oauth2:") || data.getService().startsWith("oauth:");
     }
 
-    private String getScopeLabel(String scope) {
-        ConsentData.ScopeDetails matched = findScopeDetails(scope);
-        if (matched != null && matched.title != null) {
-            return matched.title;
-        }
-        String labelResourceId = "permission_scope_";
-        String escapedScope = scope.replace("/", "_").replace("-", "_");
-        if (scope.startsWith("https://")) {
-            labelResourceId += escapedScope.substring(8);
-        } else {
-            labelResourceId += escapedScope;
-        }
-        int labelResource = getResources().getIdentifier(labelResourceId, "string", getPackageName());
-        if (labelResource != 0) {
-            return getString(labelResource);
-        }
-        return "unknown";
-    }
+    private static class PermissionAdapter extends BaseAdapter {
+        private final String service;
+        private final String[] permissions;
+        private final ConsentData consentData;
 
-    private String getScopeDescription(String scope) {
-        ConsentData.ScopeDetails matched = findScopeDetails(scope);
-        return matched != null ? matched.description : null;
-    }
-
-    private ConsentData.ScopeDetails findScopeDetails(String scope) {
-        if (consentData == null || scope == null) return null;
-        String aliasFull = canonicalOidcScope(scope);
-        for (ConsentData.ScopeDetails sd : consentData.scopes) {
-            if (scope.equals(sd.id)) return sd;
-            if (aliasFull != null && aliasFull.equals(sd.id)) return sd;
+        PermissionAdapter(String service, String[] permissions, ConsentData consentData) {
+            this.service = service;
+            this.permissions = permissions;
+            this.consentData = consentData;
         }
-        return null;
-    }
-
-    private static String canonicalOidcScope(String scope) {
-        switch (scope) {
-            case "email":
-                return "https://www.googleapis.com/auth/userinfo.email";
-            case "profile":
-                return "https://www.googleapis.com/auth/userinfo.profile";
-            default:
-                return null;
-        }
-    }
-
-    private String getServiceLabel(String service) {
-        String resource = "permission_service_" + service + "_label";
-        int labelResource = getResources().getIdentifier(resource, "string", getPackageName());
-        if (labelResource != 0) {
-            return getString(labelResource);
-        }
-        return "unknown";
-    }
-
-    private class PermissionAdapter extends BaseAdapter {
 
         @Override
         public int getCount() {
@@ -284,32 +283,30 @@ public class AskPermissionActivity extends AccountAuthenticatorActivity {
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
-            String item = getItem(position);
-            String label;
-            String description;
-            if (item.equals("openid") && data.getService().startsWith("audience:server:client_id:")) {
-                label = getString(R.string.rvx_review_identity);
-                description = null;
-            } else if (isOAuth() || data.getService().startsWith("audience:server:client_id:")) {
-                label = getScopeLabel(item);
-                description = getScopeDescription(item);
-            } else {
-                label = getServiceLabel(item);
-                description = null;
+            Context context = parent.getContext();
+            PermissionLabel item = PermissionLabel.resolve(service, getItem(position), consentData);
+            String label = item.title;
+            String description = item.description;
+            if (label == null && item.resource != null) {
+                int resource = context.getResources().getIdentifier(item.resource, "string", context.getPackageName());
+                if (resource != 0) label = context.getString(resource);
             }
+            if (label == null) {
+                label = item.product == null
+                        ? context.getString(R.string.rvx_review_unverified, position + 1)
+                        : context.getString(R.string.rvx_review_unverified_product, position + 1, item.product);
+                if (description == null) description = context.getString(R.string.rvx_review_unverified_description);
+            }
+
             View view = convertView;
             if (view == null) {
-                view = LayoutInflater.from(AskPermissionActivity.this)
+                view = LayoutInflater.from(context)
                         .inflate(R.layout.ask_permission_list_entry, parent, false);
             }
             ((TextView) view.findViewById(android.R.id.text1)).setText(label);
             TextView textView = (TextView) view.findViewById(android.R.id.text2);
-            if (description != null && !description.isEmpty()) {
-                textView.setText(Html.fromHtml(description.trim().replace("\n", "<br>")));
-                textView.setVisibility(VISIBLE);
-            } else {
-                textView.setVisibility(GONE);
-            }
+            textView.setText(description);
+            textView.setVisibility(description == null ? GONE : VISIBLE);
             return view;
         }
     }

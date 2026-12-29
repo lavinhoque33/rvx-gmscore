@@ -56,9 +56,14 @@ new token or sign you in. The diagnostic report includes only a summary, not the
 The history distinguishes a request blocked on this device, a token withheld by local policy, and a request
 for consent from Google. **Trust Google for app permissions** is under **Google Accounts**. If you keep it
 off, review each app's request separately. When a permission notification is blocked, use **Review pending
-permission** on the app's page. Check the app, account and requested access before approving. If the request
-has expired, retry from the app. Signing out clears local permissions for that sign-in, not other apps' access.
-An older approval that cannot be matched safely may require a new confirmation.
+permission** on the app's page. Check the app, account and requested access before approving. If a permission
+is unrecognized, decline unless you understand the access being requested.
+
+Repeated requests for the same access share a review. Different requests wait for a separate decision.
+Check **Latest permission review** to see whether access was saved on this device. Receiving a token online
+does not by itself mean that permission was saved. If a request expired, retry from the app. Signing out
+clears local permissions for that sign-in, not other apps' access. An older approval that cannot be matched
+safely may require a new confirmation.
 
 If notifications are delayed, check **Battery and background access** and **Messaging diagnostics**.
 A local test checks this companion's notification channel, not remote delivery or a client's channels.

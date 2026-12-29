@@ -182,7 +182,7 @@ public class AccountAuthenticator extends AbstractAccountAuthenticator {
             }
         }
         intent.putExtra(AskPermissionActivity.EXTRA_CONSENT_DATA, encoded);
-        ConsentRecovery.registerClient(context, app, intent);
+        ConsentRecovery.registerClient(context, request, intent);
         Bundle result = new Bundle();
         result.putParcelable(KEY_INTENT, UnpackingRedirectActivity.exposeUniqueIntent(context, intent));
         return result;

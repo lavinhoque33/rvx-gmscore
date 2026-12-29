@@ -213,7 +213,7 @@ public class AuthManagerServiceImpl extends IAuthManagerService.Stub {
             }
         }
         intent.putExtra(EXTRA_CONSENT_DATA, encoded);
-        ConsentRecovery.registerClient(context, request.getRequester(), intent);
+        ConsentRecovery.registerClient(context, request, intent);
         PendingIntent target = putRecovery(result, intent);
         if (notify) notifyPermission(request.getRequester(), authManager, target);
     }

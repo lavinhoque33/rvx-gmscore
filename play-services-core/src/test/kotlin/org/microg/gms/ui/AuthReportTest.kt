@@ -59,6 +59,17 @@ class AuthReportTest {
         )
     }
 
+    @Test fun reviewsAreInvisibleInExportsEvenWhenMixedWithAuthenticationOrMisclassified() {
+        val baseline = reportAuth(AuthSnapshot(history = listOf(hit)))
+        for (event in AuthEvent.entries.filter { it.isReview }) {
+            val review = AuthObservation(event, 1800000000789L, AuthDecision(AuthRoute.IDENTITY, true, false))
+            assertEquals("none recorded", reportAuth(AuthSnapshot(history = listOf(review))))
+            assertEquals("none recorded", reportAuth(AuthSnapshot(latest = review)))
+            assertEquals(baseline, reportAuth(AuthSnapshot(history = listOf(review, hit))))
+            assertEquals(baseline, reportAuth(AuthSnapshot(failure = review, latest = hit, review = review)))
+        }
+    }
+
     @Test fun missingRecordsAreDistinctFromUnavailableStorage() {
         assertEquals("none recorded", reportAuth(AuthSnapshot()))
         assertEquals("unavailable", reportAuth(AuthSnapshot(available = false)))

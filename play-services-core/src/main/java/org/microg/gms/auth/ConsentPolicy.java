@@ -42,22 +42,32 @@ public final class ConsentPolicy {
         return value != null && !value.trim().isEmpty();
     }
 
+    enum Commit { SAVED, INCOMPLETE, DENIED }
+
     interface Permission {
-        boolean commit(AuthResponse response);
+        Commit commit(AuthResponse response);
         AuthResponse requestToken(boolean legacy) throws IOException;
+        void report(AuthEvent result);
     }
 
     static AuthResponse approve(Permission permission, boolean legacy) throws IOException {
         // Approval is private to this request. Parallel silent requests must not see a provisional grant.
-        AuthResponse response = permission.requestToken(legacy);
-        AuthEvent outcome = AuthPolicy.result(response);
-        if (outcome == AuthEvent.REMOTE_CONSENT_REQUIRED) {
-            response.auth = null;
-            response.grantedScopes = null;
+        AuthEvent result = AuthEvent.REVIEW_FAILED;
+        try {
+            AuthResponse response = permission.requestToken(legacy);
+            AuthEvent outcome = AuthPolicy.result(response);
+            if (outcome == AuthEvent.REMOTE_CONSENT_REQUIRED) {
+                response.auth = null;
+                response.grantedScopes = null;
+                return response;
+            }
+            if (outcome != AuthEvent.RENEWED) throw AuthError.invalidResponse();
+            Commit commit = permission.commit(response);
+            if (commit == Commit.DENIED) throw AuthError.denied();
+            result = commit == Commit.SAVED ? AuthEvent.REVIEW_APPROVED : AuthEvent.REVIEW_NOT_SAVED;
             return response;
+        } finally {
+            permission.report(result);
         }
-        if (outcome != AuthEvent.RENEWED) throw AuthError.invalidResponse();
-        if (!permission.commit(response)) throw AuthError.denied();
-        return response;
     }
 }

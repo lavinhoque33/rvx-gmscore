@@ -250,7 +250,6 @@ suspend fun performSignIn(
     if (options?.includeGame == true) {
         GamesConfigurationService.setDefaultAccount(context, packageName, account)
     }
-    if (permitted) ConsentRecovery.clear(context, packageName)
     SignInConfigurationService.setAuthInfo(context, packageName, account, options?.toJson())
     val googleSignInAccount = GoogleSignInAccount(
         id,
@@ -304,7 +303,7 @@ suspend fun performConsentView(context: Context, packageName: String, account: A
 }
 
 fun performSignOut(context: Context, packageName: String, options: GoogleSignInOptions?, account: Account) {
-    ConsentRecovery.clear(context, packageName)
+    ConsentRecovery.clear(context, packageName, account)
     getOAuthManager(context, packageName, options, account).revokeGrant()
     getIdTokenManager(context, packageName, options, account)?.revokeGrant()
     getServerAuthTokenManager(context, packageName, options, account)?.revokeGrant()

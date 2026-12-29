@@ -57,6 +57,17 @@ internal class ConsentBinding(
     val target get() = overridePackage ?: requester
     val legacy get() = route != AuthRoute.DIRECT
 
+    // A retry can arrive from a new process. Retain the original request for all verification and delivery.
+    fun reviewKey(name: String, type: String, service: String): ReviewKey {
+        val scopes = GrantIdentity.ordinaryScopes(service)
+        val request = GrantIdentity.digestFields(
+            requester, uid.toString(), signer, route.name, overridePackage, overrideBytes?.toHexString(),
+            delegationType.toString(), delegatee, clientId, email, profile,
+            if (scopes == null) "service" else "scopes", scopes?.joinToString(" ") ?: service
+        )
+        return ReviewKey(GrantIdentity.digestFields(name, type), request)
+    }
+
     fun permissionItems(service: String): Array<String> {
         val scopes = when {
             service.startsWith("audience:server:client_id:") -> "openid"
@@ -101,6 +112,7 @@ internal class ConsentRequest private constructor(
     val legacy get() = binding.legacy
     fun permissionItems() = binding.permissionItems(service)
     val requester get() = binding.requester
+    val reviewKey get() = binding.reviewKey(account.name, account.type, service)
     val overrideCertificate get() = binding.overrideBytes?.let { CertData(it) }
 
     fun verify(context: Context) {

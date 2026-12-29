@@ -60,6 +60,11 @@
             android:selectable="false"
             app:iconSpaceReserved="false" />
         <Preference
+            android:key="auth_last_review"
+            android:title="@string/rvx_auth_last_review"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <Preference
             android:key="auth_cache"
             android:title="@string/rvx_auth_cache"
             android:selectable="false"

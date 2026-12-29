@@ -94,6 +94,65 @@ class AuthDiagnosticsTest {
         assertEquals(legacy, history.snapshot().latest)
     }
 
+    @Test fun reviewOutcomesCannotBecomeRenewalsOrAuthenticationAttempts() {
+        for (event in listOf(
+            AuthEvent.REVIEW_APPROVED, AuthEvent.REVIEW_NOT_SAVED, AuthEvent.REVIEW_EXPIRED,
+            AuthEvent.REVIEW_REPLACED, AuthEvent.REVIEW_REJECTED, AuthEvent.REVIEW_FAILED
+        )) {
+            for (stage in AuthStage.entries) {
+                val history = AuthHistory()
+                val review = AuthObservation(event, 10)
+                history.accept(stage, review)
+                val state = history.snapshot()
+                assertEquals(review, state.review)
+                assertEquals(listOf(review), state.history)
+                assertNull(state.latest)
+                assertNull(state.notification)
+                assertNull(state.cache)
+                assertNull(state.failure)
+                assertEquals(0L, state.success)
+            }
+        }
+    }
+
+    @Test fun newestInsertedReviewSurvivesCacheChurnAndClockRollback() {
+        val history = AuthHistory()
+        repeat(15) { history.accept(AuthStage.CACHE, AuthObservation(AuthEvent.CACHE_HIT, 30L - it)) }
+        val saved = AuthObservation(AuthEvent.REVIEW_APPROVED, 15)
+        history.accept(AuthStage.REVIEW, saved)
+        history.accept(AuthStage.REVIEW, AuthObservation(AuthEvent.REVIEW_EXPIRED, 100))
+        val state = history.snapshot()
+        assertEquals(saved, state.review)
+        assertEquals(state.cache, state.latest)
+        assertTrue(state.history.all { it.event == AuthEvent.CACHE_HIT })
+    }
+
+    @Test fun reviewBurstKeepsIndependentOlderSummariesAndRecentInsertionOrder() {
+        val history = AuthHistory()
+        val expired = AuthObservation(AuthEvent.REVIEW_EXPIRED, 1)
+        val denied = AuthObservation(AuthEvent.REVIEW_REJECTED, 2)
+        history.accept(AuthStage.REVIEW, expired)
+        repeat(14) { history.accept(AuthStage.REVIEW, denied) }
+        val blocked = AuthObservation(AuthEvent.NOTIFICATION_BLOCKED, 3)
+        val attempt = AuthObservation(AuthEvent.LOCAL_PERMISSION_REQUIRED, 4)
+        val failure = AuthObservation(AuthEvent.NETWORK_ERROR, 5)
+        val cache = AuthObservation(AuthEvent.CACHE_MISS, 6)
+        history.accept(AuthStage.NOTIFICATION, blocked)
+        history.accept(AuthStage.LOCAL, attempt)
+        history.accept(AuthStage.FAILURE, failure)
+        history.accept(AuthStage.CACHE, cache)
+        history.accept(AuthStage.SUCCESS, AuthObservation(AuthEvent.RENEWED, 7))
+
+        val state = history.snapshot()
+        assertEquals(listOf(expired, denied), state.history.take(2))
+        assertEquals(expired, state.review)
+        assertEquals(blocked, state.notification)
+        assertEquals(attempt, state.latest)
+        assertEquals(failure, state.failure)
+        assertEquals(cache, state.cache)
+        assertEquals(7L, state.success)
+    }
+
     @Test fun suppressionBurstCannotDisplacePermissionDecisionOrCreateRenewal() {
         val history = AuthHistory()
         repeat(15) { history.accept(AuthStage.FAILURE, AuthObservation(AuthEvent.NOTIFICATION_BLOCKED, 30L - it)) }

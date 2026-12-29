@@ -193,8 +193,8 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
                     // The request was canceled between lookup and launch.
                 }
             }
-            review.setSummary(R.string.rvx_auth_retry)
             Toast.makeText(context, R.string.rvx_auth_review_expired, Toast.LENGTH_LONG).show()
+            updateDetails()
         }
     }
 
@@ -238,9 +238,10 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
             row("failures").summary = NumberFormat.getIntegerInstance().format(health.failures)
             row("last_error").setSummary(health.lastError.takeIf { it != 0 } ?: R.string.rvx_msg_none)
             row("accounts").summary = withContext(Dispatchers.IO) { AccountAccess.summary(context, client) }
+            // Checking the queue can expire a request. Another request may remain even after an approval.
+            val pending = installed && withContext(Dispatchers.IO) { ConsentRecovery.pending(context, client) != null }
             val snapshot = withContext(Dispatchers.IO) { AuthDiagnostics.read(context, client) }
             showAuthentication(snapshot)
-            val pending = installed && withContext(Dispatchers.IO) { ConsentRecovery.pending(context, client) != null }
             review.isVisible = pending || when (snapshot.latest?.event) {
                 AuthEvent.LOCAL_PERMISSION_REQUIRED, AuthEvent.TOKEN_WITHHELD, AuthEvent.REMOTE_CONSENT_REQUIRED,
                 AuthEvent.CONSENT_REQUIRED -> true
@@ -267,6 +268,7 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
         blocked.isVisible = snapshot.available && snapshot.notification != null
         blocked.summary = summary(snapshot.notification)
         row("auth_latest").summary = summary(snapshot.latest)
+        row("auth_last_review").summary = summary(snapshot.review)
         row("auth_cache").summary = summary(snapshot.cache)
         row("auth_failure").summary = summary(snapshot.failure)
         row("auth_success").summary = if (snapshot.available && snapshot.success > 0) {
@@ -305,6 +307,12 @@ class PushNotificationAppFragment : PreferenceFragmentCompat() {
         AuthEvent.TOKEN_WITHHELD -> R.string.rvx_auth_token_withheld
         AuthEvent.REMOTE_CONSENT_REQUIRED -> R.string.rvx_auth_remote_consent
         AuthEvent.NOTIFICATION_BLOCKED -> R.string.rvx_auth_notification_blocked
+        AuthEvent.REVIEW_APPROVED -> R.string.rvx_auth_permission_saved
+        AuthEvent.REVIEW_NOT_SAVED -> R.string.rvx_auth_permission_not_saved
+        AuthEvent.REVIEW_EXPIRED -> R.string.rvx_auth_request_expired
+        AuthEvent.REVIEW_REPLACED -> R.string.rvx_auth_request_replaced
+        AuthEvent.REVIEW_REJECTED -> R.string.rvx_auth_request_rejected
+        AuthEvent.REVIEW_FAILED -> R.string.rvx_auth_request_failed
         AuthEvent.CACHE_HIT -> R.string.rvx_auth_cache_hit
         AuthEvent.CACHE_EXPIRED -> R.string.rvx_auth_cache_expired
         AuthEvent.CACHE_MISS -> R.string.rvx_auth_cache_miss

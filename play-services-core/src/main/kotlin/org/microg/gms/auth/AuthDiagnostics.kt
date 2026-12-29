@@ -27,7 +27,16 @@ internal enum class AuthEvent {
     CACHE_HIT, CACHE_EXPIRED, CACHE_MISS, INVALIDATED, RENEWED,
     MISSING_CREDENTIAL, ACCOUNT_MISSING, NOT_VISIBLE, CONSENT_REQUIRED, REAUTH_REQUIRED,
     NETWORK_ERROR, SERVICE_UNAVAILABLE, ACCESS_DENIED, ACCOUNT_DISABLED, ACCOUNT_DELETED,
-    INVALID_SCOPE, INVALID_REQUEST, DEVICE_REQUIRED, UNKNOWN_ERROR;
+    INVALID_SCOPE, INVALID_REQUEST, DEVICE_REQUIRED, UNKNOWN_ERROR,
+    REVIEW_APPROVED, REVIEW_NOT_SAVED, REVIEW_EXPIRED, REVIEW_REPLACED, REVIEW_REJECTED, REVIEW_FAILED;
+
+    val isReview: Boolean
+        get() = when (this) {
+            REVIEW_APPROVED, REVIEW_NOT_SAVED, REVIEW_EXPIRED, REVIEW_REPLACED, REVIEW_REJECTED, REVIEW_FAILED -> true
+            else -> false
+        }
+
+    val isAttempt: Boolean get() = !isReview && this != NOTIFICATION_BLOCKED
 
     companion object {
         @JvmStatic
@@ -72,25 +81,28 @@ internal data class AuthSnapshot(
     val failure: AuthObservation? = null,
     val history: List<AuthObservation> = emptyList(),
     val available: Boolean = true,
-    val latest: AuthObservation? = history.firstOrNull { it.event != AuthEvent.NOTIFICATION_BLOCKED },
-    val notification: AuthObservation? = history.firstOrNull { it.event == AuthEvent.NOTIFICATION_BLOCKED }
+    val latest: AuthObservation? = history.firstOrNull { it.event.isAttempt },
+    val notification: AuthObservation? = history.firstOrNull { it.event == AuthEvent.NOTIFICATION_BLOCKED },
+    val review: AuthObservation? = history.firstOrNull { it.event.isReview }
 )
 
 private const val HISTORY_LIMIT = 12
 private const val APP_LIMIT = 256
 
-internal enum class AuthStage { CACHE, LOCAL, SUCCESS, FAILURE, NOTIFICATION }
+internal enum class AuthStage { CACHE, LOCAL, SUCCESS, FAILURE, NOTIFICATION, REVIEW }
 
-// Keep suppression separate even during pruning. The old local event did not identify which local gate fired.
-private fun AuthEvent.stage(requested: AuthStage) = when (this) {
-    AuthEvent.NOTIFICATION_BLOCKED -> AuthStage.NOTIFICATION
-    AuthEvent.LOCAL_PERMISSION_REQUIRED, AuthEvent.TOKEN_WITHHELD -> AuthStage.LOCAL
+// Use the same classification for pruning and replay, regardless of the recording entry point.
+private fun AuthEvent.stage(requested: AuthStage) = when {
+    isReview -> AuthStage.REVIEW
+    this == AuthEvent.NOTIFICATION_BLOCKED -> AuthStage.NOTIFICATION
+    this == AuthEvent.LOCAL_PERMISSION_REQUIRED || this == AuthEvent.TOKEN_WITHHELD -> AuthStage.LOCAL
     else -> requested
 }
 
 internal class AuthHistory {
     private var latest: AuthObservation? = null
     private var notification: AuthObservation? = null
+    private var review: AuthObservation? = null
     private var cache: AuthObservation? = null
     private var failure: AuthObservation? = null
     private var success = 0L
@@ -99,17 +111,20 @@ internal class AuthHistory {
     // Read in insertion order, newest first. Do not compare wall clocks across clock corrections.
     fun accept(stage: AuthStage, observation: AuthObservation) {
         if (history.size < HISTORY_LIMIT) history.add(observation)
-        if (observation.event != AuthEvent.NOTIFICATION_BLOCKED && latest == null) latest = observation
+        if (latest == null && observation.event.isAttempt) latest = observation
         when (observation.event.stage(stage)) {
             AuthStage.CACHE -> if (cache == null) cache = observation
             AuthStage.SUCCESS -> if (success == 0L) success = observation.time
             AuthStage.FAILURE -> if (failure == null) failure = observation
             AuthStage.NOTIFICATION -> if (notification == null) notification = observation
+            AuthStage.REVIEW -> if (review == null) review = observation
             AuthStage.LOCAL -> Unit
         }
     }
 
-    fun snapshot() = AuthSnapshot(cache, success, failure, history, latest = latest, notification = notification)
+    fun snapshot() = AuthSnapshot(
+        cache, success, failure, history, latest = latest, notification = notification, review = review
+    )
 }
 
 private class AuthStore(context: Context) : SQLiteOpenHelper(context, "rvx_auth_health.db", null, 2) {
@@ -221,7 +236,7 @@ internal object AuthDiagnostics {
         val time = System.currentTimeMillis()
         writer.execute {
             try {
-                store(app).append(pkg, time, stage, event, decision)
+                store(app).append(pkg, time, stage, event, if (event.isReview) null else decision)
             } catch (_: SQLException) {
                 // Failure to record diagnostics must not interrupt sign-in.
             }
